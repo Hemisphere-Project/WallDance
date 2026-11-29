@@ -100,8 +100,13 @@ def run_ps(script: str, timeout: float = 60) -> subprocess.CompletedProcess:
                           capture_output=True, timeout=timeout)
 
 
+def on_windows() -> bool:
+    """One place for the platform test, so a test can stand in for it without faking os.name (which breaks pathlib on Windows)."""
+    return os.name == "nt"
+
+
 def user_desktop() -> str:
-    if os.name != "nt":
+    if not on_windows():
         raise SystemExit("make_dev_shortcut: not on Windows: give --desktop <folder>")
     r = run_ps("[Environment]::GetFolderPath('Desktop')")
     out = (r.stdout or b"").decode("utf-8", "replace").strip()
@@ -173,7 +178,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 1 if bad else 0
     if bad:
         raise SystemExit("make_dev_shortcut: refused: " + "; ".join(bad))
-    if os.name != "nt":
+    if not on_windows():
         raise SystemExit("make_dev_shortcut: creating a .lnk needs Windows (--dry-run works anywhere)")
     before = _digest(plan.existing)
     r = run_ps(ps_create(plan))

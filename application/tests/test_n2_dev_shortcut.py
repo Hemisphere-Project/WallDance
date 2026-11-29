@@ -87,7 +87,7 @@ def test_refusals(slot, capsys, monkeypatch):
         S.main(["--dev-root", str(live), "--desktop", str(desk), "--replace"])      # LIVE is not a DEV slot
     with pytest.raises(SystemExit, match="never replaced"):
         S.main(["--dev-root", str(dev), "--desktop", str(desk), "--name", "WallDance"])
-    monkeypatch.setattr(S.os, "name", "posix")
+    monkeypatch.setattr(S, "on_windows", lambda: False)       # not S.os.name: on Windows a faked « posix » breaks pathlib
     with pytest.raises(SystemExit, match="needs Windows"):
         S.main(["--dev-root", str(dev), "--desktop", str(desk), "--replace"])
     assert (desk / "WallDance.lnk").read_bytes() == b"the launcher's shortcut"
