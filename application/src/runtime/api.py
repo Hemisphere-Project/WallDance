@@ -1046,7 +1046,8 @@ class DancerBand(Event):
 @dataclass(frozen=True)
 class FittedInput(Event):
     """#t-070 F2a: the line under the zone -- the network input fitted to it (``core.fit_input.zone_line``):
-    ``state`` none (no zone: hidden) | runs | use | use_later (RUN) | no_engine, ``use`` whether « Use it » shows."""
+    ``state`` none (no zone: hidden) | runs | use | use_later (RUN) | no_engine (no engine for it, or its engine could
+    not load), ``use`` whether « Use it » shows (only in ``use``: hidden in RUN and with no engine, #t-070 fitfix)."""
     state: str
     text: str
     use: bool = False

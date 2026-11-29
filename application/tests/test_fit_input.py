@@ -15,22 +15,32 @@ FACADE = (965, 1771)          # 08/10 mur2: the zone as drawn (width x height), 
 L, X = "yolo11l-pose", "yolo11x-pose"
 
 
+FACADE_WH = (1056, 1920)      # its fitted input (width, height): a static engine on both machines (the stored preset)
+
+
 class _Engines:
-    """A fake ``engine_for``: every shape served by the dynamic engine, except those listed as missing."""
+    """A fake ``engine_for``: every shape served by the dynamic engine, except those listed as missing (or failed:
+    its dynamic engine failed to load) and those with a static engine.  ``dirs``: the models folder each call got."""
 
-    def __init__(self, missing=()):
-        self.calls, self.missing = [], set(missing)
+    def __init__(self, missing=(), static=(), failed=()):
+        self.calls, self.missing, self.static, self.failed, self.dirs = [], set(missing), set(static), \
+            set(failed), []
 
-    def __call__(self, model, shape):
+    def __call__(self, model, shape, models_dir=None):
         self.calls.append((model, shape))
+        self.dirs.append(models_dir)
+        if shape in self.failed or model in self.failed:
+            return SimpleNamespace(path=None, kind="failed", reason=f"no engine for {model} @ {shape}: failed")
         if shape in self.missing or model in self.missing:
             return SimpleNamespace(path=None, kind=None, reason=f"no engine for {model} @ {shape}")
+        if shape in self.static:
+            return SimpleNamespace(path=f"models/{model}_{shape[1]}x{shape[0]}.engine", kind="static", reason="")
         return SimpleNamespace(path=f"models/{model}_dyn.engine", kind="dynamic", reason="")
 
 
 @pytest.fixture
 def engines(monkeypatch):
-    fake = _Engines()
+    fake = _Engines(static={FACADE_WH})
     monkeypatch.setattr(F, "_engine_for", fake)
     return fake
 
@@ -45,17 +55,37 @@ def test_the_facade_zone_gives_the_measured_best(engines):
     assert p.est_frame_ms == pytest.approx(31.9, abs=0.05)            # the laptop's own figure, seeded
     assert "seeded" in p.why and "not measured yet" in p.why
     assert engines.calls == [(L, (1056, 1920))]                        # engine_for gets (width, height)
-    assert p.served and p.engine.kind == "dynamic"
+    assert p.served and p.engine.kind == "static"
+    assert "dynamic engine" not in p.why                               # its static engine: no dynamic cost
 
 
-def test_the_dancer_measured_aims_at_117_px(engines):
-    p = fit_input(*FACADE, rotation=0, dancer_h_zone=108.0, model=L, timing=LAPTOP_SEED)
-    assert p.label == "1920 x 1056" and p.dancer_px == pytest.approx(117.1, abs=0.5)
-    p = fit_input(*FACADE, rotation=0, dancer_h_zone=116.0, model=L, timing=LAPTOP_SEED)
-    assert p.label == "1792 x 992" and p.dancer_px == pytest.approx(117.4, abs=0.5)   # fit1's runner-up
-    for d in (60, 80, 100, 120, 150, 200, 260):
-        p = fit_input(*FACADE, rotation=0, dancer_h_zone=d, model=L, timing=LAPTOP_SEED)
-        assert p.dancer_px >= min(117.0, d * p.scale) - 1e-6
+@pytest.mark.parametrize("timing", [LAPTOP_SEED, MGR_RAN_BENCH], ids=["laptop", "bench"])
+@pytest.mark.parametrize("model", [L, X])
+def test_the_dancer_height_is_a_floor_not_a_target(engines, model, timing):
+    """#t-070 fitfix (Thomas's measures, fit1: 1920 x 1056 is the best even where she is 133 px): the facade's zone,
+    not measured and measured at 100-133 px, proposes 1920 x 1056 -- never a smaller input (1536 x 832 before)."""
+    for d in (None, 100.0, 108.0, 112.0, 116.0, 117.0, 125.0, 133.0, 250.0):
+        p = fit_input(*FACADE, rotation=0, dancer_h_zone=d, model=model, timing=timing)
+        assert p.label == "1920 x 1056", (d, p.label, p.why)
+        assert p.scale == pytest.approx(1.084, abs=0.001)
+        # her height at the network: at least the floor, as far as the profile's 1920 lets the zone grow
+        assert p.dancer_px is None if d is None else p.dancer_px >= min(F.FLOOR_PX, d * p.scale) - 0.5
+        assert p.dancer_px is None or d < 108 or p.dancer_px >= F.FLOOR_PX - 0.5
+        text, state, use = zone_line(p, running_hw=(1920, 1056), in_run=False)
+        assert state == "runs" and not use and text.endswith("- it runs now")
+    assert "1536 x 832" not in {fit_input(*FACADE, rotation=0, dancer_h_zone=d, model=L, timing=LAPTOP_SEED).label
+                                for d in range(60, 300, 4)}
+
+
+def test_a_small_dancer_raises_the_scale_to_the_floor_and_never_over_1_2(engines):
+    p = fit_input(800, 900, rotation=0, dancer_h_zone=100.0, model=L, timing=LAPTOP_SEED)
+    assert p.label == "1056 x 960" and p.dancer_px == pytest.approx(117.3, abs=0.5) and p.limit == ""
+    assert "raised to keep her at ~117 px or more" in p.why
+    p = fit_input(800, 900, rotation=0, dancer_h_zone=90.0, model=L, timing=LAPTOP_SEED)
+    assert p.scale == pytest.approx(1.2, abs=0.01) and p.limit == "scale" and "held at scale 1.20" in p.why
+    for d in (60, 80, 100, 120, 150, 200, 260):          # never under the facade's scale 1.08 (no machine cap here)
+        p = fit_input(800, 900, rotation=0, dancer_h_zone=d, model=L, timing=LAPTOP_SEED)
+        assert 1.08 - 1e-6 <= p.scale <= 1.2 + 0.04 and p.dancer_px >= min(117.0, d * 1.2) - 1e-6
 
 
 def test_a_quarter_turn_swaps_the_sides(engines):
@@ -73,8 +103,8 @@ def test_two_other_zone_shapes(engines):
     assert wide.scale == pytest.approx(1.067, abs=0.001) and wide.dancer_px == pytest.approx(96, abs=1)
     assert "the largest input the engine takes" in wide.why and "the dancer stays small" in wide.why
     small = fit_input(900, 800, rotation=0, dancer_h_zone=160.0, model=L, timing=LAPTOP_SEED)
-    assert small.label == "640 x 672" and small.dancer_px == pytest.approx(119.5, abs=1)
-    assert small.limit == ""
+    assert small.label == "864 x 992" and small.dancer_px == pytest.approx(172.8, abs=1)    # a tall dancer: 1.08
+    assert small.limit == "" and "keeps her over ~117 px" in small.why
 
 
 def test_shapes_are_multiples_of_32_inside_the_profile_and_the_scale_bounds(engines):
@@ -94,8 +124,8 @@ def test_shapes_are_multiples_of_32_inside_the_profile_and_the_scale_bounds(engi
 
 def test_the_scale_bounds_hold_a_wrong_measure(engines):
     big = fit_input(*FACADE, rotation=0, dancer_h_zone=250.0, model=L, timing=LAPTOP_SEED)
-    assert big.scale >= SCALE_RANGE[0] and big.limit == "scale" and big.label == "1248 x 704"
-    assert big.dancer_px == pytest.approx(176, abs=1)
+    assert big.label == "1920 x 1056" and big.limit == ""            # a tall dancer never shrinks the input
+    assert big.dancer_px == pytest.approx(271, abs=1)
     tiny_dancer = fit_input(800, 900, rotation=0, dancer_h_zone=40.0, model=L, timing=LAPTOP_SEED)
     assert tiny_dancer.scale <= SCALE_RANGE[1] + 0.04 and "held at scale 1.20" in tiny_dancer.why
     assert "the dancer stays small" in tiny_dancer.why
@@ -105,10 +135,11 @@ def test_the_machine_caps_it_under_55_ms(engines):
     """x on a large zone on the laptop: 1920 x 1728 would cost ~84 ms a frame -- lowered until under 55 ms."""
     p = fit_input(1700, 1900, rotation=0, model=X, timing=LAPTOP_SEED)
     assert p.limit == "machine" and p.est_frame_ms <= FRAME_TARGET_MS
-    assert p.label == "1536 x 1376" and p.scale >= SCALE_RANGE[0]
+    assert p.label == "1504 x 1344" and p.scale >= SCALE_RANGE[0]      # its dynamic engine's +6 % counted
     assert "lowered to fit this machine" in p.why
     p_l = fit_input(1700, 1900, rotation=0, model=L, timing=LAPTOP_SEED)
-    assert p_l.limit == "profile" and p_l.label == "1920 x 1728"     # l carries it
+    assert p_l.limit == "machine" and p_l.label == "1920 x 1696"     # l on the dynamic engine: +6 % -> 1696
+    assert p_l.est_frame_ms == pytest.approx(54.3, abs=0.1)
     measured = fit_input(1700, 1900, rotation=0, dancer_h_zone=100.0, model=X, timing=LAPTOP_SEED)
     assert measured.dancer_px < 117 and "the most this machine carries" in zone_line(
         measured, running_hw=(1280, 1280), in_run=False)[0]
@@ -184,7 +215,8 @@ def test_the_zone_line_in_each_state(engines):
     assert text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 32 ms - "
                     "press 'Use it' (STANDBY)") and state == "use" and use
     text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=True)
-    assert text.endswith("- 'Use it' after the show, in STANDBY") and state == "use_later" and use
+    assert text.endswith("- 'Use it' after the show, in STANDBY") and state == "use_later"
+    assert not use                                                     # hidden in RUN, not only refused
     text, state, use = zone_line(p, running_hw=(1920, 1056), in_run=False)
     assert text.endswith("- it runs now") and state == "runs" and not use
     assert zone_line(None, running_hw=(1536, 1536), in_run=False) == ("", "none", False)
@@ -198,12 +230,25 @@ def test_the_zone_line_without_an_engine(monkeypatch):
     p = fit_input(*FACADE, rotation=0, dancer_h_zone=108.0, model=L, timing=LAPTOP_SEED)
     assert not p.served
     text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=False)
+    assert state == "no_engine" and not use                            # nothing to press
+    assert text == ("Network input 1920 x 1056 would fit your zone: dancers about 117 px, a frame about 34 ms - "
+                    "no engine for 1920 x 1056 on this laptop - the app keeps 1536")
+    text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=True)
     assert state == "no_engine" and not use
-    assert text.endswith("- no engine for it on this machine, 1536 keeps running; build it at set-up (about 5 "
-                         "minutes), never during a show")
-    text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=True)       # never a build during a show
-    assert state == "no_engine" and not use and "build" not in text
-    assert text.endswith("1536 keeps running - nothing to do during the show")
+    assert text == ("Network input 1920 x 1056 would fit your zone - no engine for 1920 x 1056 on this laptop - "
+                    "the app keeps 1536")
+    for in_run in (False, True):                                       # never a build, never a button
+        assert "build" not in zone_line(p, running_hw=(1536, 1536), in_run=in_run)[0]
+
+
+def test_the_zone_line_when_its_engine_could_not_load(monkeypatch):
+    monkeypatch.setattr(F, "_engine_for", _Engines(failed={(992, 1920)}))
+    p = fit_input(900, 1771, rotation=0, model=L, timing=LAPTOP_SEED)
+    assert p.label == "1920 x 992" and not p.served and F.engine_failed(p.engine)
+    for in_run in (False, True):
+        text, state, use = zone_line(p, running_hw=(1920, 1056), in_run=in_run)
+        assert (text, state, use) == ("The fitted input 1920 x 992 could not load on this laptop: the app keeps "
+                                      "1920 x 1056", "no_engine", False)
 
 
 def test_the_tip_for_the_band_and_the_readiness_row(engines):
@@ -216,8 +261,7 @@ def test_the_tip_for_the_band_and_the_readiness_row(engines):
     assert fitted_tip(p, running_scale=p.scale, net_px=105.0, in_run=False) == ""     # it runs: nothing larger
     assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=False, smaller=True) == ""
     big = fit_input(*FACADE, rotation=0, dancer_h_zone=250.0, model=L, timing=LAPTOP_SEED)
-    tip = fitted_tip(big, running_scale=1.084, net_px=271.0, in_run=False, smaller=True)
-    assert tip.startswith("1248 x 704 fits your zone (~176 px)")
+    assert fitted_tip(big, running_scale=1.084, net_px=271.0, in_run=False, smaller=True) == ""   # never smaller
     assert fitted_tip(None, running_scale=sq, net_px=78.0, in_run=False) == ""
 
 
@@ -226,10 +270,41 @@ def test_the_tip_without_an_engine_names_no_build_during_the_show(monkeypatch):
     p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)
     sq = 1280 / 1771
     assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=True) == ""
-    assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=False).endswith(
-        "but has no engine here: build it at set-up (about 5 minutes), never during a show")
+    assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=False) == ""       # nothing to press: the ROI tip
 
 
 def test_fitted_shapes_for_the_swipe(engines):
     props = {L: fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED), X: None}
     assert fitted_shapes(props) == {L: (1920, 1056)}
+
+
+# ------------------------------------------------------------------------------------------------- fitfix nits
+def test_the_frame_estimate_counts_the_dynamic_engine(monkeypatch):
+    """An input only the dynamic engine runs costs more than the static engines the tables were timed on: +6 % on
+    the laptop's stack, +12 % on the bench's (fit1); a static engine's input keeps its own figure."""
+    monkeypatch.setattr(F, "_engine_for", _Engines())                 # 1920 x 1056 on the dynamic engine here
+    p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)
+    assert p.est_frame_ms == pytest.approx(31.9 * 1.06, abs=0.05) and "+6 % for the dynamic engine" in p.why
+    b = fit_input(*FACADE, rotation=0, model=L, timing=MGR_RAN_BENCH)
+    assert b.est_frame_ms == pytest.approx(MGR_RAN_BENCH.ms(L, 1920 * 1056 / 1e6) * 1.12, abs=0.05)
+    monkeypatch.setattr(F, "_engine_for", _Engines(static={FACADE_WH}))
+    assert fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED).est_frame_ms == pytest.approx(31.9)
+    # x on a zone a little wider than the facade: 51.5 ms scaled and +6 % crosses 55 -- the cap lowers it
+    monkeypatch.setattr(F, "_engine_for", _Engines())
+    x = fit_input(1000, 1771, rotation=0, model=X, timing=LAPTOP_SEED)
+    assert x.limit == "machine" and x.est_frame_ms <= FRAME_TARGET_MS
+
+
+def test_a_timing_file_may_carry_its_dynamic_cost(tmp_path):
+    (tmp_path / "frame_timing.json").write_text(json.dumps(
+        {"machine": "laptop 04/12", "dynamic_cost": 1.05, "points": [[L, 2.03, 31.5]]}))
+    assert load_timing(str(tmp_path / "frame_timing.json")).dynamic_cost == 1.05
+    (tmp_path / "frame_timing.json").write_text(json.dumps({"points": [[L, 2.03, 31.5]]}))
+    assert load_timing(str(tmp_path / "frame_timing.json")).dynamic_cost == F.DYNAMIC_COST == 1.06
+    assert LAPTOP_SEED.dynamic_cost == 1.06 and MGR_RAN_BENCH.dynamic_cost == 1.12
+
+
+def test_engines_are_found_through_the_given_models_folder(engines):
+    fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED, models_dir="/the/manager/models")
+    assert engines.dirs and set(engines.dirs) == {"/the/manager/models"}
+    assert F.engine_choice(L, (1056, 1920), models_dir="/m").path and engines.dirs[-1] == "/m"

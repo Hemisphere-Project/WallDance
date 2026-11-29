@@ -2070,8 +2070,8 @@ FIT_USE_LABEL = "Use it"
 
 def build_fit_line(gui: Any):
     """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (STANDBY: the
-    model reloads at that input; refused in RUN).  Empty and hidden until the app has a zone to fit
-    (``WallDanceGUI.show_fitted_input``)."""
+    model reloads at that input; hidden in RUN, and with no engine for it).  Empty and hidden until the app has a zone
+    to fit (``WallDanceGUI.show_fitted_input``)."""
     dpg.add_text("", tag="roi_fit_text", color=TEXT_MUTED, wrap=scaled(300), show=False)
     btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(80), height=scaled(24),
                          show=False, callback=getattr(gui, "_on_fit_use", None))
