@@ -979,8 +979,9 @@ class BackgroundSwipe:
         """One attempt only: the setting is banned (no load, no inference, no look for it until Dismiss or a project
         load), the raw error goes to the log, the operator reads plain words -- "rebuild" only for an engine file
         shown bad, the free MB when the GPU had no room for it (``load_failure``)."""
-        why = load_failure(exc, self.engine_path(other))
-        say(f"[SwipeAuto] {other.engine_file} did not load: {why.more(other)}")
+        path = self.engine_path(other)
+        why = load_failure(exc, path)
+        say(f"[SwipeAuto] {other.engine_file} did not load: {why.more(other, engine=path)}")
         return self._ban(other, live, "load", why, f"{type(exc).__name__}: {str(exc)[:160]}")
 
     def _not_run(self, other: Candidate, live: LiveSetting, error: str,
@@ -1042,6 +1043,10 @@ class BackgroundSwipe:
         to the log line and /status (``Fault.detail``: the switch's ``fault_detail``)."""
         from runtime.seamless_switch import Fault
         todo = why.todo(other)
+        try:
+            engine = self.engine_path(other)        # the dynamic engine is named as such (#t-070 fitfix)
+        except Exception:  # noqa: BLE001
+            engine = None
         said = f"could not {verb} {other.label} ({why})"
         wait = f"the automatic swipe waits: it {said} and {BAN_UNTIL} - {todo}"
         self._banned[other.key] = other.engine_file
@@ -1050,7 +1055,7 @@ class BackgroundSwipe:
         self._record("auto-banned", setting=other.label, engine=other.engine_file, error=error[:160])
         runs = f"{live.candidate.label} still runs - {todo}"
         return wait, Fault(f"the automatic swipe {said}: {runs}", row=f"the automatic swipe {said} and {BAN_UNTIL}: "
-                                                                      f"{runs}", detail=why.more(other),
+                                                                      f"{runs}", detail=why.more(other, engine),
                            background=True)       # Auto to off acknowledges it (``SeamlessSwitch.turned_off``)
 
     def _run_params(self, proc) -> SwipeParams:

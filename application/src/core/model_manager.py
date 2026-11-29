@@ -58,11 +58,15 @@ except ImportError:
 # path, readiness and the swipe's engine checks share.
 # ---------------------------------------------------------------------------
 class EngineChoice(NamedTuple):
-    """The engine that runs an input: ``path`` (None: none here), ``kind`` "static" | "dynamic" | None, and
-    ``reason``, one plain sentence naming the engine or, when there is none, what is missing."""
+    """The engine that runs an input: ``path`` (None: none here), ``kind`` "static" | "dynamic" | None (no engine)
+    | "failed" (no engine: the dynamic engine that would run it failed to load in this process), and ``reason``,
+    one plain sentence naming the engine or, when there is none, what is missing."""
     path: Optional[str]
     kind: Optional[str]
     reason: str
+
+
+FAILED = "failed"     # EngineChoice.kind: the dynamic engine that runs this input failed to load in this process
 
 
 def _engine_dirs(models_dir: str) -> list:
@@ -111,6 +115,16 @@ def note_engine_failure(path: str, why: str) -> None:
         _FAILED_ENGINES[(os.path.abspath(path), os.path.getmtime(path))] = why
     except OSError:
         pass
+
+
+def forget_engine_failure(path: str) -> bool:
+    """The banner's « Rebuild TRT » on a dynamic engine that failed: it is tried again at the next load (nothing
+    deleted, nothing built).  True when a failure was recorded."""
+    key = os.path.abspath(path)
+    gone = [k for k in _FAILED_ENGINES if k[0] == key]
+    for k in gone:
+        del _FAILED_ENGINES[k]
+    return bool(gone)
 
 
 def _engine_failure(path: str) -> Optional[str]:
@@ -165,8 +179,15 @@ def engine_for(model: str, shape: Union[Tuple[int, int], int], *, models_dir: Op
                                         f"({profile.describe()})")
     failed = _engine_failure(path)
     if failed:
-        return EngineChoice(None, None, f"no engine for {label}: {dyn_name} failed to load ({failed})")
+        # kind "failed": the dynamic engine would run it, but it failed to load in this process -- never offered
+        # again until the file is rebuilt (the zone line and the toasts say « could not load », not « no engine »)
+        return EngineChoice(None, FAILED, f"no engine for {label}: {dyn_name} failed to load ({failed})")
     return EngineChoice(path, "dynamic", f"dynamic engine {dyn_name} (profile {profile.describe()})")
+
+
+class EngineLoadError(RuntimeError):
+    """An exact load (``ModelManager.exact_input``: « Use it », a swipe Apply) could not run TensorRT at the input
+    asked for; the loaded state is as it was before the load, and the model that ran keeps running."""
 
 
 class ModelStatus(Enum):
@@ -213,6 +234,8 @@ class ModelManager:
     _loaded_shape: Optional[Tuple[int, int]] = None
     rect_fallback_reason: Optional[str] = None
     _loaded_engine: Optional[EngineChoice] = None
+    exact_input: bool = False
+    failed_engine: Optional[EngineChoice] = None
 
     def __init__(self, models_dir: str, use_tensorrt: bool = True, imgsz: int = 640):
         """
@@ -235,6 +258,11 @@ class ModelManager:
         self.rect_fallback_reason: Optional[str] = None
         # #t-070: the engine the loaded model runs (static or dynamic), None on PyTorch
         self._loaded_engine: Optional[EngineChoice] = None
+        # #t-070 fitfix: the next load runs TensorRT at exactly the input asked for or fails, the loaded state as it
+        # was (ModelController.request_setting's switch: « Use it », a swipe Apply) -- ``_load_exact``
+        self.exact_input = False
+        # the engine the last load tried and that failed (None: none failed): what the banner's rebuild acts on
+        self.failed_engine: Optional[EngineChoice] = None
 
     def set_imgsz(self, imgsz: int):
         """Set the image size for TensorRT engines."""
@@ -390,7 +418,10 @@ class ModelManager:
         
         # Normalize model name
         base_name = model_name.replace('.pt', '').replace('.engine', '')
+        if getattr(self, "exact_input", False):
+            return self._load_exact(base_name, force_pt=force_pt)
         pt_path = self.get_pt_path(base_name)
+        self.failed_engine = None
         # P1 / #t-070 E3: a rectangle runs only on an engine that runs it -- its
         # own static engine, else the model's dynamic engine (engine_for); without
         # one, the square runs and readiness says why (no automatic export of a
@@ -525,14 +556,24 @@ class ModelManager:
                 self._update_progress(ModelStatus.READY, f"TensorRT model ready: {base_name}", 1.0)
                 return model
             except Exception as e:
+                model = None                     # the half-loaded engine goes with this frame
                 print(f"Failed to load TensorRT engine: {e}")
-                print("Falling back to PyTorch model...")
+                why = f"{type(e).__name__}: {str(e)[:60]}"
                 if dynamic:
-                    note_engine_failure(engine_path, f"{type(e).__name__}: {str(e)[:60]}")
+                    # #t-070 fitfix: a dynamic engine that fails never ends on PyTorch while a static engine of
+                    # the project runs: it is skipped from now on, and the project's square static engine loads
+                    note_engine_failure(engine_path, why)
+                    self.failed_engine = choice
                     self._tensorrt_fallback_reason = (f"TensorRT engine {os.path.basename(engine_path)} "
                                                       f"incompatible or failed: {str(e)[:60]}")
+                    model = self._load_static_fallback(base_name, os.path.basename(engine_path), why)
+                    if model is not None:
+                        return model
                 else:
+                    self.failed_engine = EngineChoice(engine_path, "static",
+                                                      f"static engine {os.path.basename(engine_path)}")
                     self._tensorrt_fallback_reason = f"TensorRT engine incompatible or failed: {str(e)[:60]}"
+                print("Falling back to PyTorch model...")
 
         # Load .pt model (fallback or if TensorRT disabled/unavailable)
         self._update_progress(ModelStatus.LOADING, f"Loading PyTorch model...", 0.95)
@@ -547,6 +588,68 @@ class ModelManager:
         except Exception as e:
             self._update_progress(ModelStatus.ERROR, f"Failed to load model", 0.0, str(e))
             raise
+
+    def _load_static_fallback(self, base_name: str, failed_name: str, why: str):
+        """After the dynamic engine ``failed_name`` failed in a load: the project's square on its STATIC engine
+        (TensorRT), or None when there is none (PyTorch then, loud: the red banner).  The project's input (its
+        rectangle) stays what it asks for, as when its engine is missing; readiness says why the square runs."""
+        fb = self.engine_choice(base_name, shape=None)
+        if fb.kind != "static" or not fb.path:
+            return None
+        import numpy as np
+        print(f"[ModelManager] {failed_name} failed ({why}): the static {os.path.basename(fb.path)} runs instead")
+        try:
+            model = YOLO(fb.path)
+            _ = model(np.zeros((64, 64, 3), dtype=np.uint8), verbose=False)
+        except Exception as e:  # noqa: BLE001 - PyTorch then, as before
+            print(f"[ModelManager] the static {os.path.basename(fb.path)} failed too: {e}")
+            return None
+        self._using_tensorrt = True
+        self._tensorrt_fallback_reason = None
+        self._loaded_shape = None
+        self._loaded_engine = fb
+        self.rect_fallback_reason = (f"{failed_name} could not load ({why}): the static "
+                                     f"{os.path.basename(fb.path)} runs") if self.shape else None
+        self._update_progress(ModelStatus.READY, f"TensorRT model ready: {base_name}", 1.0)
+        return model
+
+    def _load_exact(self, base_name: str, force_pt: bool = False):
+        """The exact load (``exact_input``, ModelController.request_setting's switch: « Use it », a swipe Apply):
+        TensorRT at exactly the input asked for -- the rectangle ``self.shape``, else the square ``self.imgsz`` --
+        on the engine ``engine_for`` names (its static engine, else the dynamic one), its first inference run at
+        that input.  Anything else raises ``EngineLoadError`` and leaves the loaded state as it was: the model that
+        runs keeps running (the caller keeps it).  Never a build, never the square for a rectangle, never PyTorch;
+        a dynamic engine that fails is skipped from now on (``note_engine_failure``)."""
+        want = f"{base_name} @ {engine_suffix(self.imgsz, self.shape)}"
+        if force_pt or not self.use_tensorrt:
+            raise EngineLoadError(f"{want}: TensorRT is off")
+        if not is_tensorrt_available():
+            raise EngineLoadError(f"{want}: TensorRT is not installed on this system")
+        choice = self.engine_choice(base_name, shape=self.shape)
+        if not choice.path or not os.path.exists(choice.path):
+            raise EngineLoadError(choice.reason)
+        th, tw = (int(v) for v in (self.shape or (self.imgsz, self.imgsz)))
+        name = os.path.basename(choice.path)
+        self._update_progress(ModelStatus.LOADING, f"Loading TensorRT engine {name}...", 0.95)
+        import numpy as np
+        model, err = None, None
+        try:
+            model = YOLO(choice.path)
+            _ = model(np.zeros((th, tw, 3), dtype=np.uint8), imgsz=(th, tw), verbose=False)
+        except Exception as e:  # noqa: BLE001 - the words only: the traceback would hold the half-loaded engine
+            model, err = None, f"{type(e).__name__}: {str(e)[:60]}"
+        if err is not None:
+            if choice.kind == "dynamic":
+                note_engine_failure(choice.path, err)
+            self._update_progress(ModelStatus.ERROR, f"{name} could not load", 0.0, err)
+            raise EngineLoadError(f"{name} could not load ({err})")
+        self._using_tensorrt = True
+        self._tensorrt_fallback_reason = None
+        self.rect_fallback_reason = None
+        self._loaded_shape = self.shape
+        self._loaded_engine = choice
+        self._update_progress(ModelStatus.READY, f"TensorRT model ready: {base_name} @ {want}", 1.0)
+        return model
 
     def get_available_models(self) -> list:
         """Get list of available model base names in models directory."""

@@ -55,6 +55,13 @@ def test_letterbox_rectangle_and_square_unchanged():
     assert sq_info["target_w"] == 1280 and sq_info["pad_x"] == (1280 - sq_info["new_w"]) // 2
 
 
+@pytest.fixture(autouse=True)
+def _no_engine_dir_override(monkeypatch):
+    """These tests build their own models folder and expect what it holds -- « no engine » included: the suite's
+    WD_ENGINE_DIR (per-box engines, searched first) must not answer for it (#t-070 fitfix, the review's nit 8)."""
+    monkeypatch.delenv("WD_ENGINE_DIR", raising=False)
+
+
 def test_engine_naming_and_fallback(tmp_path):
     pytest.importorskip("ultralytics")
     from core.model_manager import ModelManager

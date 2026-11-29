@@ -613,6 +613,18 @@ SWIPE_APPLY_TIP_P5 = ("STANDBY only: switches the model / network input to the s
                       "to keep it.")
 
 
+def _swipe_rebuild_text(models, c) -> str:
+    """What fixes the engine of a swipe setting that did not load, for a fault's parentheses (information, never
+    the thing to do now): its static file, or -- when the model's dynamic engine runs (or ran) that input -- the
+    dynamic engine, rebuilt at set-up (#t-070 fitfix: never a static file that does not exist)."""
+    try:
+        from runtime.seamless_switch import rebuild_text
+        choice = models.model_manager.engine_choice(c.model, int(c.imgsz), tuple(c.shape) if c.shape else None)
+        return rebuild_text(c, choice)
+    except Exception:  # noqa: BLE001 - a stand-in model manager, an odd setting: the static file, as before
+        return f"rebuild {c.engine_file} (extra/build_engines)"
+
+
 class WallDanceApp:
     """Main application orchestrator."""
 
@@ -1092,7 +1104,8 @@ class WallDanceApp:
         # model / TRT
         reg(api.LoadModel, lambda c: self.models._cb_model_change(c.name))
         reg(api.ToggleTrt, lambda c: self.models._cb_trt_toggle(c.enabled))
-        reg(api.RebuildTrt, lambda c: self.models._cb_trt_rebuild())
+        reg(api.RebuildTrt, lambda c: self.models._cb_trt_rebuild(           # #t-070 fitfix: never in RUN
+            in_run=self.system_state == SystemState.RUN))
         # camera
         reg(api.SelectSource, lambda c: self.cameras._cb_camera_change(c.source))
         reg(api.RefreshCameras, lambda c: self.cameras._cb_camera_refresh())
@@ -2858,7 +2871,8 @@ class WallDanceApp:
                 return hit[1]
             from core.fit_input import fit_input
             p = fit_input(zone[0], zone[1], rotation=0, dancer_h_zone=key[1], model=str(model),
-                          timing=self._fit_timing())     # the ROI lives in the turned picture: no rotation here
+                          timing=self._fit_timing(),     # the ROI lives in the turned picture: no rotation here
+                          models_dir=self._fit_models_dir())
             cache[key] = (t, p)
             return p
         except Exception as e:  # noqa: BLE001 - a proposal must never disturb the loop
@@ -2866,6 +2880,12 @@ class WallDanceApp:
                 self._fit_failed = True
                 print(f"[Fit] no proposal ({type(e).__name__}: {e})")
             return None
+
+    def _fit_models_dir(self) -> Optional[str]:
+        """The folder the load path looks for engines in (the model manager's): the proposal's engine is the one
+        a load would take."""
+        d = getattr(getattr(self.models, "model_manager", None), "models_dir", None)
+        return d if isinstance(d, str) and d else None
 
     def _fit_input_tick(self, now: Optional[float] = None) -> None:
         """#t-070 F2a: once a second, the line under the zone (``core.fit_input.zone_line``), published when it
@@ -2892,7 +2912,7 @@ class WallDanceApp:
         switch path (``ModelController.request_setting``: processing paused, the input the engine runs set when it
         loads).  STANDBY only; onto an engine that exists, never a build; not saved (the technician's Save keeps
         it: yolo_shape)."""
-        from core.fit_input import BUILD_TIME, runs_now, size_label
+        from core.fit_input import engine_failed, runs_now, size_label
         warn = (255, 200, 100)
         if self.system_state == SystemState.RUN:
             self.bus.publish(api.Toast("Use it: STANDBY only - it reloads the model, a few seconds without "
@@ -2908,10 +2928,12 @@ class WallDanceApp:
         if runs_now(p, running):
             self.bus.publish(api.Toast(f"Use it: {p.label} runs already - nothing to do", 4.0, warn))
             return
-        if not p.served:
-            self.bus.publish(api.Toast(f"Use it: no engine for {p.label} on this machine - {size_label(running)} "
-                                       f"keeps running; build it at set-up ({BUILD_TIME}), never during a show",
-                                       8.0, warn))
+        if not p.served:                                      # nothing to do: never a build (#t-070 fitfix)
+            self.bus.publish(api.Toast(
+                (f"Use it: the fitted input {p.label} could not load on this laptop - the app keeps "
+                 f"{size_label(running)}" if engine_failed(p.engine) else
+                 f"Use it: no engine for {p.label} on this laptop - the app keeps {size_label(running)}"),
+                8.0, warn))
             return
         if not getattr(self.models.model_manager, "use_tensorrt", True):
             self.bus.publish(api.Toast("Use it: TensorRT is off - tick TensorRT (Advanced > Model), then press "
@@ -2928,16 +2950,33 @@ class WallDanceApp:
                                    "wait for the picture to move again", 4.0, (160, 200, 255)))
 
     def _fit_use_done(self, ok: bool, p) -> None:
-        """The reload « Use it » asked for has run (main loop): the input runs, or the old one does."""
+        """The reload « Use it » asked for has run (main loop): the input runs, or the old one does.
+
+        #t-070 fitfix: success only when TensorRT really runs the fitted input -- the engine loaded, at that
+        input (``ModelManager.loaded_engine`` / ``effective_shape``); the switch is an exact load, so a failure
+        left the previous input running and what Save writes as it was (nothing retries the fitted input at the
+        next launch).  The toast says it plainly; the line follows (« could not load », nothing to press)."""
         from core.fit_input import size_label
         self._fit_tick_at = -1e9                              # the line follows at the next tick
-        if ok and tuple(self._fit_running_hw()) == tuple(p.hw):
-            say(f"[Fit] running {p.model} @ {p.label}")
+        self._fit_cache = {}
+        mm = self.models.model_manager
+        try:
+            loaded = mm.loaded_engine() if mm.is_using_tensorrt() else None
+            eff = mm.effective_shape()
+        except Exception:  # noqa: BLE001 - not told: not a success
+            loaded, eff = None, None
+        runs = (ok and loaded is not None and bool(getattr(loaded, "path", None))
+                and tuple(eff or ()) == tuple(p.hw) and tuple(self._fit_running_hw()) == tuple(p.hw))
+        if runs:
+            say(f"[Fit] running {p.model} @ {p.label} on {os.path.basename(loaded.path)}")
             self.bus.publish(api.Toast(f"Network input {p.label} runs now - Save the project to keep it",
                                        6.0, (120, 220, 140)))
             return
-        self.bus.publish(api.Toast(f"Use it: {p.label} did not load - {size_label(self._fit_running_hw())} runs "
-                                   "as before; Check readiness (2 Calibrate) says why", 8.0, (255, 200, 100)))
+        keeps = size_label(self._fit_running_hw())
+        say(f"[Fit] Use it: {p.model} @ {p.label} did not run on TensorRT (ok={ok}, loaded="
+            f"{getattr(loaded, 'path', None)}, input {eff}) - {keeps} runs")
+        self.bus.publish(api.Toast(f"The fitted input {p.label} could not load: the app keeps {keeps} - "
+                                   "nothing to do", 8.0, (255, 200, 100)))
 
     def _fit_band_tips(self, roi_w: int, roi_h: int, net_px: Optional[float], now: Optional[float] = None):
         """#t-070 F2b: (warn tip, note tip) for the band: the fitted input worded (``fitted_tip``), or (None, "")
@@ -2980,7 +3019,8 @@ class WallDanceApp:
         if os.path.exists(path):
             return path
         from core.fit_input import engine_choice
-        choice = engine_choice(c.model, (int(c.shape[1]), int(c.shape[0])) if c.shape else int(c.imgsz))
+        choice = engine_choice(c.model, (int(c.shape[1]), int(c.shape[0])) if c.shape else int(c.imgsz),
+                               models_dir=self._fit_models_dir())
         return getattr(choice, "path", None) or path
 
     def _dancer_step_measure(self, roi_w: int = 0, roi_h: int = 0):
@@ -3614,7 +3654,7 @@ class WallDanceApp:
                 and project == self.configs._current_project and time.monotonic() - t0 < 600.0)
         if not runs:
             now = live.candidate.label if live is not None else "no model"
-            rebuild = f"rebuild {winner.engine_file} (extra/build_engines) before applying it again"
+            rebuild = f"{_swipe_rebuild_text(self.models, winner)} before applying it again"
             recovered = False                       # a setting that ran before runs on TensorRT: a notice (warn)
             if ok and not trt and prev is not None:
                 # the TensorRT engine did not load and PyTorch would run the winner far over the frame budget:
@@ -3656,8 +3696,7 @@ class WallDanceApp:
         back_ok = bool(ok and trt and live is not None and live.candidate == prev)
         if back_ok:
             text = (f"Apply of {winner.label} failed: its engine did not load on TensorRT; {prev.label} runs again, "
-                    f"as before - press Dismiss (rebuild {winner.engine_file} (extra/build_engines) before applying "
-                    f"it again)")
+                    f"as before - press Dismiss ({_swipe_rebuild_text(self.models, winner)} before applying it again)")
         else:
             text = (f"Apply of {winner.label} failed and going back to {prev.label} failed too: {now} runs"
                     f"{' on PyTorch' if not trt else ''} - reload the project")

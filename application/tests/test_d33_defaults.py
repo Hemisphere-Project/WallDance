@@ -159,6 +159,13 @@ class _Models:
         pass
 
 
+@pytest.fixture(autouse=True)
+def _no_engine_dir_override(monkeypatch):
+    """These tests build their own models folder and expect what it holds -- « no engine » included: the suite's
+    WD_ENGINE_DIR (per-box engines, searched first) must not answer for it (#t-070 fitfix, the review's nit 8)."""
+    monkeypatch.delenv("WD_ENGINE_DIR", raising=False)
+
+
 def _manager(tmp_path, previous_imgsz=800, previous_conf=0.25):
     from runtime.config_manager import ConfigManager
     applied = []

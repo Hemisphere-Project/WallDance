@@ -21,11 +21,14 @@ FACADE_ROI = (135, 3, 965, 1771, 1296, 1776)      # stored_roi(): x, y, w, h, so
 class _Engines:
     """engine_for's stand-in: (model, (width, height)) -> a path, unless the model or shape is listed missing."""
 
-    def __init__(self, missing=()):
-        self.missing, self.calls = set(missing), []
+    def __init__(self, missing=(), failed=()):
+        self.missing, self.failed, self.calls, self.dirs = set(missing), set(failed), [], []
 
-    def __call__(self, model, shape):
+    def __call__(self, model, shape, models_dir=None):
         self.calls.append((model, shape))
+        self.dirs.append(models_dir)
+        if model in self.failed or shape in self.failed:
+            return SimpleNamespace(path=None, kind="failed", reason="no engine: failed to load")
         if model in self.missing or shape in self.missing or (model, shape) in self.missing:
             return SimpleNamespace(path=None, kind=None, reason="no engine")
         return SimpleNamespace(path=f"/models/{model}_dyn.engine", kind="dynamic", reason="")
@@ -49,8 +52,12 @@ class _Models:
 
     def __init__(self, model=L, use_tensorrt=True, refuse=None):
         self.current_model_name = model
+        self.loaded = SimpleNamespace(trt=True, engine=None, shape=None)    # what the model manager says runs
         self.model_manager = SimpleNamespace(models_dir="/nonexistent-models", use_tensorrt=use_tensorrt,
-                                             get_engine_path=lambda m, sz, sh=None: f"/static/{m}_{sz}.engine")
+                                             get_engine_path=lambda m, sz, sh=None: f"/static/{m}_{sz}.engine",
+                                             is_using_tensorrt=lambda: self.loaded.trt,
+                                             loaded_engine=lambda: self.loaded.engine,
+                                             effective_shape=lambda: self.loaded.shape)
         self.requests, self.refuse = [], refuse
 
     def request_setting(self, model, imgsz, shape, on_done=None):
@@ -87,15 +94,17 @@ def test_the_line_shows_under_the_zone_once_a_zone_exists(engines):
     a._fit_input_tick(now=10.0)
     (line,) = _of(a, api.FittedInput)
     assert line.state == "use" and line.use
-    assert line.text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 32 ms - "
-                         "press 'Use it' (STANDBY)")
+    assert line.text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 34 ms - "
+                         "press 'Use it' (STANDBY)")                  # 32 ms + 6 %: the dynamic engine runs it here
     assert engines.calls[-1] == (L, (1056, 1920))
+    assert set(engines.dirs) == {"/nonexistent-models"}             # the model manager's folder, as the load path
     a._fit_input_tick(now=10.5)                       # once a second ...
     a._fit_input_tick(now=12.0)                       # ... and only when it changed
     assert len(_of(a, api.FittedInput)) == 1
     a.system_state = api.SystemState.RUN              # RUN: the same proposal, to read
     a._fit_input_tick(now=13.1)
     assert _of(a, api.FittedInput)[-1].text.endswith("- 'Use it' after the show, in STANDBY")
+    assert not _of(a, api.FittedInput)[-1].use       # hidden in RUN, not only refused
 
 
 def test_no_zone_no_line(engines):
@@ -113,11 +122,11 @@ def test_a_redrawn_zone_or_a_measured_dancer_changes_the_line_never_the_input(en
     a._fit_input_tick(now=1.0)
     assert "dancers not measured yet" in _of(a, api.FittedInput)[-1].text
     a.calibration.calibration_state = {"dancer_step": {"height_px": 116.0}}      # the dancer step kept
-    a._fit_input_tick(now=2.1)
-    assert _of(a, api.FittedInput)[-1].text.startswith("Network input 1792 x 992 fits your zone: dancers about 117")
+    a._fit_input_tick(now=2.1)                       # a floor, not a target: the facade's best stays (fitfix)
+    assert _of(a, api.FittedInput)[-1].text.startswith("Network input 1920 x 1056 fits your zone: dancers about 126")
     a.roi.state.stored_roi = lambda: (0, 0, 1800, 700, 1920, 1080)               # the zone redrawn, wide
     a._fit_input_tick(now=3.2)
-    assert _of(a, api.FittedInput)[-1].text.startswith("Network input 736 x 1824 fits your zone: dancers about 118")
+    assert _of(a, api.FittedInput)[-1].text.startswith("Network input 768 x 1920 fits your zone: dancers about 124")
     assert a.settings.yolo_shape is None and a.settings.imgsz == 1536 and a.models.requests == []   # nothing set
 
 
@@ -126,12 +135,27 @@ def test_the_line_without_an_engine_says_what_runs_and_no_build_in_run(monkeypat
     a = _app(dancer=108.0)
     a._fit_input_tick(now=1.0)
     line = _of(a, api.FittedInput)[-1]
-    assert line.state == "no_engine" and not line.use
-    assert "1536 keeps running; build it at set-up (about 5 minutes), never during a show" in line.text
+    assert line.state == "no_engine" and not line.use                 # nothing to press
+    assert line.text.endswith("- no engine for 1920 x 1056 on this laptop - the app keeps 1536")
+    assert "build" not in line.text
     a.system_state = api.SystemState.RUN
     a._fit_input_tick(now=2.1)
     line = _of(a, api.FittedInput)[-1]
-    assert "build" not in line.text and line.text.endswith("nothing to do during the show")
+    assert line.text == ("Network input 1920 x 1056 would fit your zone - no engine for 1920 x 1056 on this laptop "
+                         "- the app keeps 1536") and not line.use
+
+
+def test_the_line_after_the_fitted_input_failed_to_load(monkeypatch):
+    monkeypatch.setattr(F, "_engine_for", _Engines(failed={(992, 1920)}))
+    a = _app(roi=(135, 3, 900, 1771, 1296, 1776), shape=(1920, 1056))      # redrawn: 1920 x 992, dynamic only
+    a._fit_input_tick(now=1.0)
+    line = _of(a, api.FittedInput)[-1]
+    assert (line.text, line.state, line.use) == ("The fitted input 1920 x 992 could not load on this laptop: the "
+                                                 "app keeps 1920 x 1056", "no_engine", False)
+    a._cb_use_fitted_input()                          # a remote press: nothing queued, the same words
+    assert a.models.requests == []
+    assert _of(a, api.Toast)[-1].message == ("Use it: the fitted input 1920 x 992 could not load on this laptop - "
+                                             "the app keeps 1920 x 1056")
 
 
 def test_the_line_when_the_fitted_input_runs(engines):
@@ -149,6 +173,8 @@ def test_use_it_in_standby_reloads_at_the_fitted_input(engines):
     assert _of(a, api.Toast)[-1].message == ("Network input 1920 x 1056: the model reloads, a few seconds "
                                              "without tracking - wait for the picture to move again")
     a.settings.yolo_shape = (1920, 1056)              # what _attach_model sets once the engine loaded
+    a.models.loaded = SimpleNamespace(trt=True, shape=(1920, 1056),
+                                      engine=SimpleNamespace(path=f"/models/{L}_dyn.engine", kind="dynamic"))
     req[3](True)
     assert _of(a, api.Toast)[-1].message == "Network input 1920 x 1056 runs now - Save the project to keep it"
 
@@ -157,8 +183,26 @@ def test_use_it_failed_load_says_what_runs(engines):
     a = _app(dancer=108.0)
     a._cb_use_fitted_input()
     a.models.requests[0][3](False)                    # the load failed: the old input runs
-    assert _of(a, api.Toast)[-1].message == ("Use it: 1920 x 1056 did not load - 1536 runs as before; Check "
-                                             "readiness (2 Calibrate) says why")
+    assert _of(a, api.Toast)[-1].message == ("The fitted input 1920 x 1056 could not load: the app keeps 1536 - "
+                                             "nothing to do")
+
+
+@pytest.mark.parametrize("how", ["pytorch", "no engine", "square"])
+def test_use_it_is_green_only_when_tensorrt_runs_the_fitted_input(engines, how):
+    """#t-070 fitfix (the review's blocker): a model loaded is not enough -- PyTorch at the rectangle, or the
+    square, is never a green « runs now »."""
+    a = _app(dancer=108.0)
+    a._cb_use_fitted_input()
+    a.settings.yolo_shape = (1920, 1056) if how != "square" else None
+    a.models.loaded = {
+        "pytorch": SimpleNamespace(trt=False, shape=(1920, 1056), engine=None),
+        "no engine": SimpleNamespace(trt=True, shape=(1920, 1056), engine=None),
+        "square": SimpleNamespace(trt=True, shape=None, engine=SimpleNamespace(path="/m/l_1536.engine")),
+    }[how]
+    a.models.requests[0][3](True)
+    toasts = [t.message for t in _of(a, api.Toast)]
+    assert not any("runs now" in t for t in toasts)
+    assert toasts[-1].startswith("The fitted input 1920 x 1056 could not load: the app keeps ")
 
 
 def test_use_it_is_refused_in_run(engines):
@@ -174,8 +218,7 @@ def test_use_it_never_builds(monkeypatch):
     a = _app(dancer=108.0)
     a._cb_use_fitted_input()
     assert a.models.requests == []
-    assert _of(a, api.Toast)[-1].message == ("Use it: no engine for 1920 x 1056 on this machine - 1536 keeps "
-                                             "running; build it at set-up (about 5 minutes), never during a show")
+    assert _of(a, api.Toast)[-1].message == "Use it: no engine for 1920 x 1056 on this laptop - the app keeps 1536"
 
 
 def test_use_it_other_refusals(engines):

@@ -81,9 +81,37 @@ def _runner_factory(proc) -> CandidateRunner:
     return CandidateRunner(SwipeInput.from_processor(proc), bg_subtractor=getattr(proc, "bg_subtractor", None))
 
 
-def _rebuild(cand: Candidate) -> str:
-    """What fixes an engine file shown bad: for Thomas (the log line, /status), never the thing to do now."""
+def is_dynamic_engine(engine) -> bool:
+    """``engine``: an ``EngineChoice`` (its kind: the dynamic engine runs it, or ran it and failed) or an engine
+    path -- the model's dynamic engine ``<model>_dyn.engine`` (#t-070), not a static file."""
+    kind = getattr(engine, "kind", None)
+    if kind is not None:
+        return kind in ("dynamic", "failed")
+    from core.engine_build import DYN_TAG
+    return isinstance(engine, str) and os.path.basename(engine).endswith(f"_{DYN_TAG}.engine")
+
+
+def rebuild_text(cand: Candidate, engine=None) -> str:
+    """What fixes the engine of ``cand`` shown bad, for Thomas (the log line, /status), never the thing to do now:
+    its static file, or for an input the dynamic engine runs (``engine``: its ``EngineChoice`` or path) the
+    dynamic engine -- a static file named after the input would not exist and would not help (#t-070 fitfix)."""
+    if is_dynamic_engine(engine):
+        from core.engine_build import dyn_engine_name
+        return f"rebuild the dynamic engine {dyn_engine_name(cand.model)} at set-up (extra/build_engines --dynamic)"
     return f"rebuild {cand.engine_file} (extra/build_engines)"
+
+
+def _rebuild(cand: Candidate, engine=None) -> str:
+    """What fixes an engine file shown bad: for Thomas (the log line, /status), never the thing to do now."""
+    return rebuild_text(cand, engine)
+
+
+def _engine_file(cand: Candidate, engine=None) -> str:
+    """The engine file a failure names: the dynamic engine's when it runs ``cand``, else the static file."""
+    if is_dynamic_engine(engine):
+        from core.engine_build import dyn_engine_name
+        return dyn_engine_name(cand.model)
+    return cand.engine_file
 
 
 # an engine file TensorRT could not deserialize (truncated, another TensorRT, not an engine): the operator reads
@@ -119,6 +147,7 @@ NOT_TENSORRT = "it would run PyTorch, not its TensorRT engine"
 AUTO_TODO = "set Auto to off"
 APPLY_TODO = "keep the current setting"
 REBUILD_NOTE = "the engine file needs a rebuild: {}"
+REBUILD_NOTE_DYN = "the dynamic engine needs a rebuild at set-up: {}"
 
 
 class LoadFailure(str):
@@ -135,21 +164,24 @@ class LoadFailure(str):
         self.kind, self.detail, self.error = kind, detail, error
         return self
 
-    def todo(self, cand: Candidate, *, apply: bool = False) -> str:
+    def todo(self, cand: Candidate, *, apply: bool = False, engine=None) -> str:
         """The one thing to do, whatever the cause: for the automatic swipe, Auto to off (``AUTO_TODO``); for the
-        operator's Apply, keep the current setting -- a file shown bad named after it, as information."""
+        operator's Apply, keep the current setting -- a file shown bad named after it, as information (``engine``:
+        the path or ``EngineChoice`` that ran ``cand``: the dynamic engine is named as such, #t-070 fitfix)."""
         if not apply:
             return AUTO_TODO
         if self.kind == FILE_BAD:
-            return f"{APPLY_TODO}; {REBUILD_NOTE.format(cand.engine_file)}"
+            note = REBUILD_NOTE_DYN if is_dynamic_engine(engine) else REBUILD_NOTE
+            return f"{APPLY_TODO}; {note.format(_engine_file(cand, engine))}"
         return APPLY_TODO
 
-    def more(self, cand: Candidate) -> str:
+    def more(self, cand: Candidate, engine=None) -> str:
         """For Thomas, never the screen (the log line, /status's ``fault_detail``): the error, what the checks
         found (the free MB, what a load takes), and for a file shown bad what fixes it."""
         text = f"{self.error}{self.detail}".strip()
         if self.kind == FILE_BAD:
-            text = f"{text}; {_rebuild(cand)}" if text else _rebuild(cand)
+            fix = _rebuild(cand, engine)
+            text = f"{text}; {fix}" if text else fix
         return text
 
 
@@ -524,8 +556,9 @@ class SeamlessSwitch:
                 self._record("load", model=winner.label, seconds=round(load_s, 2))
                 say(f"[Switch] {winner.label} loaded beside the live model ({load_s:.2f} s)")
             except Exception as exc:  # noqa: BLE001 - the engine never becomes live
-                why = load_failure(exc, self.engine_path(winner))   # the raw error for the log, plain words
-                say(f"[Switch] {winner.engine_file} did not load: {why.more(winner)}")
+                path = self.engine_path(winner)
+                why = load_failure(exc, path)   # the raw error for the log, plain words
+                say(f"[Switch] {os.path.basename(str(path))} did not load: {why.more(winner, engine=path)}")
                 self._failed_before(want, live, why)
                 return
         if self._stop.is_set():                         # the app quits: no warm-up, no switch; ``stop`` frees it
@@ -716,7 +749,10 @@ class SeamlessSwitch:
         if failed_pair is not None:
             self.release(tuple(failed_pair))
         say(f"[Switch] {req['new'].engine_file} failed on its first live frames: {type(exc).__name__}: {exc}")
-        self._fail(req, frame_failure(exc, LIVE_FAILED), req["old"], req["new"], before=False)
+        path = self._path_of(req["new"])
+        why = frame_failure(exc, LIVE_FAILED)
+        self._fail(req, why, req["old"], req["new"], before=False)
+        self._note_engine_failed(req["new"], path, why)
 
     # ------------------------------------------------------------------ outcomes
     def _end(self, req: Dict[str, Any]) -> None:
@@ -751,21 +787,45 @@ class SeamlessSwitch:
         self._done(req, False, text)
 
     def _failed_before(self, want: Dict[str, Any], live: LiveSetting, why: str) -> None:
+        path = self._path_of(want["winner"])
         self._fail(want, why, live.candidate, want["winner"], before=True)
+        self._note_engine_failed(want["winner"], path, why)
+
+    def _path_of(self, cand: Candidate) -> Optional[str]:
+        try:
+            return self.engine_path(cand)
+        except Exception:  # noqa: BLE001 - only the words depend on it
+            return None
+
+    def _note_engine_failed(self, cand: Candidate, path: Optional[str], why) -> None:
+        """#t-070 fitfix: the model's DYNAMIC engine failed in the switch (its load, its warm-up or its first live
+        frames): recorded as the load path records it (``note_engine_failure``), so ``engine_for`` no longer
+        offers it -- the swipe's planner, the line under the zone and « Use it » see no engine for its inputs --
+        until the file is rebuilt (a new file is tried again) or the app restarts.  A static engine is its own
+        file: the fault names it to rebuild."""
+        if not path or not is_dynamic_engine(path):
+            return
+        try:
+            from core.model_manager import note_engine_failure
+            note_engine_failure(path, f"in the switch to {cand.label}: {why}")
+            say(f"[Switch] {os.path.basename(path)} recorded as failed: not offered again until rebuilt")
+        except Exception as exc:  # noqa: BLE001
+            say(f"[Switch] could not record {path} as failed: {exc}")
 
     def _fail(self, req: Dict[str, Any], why: str, old: Candidate, new: Candidate, *, before: bool) -> None:
         what = "the automatic switch" if req.get("auto") else "the switch"
+        engine = self._path_of(new)
         # an automatic switch that failed is not tried again for that setting until Dismiss (the automatic swipe
         # keeps the ban: ``on_failed``; it names the setting, never its file); suggestions go on.  The operator's
         # Apply: one thing to do whatever the cause, keep the current setting (``LoadFailure.todo``); the cause in
         # the parentheses, the detail for the log line and /status (``fault_detail``)
         failure = why if isinstance(why, LoadFailure) else LoadFailure(why)
         todo = (f"the automatic swipe will not try {new.label} again until you press Dismiss" if req.get("auto")
-                else failure.todo(new, apply=True))
+                else failure.todo(new, apply=True, engine=engine))
         self._end(req)
         text = f"{what} to {new.label} failed{' before it began' if before else ''} ({why}): {old.label} still " \
                f"runs - {todo}"
-        self.fail(Fault(text, detail=failure.more(new)))
+        self.fail(Fault(text, detail=failure.more(new, engine=engine)))
         if self.on_failed is not None:
             try:
                 self.on_failed(req)

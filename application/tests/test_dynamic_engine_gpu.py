@@ -6,8 +6,10 @@ runs it at the façade's two rectangles 1792 x 992 and 1920 x 1056 one after the
 reload.  Each input's detections match the PyTorch weights' at the same input (FP16 against FP32: the same people,
 boxes within a few pixels).
 
-Needs CUDA, TensorRT, ``models/<model>.pt`` and its dynamic engine built on this machine
-(``extra/build_engines.sh --dynamic``); skipped otherwise.  Runs under the GPU lock with the GPU suite.
+Needs CUDA, TensorRT, ``<model>.pt`` and its dynamic engine built on this machine (``extra/build_engines.sh
+--dynamic``) -- looked for where the app looks: ``WD_ENGINE_DIR`` first (absolute, or relative to the repo root, as
+``core.model_manager``), then the models folder; skipped otherwise.  Runs under the GPU lock with the GPU suite
+(bin/r2-suite-gpu.sh).
 """
 import os
 from pathlib import Path
@@ -27,22 +29,37 @@ MODELS = Path(__file__).resolve().parents[2] / "models"
 SHAPES = ((1792, 992), (1920, 1056))     # (height, width)
 
 
+def _engine_dirs():
+    """Where the app looks for engines: WD_ENGINE_DIR (per-box engines), then the models folder."""
+    dirs = []
+    env = os.environ.get("WD_ENGINE_DIR")
+    if env:
+        dirs.append(Path(env) if os.path.isabs(env) else MODELS.parent / env)
+    return dirs + [MODELS]
+
+
 def _built(model):
-    side = read_sidecar(str(MODELS / dyn_sidecar_name(model)))
-    if not ((MODELS / dyn_engine_name(model)).exists() and side is not None and (MODELS / f"{model}.pt").exists()
-            and str(side.get("tensorrt")) == str(mm_mod._TENSORRT_VERSION)):
-        pytest.skip(f"no {dyn_engine_name(model)} built with this TensorRT in {MODELS} "
-                    "(extra/build_engines.sh --dynamic)")
+    """(the folder holding the model's dynamic engine built with this TensorRT, its weights), else skip."""
+    for d in _engine_dirs():
+        side = read_sidecar(str(d / dyn_sidecar_name(model)))
+        if (d / dyn_engine_name(model)).exists() and side is not None \
+                and str(side.get("tensorrt")) == str(mm_mod._TENSORRT_VERSION):
+            pt = next((p / f"{model}.pt" for p in (d, MODELS) if (p / f"{model}.pt").exists()), None)
+            if pt is not None:
+                return d, pt
+    pytest.skip(f"no {dyn_engine_name(model)} built with this TensorRT in {[str(p) for p in _engine_dirs()]} "
+                "(extra/build_engines.sh --dynamic)")
 
 
 @pytest.fixture(params=("yolo11l-pose", "yolo11x-pose"))
 def setup(request, tmp_path):
     model = request.param
-    _built(model)
+    src, pt = _built(model)
     d = tmp_path / "models"
     d.mkdir()
-    for name in (dyn_engine_name(model), dyn_sidecar_name(model), f"{model}.pt"):
-        os.symlink(MODELS / name, d / name)        # the dynamic engine alone: no static engine to prefer
+    for name in (dyn_engine_name(model), dyn_sidecar_name(model)):
+        os.symlink(src / name, d / name)           # the dynamic engine alone: no static engine to prefer
+    os.symlink(pt, d / f"{model}.pt")
     return model, d
 
 

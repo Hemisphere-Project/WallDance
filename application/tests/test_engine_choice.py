@@ -412,3 +412,83 @@ def test_the_built_dynamic_engine_passes_the_switchs_file_check():
         md = json.loads(fh.read(n))
     assert md["task"] == "pose" and md["kpt_shape"] == [17, 3] and md["batch"] == 1 and md["args"]["dynamic"]
     assert md["names"] and md["imgsz"] and md["stride"] == 32
+
+
+# --------------------------------------------------------------------------- #
+# #t-070 fitfix: a dynamic engine that fails never ends on PyTorch while a static engine runs the project
+# --------------------------------------------------------------------------- #
+def test_a_failed_dynamic_engine_is_kind_failed_and_can_be_tried_again(models):
+    _dyn(models)
+    path = str(models / f"{L}_dyn.engine")
+    mm_mod.note_engine_failure(path, "RuntimeError: no room")
+    c = engine_for(L, (992, 1792), models_dir=str(models))
+    assert (c.path, c.kind) == (None, mm_mod.FAILED) and "failed to load (RuntimeError: no room)" in c.reason
+    assert mm_mod.forget_engine_failure(path) and not mm_mod.forget_engine_failure(path)
+    assert engine_for(L, (992, 1792), models_dir=str(models)).kind == "dynamic"
+
+
+def test_a_failed_dynamic_engine_falls_back_to_the_projects_static_square(fake_load):
+    """A project load whose rectangle only the dynamic engine runs: the engine fails (no room beside TouchDesigner,
+    a bad build) -> the square's STATIC engine runs on TensorRT, readiness says why; never PyTorch."""
+    models = fake_load
+    _dyn(models)
+    (models / f"{L}_1280.engine").write_bytes(b"s")
+    _FakeYOLO.fail_on = (f"{L}_dyn.engine",)
+    mm = ModelManager(str(models), use_tensorrt=True, imgsz=1280)
+    mm.set_shape((1920, 992))
+    mm.load_model(L)
+    assert _FakeYOLO.loads == [str(models / f"{L}_dyn.engine"), str(models / f"{L}_1280.engine")]
+    assert mm.is_using_tensorrt() and mm.loaded_engine().kind == "static" and mm.effective_shape() is None
+    assert mm.get_tensorrt_fallback_reason() is None                     # TensorRT runs: no red banner
+    assert mm.rect_fallback_reason == (f"{L}_dyn.engine could not load (RuntimeError: engine deserialization "
+                                       f"failed): the static {L}_1280.engine runs")
+    assert mm.failed_engine.kind == "dynamic" and mm.shape == (1920, 992)   # the stored project keeps its intent
+    assert mm.engine_label(L) == f"{L}_1280.engine"
+    assert mm.engine_choice(L, shape=(1920, 992)).kind == mm_mod.FAILED      # not offered again
+
+
+def test_the_exact_load_runs_tensorrt_at_the_input_or_leaves_everything_as_it_was(fake_load):
+    """request_setting's load (« Use it », a swipe Apply): TensorRT at exactly that input, its first inference at
+    that input -- or EngineLoadError, the loaded state untouched (the model that ran keeps running), never PyTorch,
+    never the square for a rectangle, never a build."""
+    models = fake_load
+    _dyn(models)
+    (models / f"{L}_1920x1056.engine").write_bytes(b"s")
+    mm = ModelManager(str(models), use_tensorrt=True, imgsz=1280)
+    mm.set_shape((1920, 1056))
+    mm.load_model(L)                                                   # the stored project: its static rectangle
+    before = (mm._using_tensorrt, mm._loaded_shape, mm._loaded_engine, mm.rect_fallback_reason,
+              mm._tensorrt_fallback_reason)
+    _FakeYOLO.loads, _FakeYOLO.calls = [], []
+    mm.exact_input = True
+    mm.set_shape((1920, 992))                                          # « Use it »: only the dynamic engine runs it
+    m = mm.load_model(L)
+    assert _FakeYOLO.loads == [str(models / f"{L}_dyn.engine")]
+    assert _FakeYOLO.calls == [(str(models / f"{L}_dyn.engine"), (1920, 992, 3), (1920, 992))]
+    assert m is not None and mm.loaded_engine().kind == "dynamic" and mm.effective_shape() == (1920, 992)
+    # the same, failing: nothing changes, the failure is recorded, no PyTorch, no square
+    mm2 = ModelManager(str(models), use_tensorrt=True, imgsz=1280)
+    mm2.set_shape((1920, 1056))
+    mm2.load_model(L)
+    before = (mm2._using_tensorrt, mm2._loaded_shape, mm2._loaded_engine, mm2.rect_fallback_reason,
+              mm2._tensorrt_fallback_reason)
+    _FakeYOLO.loads, _FakeYOLO.fail_on = [], (f"{L}_dyn.engine",)
+    mm2.exact_input = True
+    mm2.set_shape((1920, 992))
+    with pytest.raises(mm_mod.EngineLoadError, match=r"yolo11l-pose_dyn.engine could not load \(RuntimeError"):
+        mm2.load_model(L)
+    assert _FakeYOLO.loads == [str(models / f"{L}_dyn.engine")]       # never the .pt, never the square
+    assert (mm2._using_tensorrt, mm2._loaded_shape, mm2._loaded_engine, mm2.rect_fallback_reason,
+            mm2._tensorrt_fallback_reason) == before
+    assert engine_for(L, (992, 1920), models_dir=str(models)).kind == mm_mod.FAILED
+    # nothing runs that input now, TensorRT off, or a rectangle with no engine: refused before any load
+    _FakeYOLO.loads = []
+    with pytest.raises(mm_mod.EngineLoadError, match="failed to load"):
+        mm2.load_model(L)
+    mm2.set_shape((1920, 1120))
+    with pytest.raises(mm_mod.EngineLoadError, match="no engine for"):
+        mm2.load_model(L)
+    mm2.use_tensorrt = False
+    with pytest.raises(mm_mod.EngineLoadError, match="TensorRT is off"):
+        mm2.load_model(L)
+    assert _FakeYOLO.loads == []

@@ -244,7 +244,12 @@ class ModelController:
         existing engine: never builds one.  Not saved, as a manual change.  Returns why not, or None.
 
         ``on_done(ok)`` runs on the main loop once the switch was attempted (``ok``: a model loaded; the
-        caller checks which).  A failed load leaves the old model, and its input is restored here."""
+        caller checks which).  A failed load leaves the old model, and its input is restored here.
+
+        #t-070 fitfix: the switch is an EXACT load (``ModelManager.exact_input``): TensorRT at exactly this input
+        or nothing -- never PyTorch, never the square for a rectangle, never a build.  An engine that fails (a
+        dynamic engine with no room beside TouchDesigner, a bad build) leaves the model that ran running, its
+        input and what Save writes as they were: nothing is left to retry it at the next launch."""
         from core.model_manager import is_tensorrt_available
         if self._model_loading or self._pending_model_switch is not None:
             return "a model load is already in progress"
@@ -284,8 +289,9 @@ class ModelController:
         proc = self.processor()
         mm = self.model_manager
         back = (self.model, self.current_model_name, self.current_model, mm.imgsz, mm.shape,
-                getattr(mm, "_loaded_shape", None))
+                getattr(mm, "_loaded_shape", None), getattr(mm, "_loaded_engine", None))
         shape = tuple(int(v) for v in cand.shape) if cand.shape else None
+        engine = self._engine_of(cand, shape)
 
         def ok() -> None:
             self._swap_back = None              # its first frames ran: no way back any more
@@ -300,6 +306,8 @@ class ModelController:
             mm.set_imgsz(int(cand.imgsz))
             mm.set_shape(shape)
             mm._loaded_shape = shape
+            if engine is not None:
+                mm._loaded_engine = engine          # readiness names the engine that runs now (#t-070 fitfix)
             if self.ui.available:
                 self.ui.sync_model_combo(cand.model)
                 self.ui.update_engine_type_badge(True)
@@ -310,12 +318,26 @@ class ModelController:
             raise
         return old
 
+    def _engine_of(self, cand, shape):
+        """The engine a seamless switch's candidate runs on (``engine_for`` through the model manager's folder:
+        the switch loaded the path it names), or None when it cannot be told (a test's stand-in)."""
+        choose = getattr(self.model_manager, "engine_choice", None)
+        if not callable(choose):
+            return None
+        try:
+            choice = choose(cand.model, int(cand.imgsz), shape)
+        except Exception:  # noqa: BLE001 - the bookkeeping must not fail the swap
+            return None
+        return choice if getattr(choice, "path", None) else None
+
     def _restore_bookkeeping(self, back) -> None:
         mm = self.model_manager
-        self.model, self.current_model_name, self.current_model, imgsz, shape, loaded = back
+        self.model, self.current_model_name, self.current_model, imgsz, shape, loaded = back[:6]
         mm.set_imgsz(imgsz)
         mm.set_shape(shape)
         mm._loaded_shape = loaded
+        if len(back) > 6 and hasattr(mm, "_loaded_engine"):
+            mm._loaded_engine = back[6]
 
     def restore_live(self, old_cand=None) -> None:
         """The swapped-in model failed its first frames: the processor already runs the previous model (and
@@ -404,16 +426,43 @@ class ModelController:
             self._pending_model_switch = base_name
             self._model_loading = True  # Block processing until model is reloaded
 
-    def _cb_trt_rebuild(self):
-        """Banner button: force a fresh TensorRT engine export for the current model."""
-        from core.model_manager import is_tensorrt_available
+    def _cb_trt_rebuild(self, in_run: bool = False):
+        """Banner button: force a fresh TensorRT engine export for the current model.
+
+        #t-070 fitfix: it acts on the engine whose failure the banner reports (``ModelManager.failed_engine``):
+        a static engine that failed is removed and built again (the in-app build, minutes); the DYNAMIC engine is
+        never deleted and no static engine is touched for it -- it is tried again (no build: the dynamic engine is
+        built with extra/build_engines --dynamic, at set-up).  Never in RUN: a technician alone is never led to a
+        build during a show."""
+        from core.model_manager import forget_engine_failure, is_tensorrt_available
         base_name = self.current_model_name
+        warn = (255, 200, 100)
+        if in_run:
+            if self.ui.available:
+                self.ui.show_toast("Rebuild TRT: not during the show - it stops the tracking for minutes; "
+                                   "the show runs on as it is", duration=6.0, color=warn)
+            return
         if not is_tensorrt_available():
             if self.ui.available:
                 self.ui.show_toast(
                     "TensorRT is not installed on this system", duration=4.0, color=(255, 100, 100))
             return
-        engine_path = self.model_manager.get_engine_path(base_name)
+        failed = getattr(self.model_manager, "failed_engine", None)
+        if failed is not None and failed.kind == "dynamic" and failed.path:
+            forget_engine_failure(failed.path)
+            print(f"[TRT Rebuild] {os.path.basename(failed.path)} (dynamic) is tried again: nothing removed, "
+                  "nothing built (extra/build_engines --dynamic rebuilds it, at set-up)")
+            if self.ui.available:
+                self.ui.show_toast(f"Rebuild TRT: {os.path.basename(failed.path)} is tried once more - nothing "
+                                   "is deleted or built", duration=5.0, color=warn)
+            self._trt_requested = True
+            self.model_manager.use_tensorrt = True
+            self._pending_trt_switch = True
+            self._pending_model_switch = base_name
+            self._model_loading = True
+            return
+        engine_path = (failed.path if failed is not None and failed.kind == "static" and failed.path
+                       else self.model_manager.get_engine_path(base_name))
         if os.path.exists(engine_path):
             try:
                 os.remove(engine_path)
@@ -513,7 +562,14 @@ class ModelController:
             if request[1] is not None:
                 request[1](False)
             request = None
-        ok = self._load_model_with_progress(model_to_load, force_pt=force_pt)
+        mm = self.model_manager
+        if request is not None:
+            mm.exact_input = True              # TensorRT at exactly that input, or the old model stays (#t-070 fitfix)
+        try:
+            ok = self._load_model_with_progress(model_to_load, force_pt=force_pt)
+        finally:
+            if request is not None:
+                mm.exact_input = False
         if request is not None:
             if not ok:                         # the old model stays: give it back its input
                 old_imgsz, old_shape, old_settings_imgsz = request[2]
@@ -529,12 +585,15 @@ class ModelController:
             if self.ui.available:
                 # Track C: surface the failure (was print-only) — an imgsz/TRT
                 # reload that silently fails leaves config != engine.
-                self.ui.show_toast(
-                    f"Model reload failed ({model_to_load}) — kept the current "
-                    "engine.", duration=5.0, color=(255, 100, 100))
+                if request is None:            # a request's caller says it in its own words (on_done)
+                    self.ui.show_toast(
+                        f"Model reload failed ({model_to_load}) — kept the current "
+                        "engine.", duration=5.0, color=(255, 100, 100))
                 self.ui.update_model_dropdown(self.current_model_name)
-                # Also revert TRT checkbox if it was a TRT switch attempt
-                if trt_switch:
+                # Also revert TRT checkbox if it was a TRT switch attempt (a request: the old model's own state)
+                if request is not None:
+                    self.ui.set_trt_checkbox(self.model_manager.is_using_tensorrt())
+                elif trt_switch:
                     self.ui.set_trt_checkbox(False)
         else:
             # Success - update TRT checkbox to match actual state
@@ -579,6 +638,9 @@ class ModelController:
         Returns:
             True if successful, False otherwise
         """
+        # #t-070 fitfix: an exact load (request_setting) ran its first inference at its input and never falls
+        # back: no PyTorch retry, no 640 warm-up that could fall back after the model was attached
+        exact = bool(getattr(self.model_manager, "exact_input", False))
         if not self.ui.available:
             # No GUI, load directly (shouldn't happen in normal flow)
             print("Warning: Loading model without GUI")
@@ -586,6 +648,8 @@ class ModelController:
                 self.model = self.model_manager.load_model(model_name, force_pt=force_pt)
                 self._attach_model()
                 self._model_loaded = True
+                if exact:
+                    return True
                 # Warmup inference to force TRT engine initialization
                 import numpy as np
                 dummy_frame = np.zeros((640, 640, 3), dtype=np.uint8)
@@ -690,12 +754,13 @@ class ModelController:
         if load_result["error"] is not None:
             e = load_result["error"]
             print(f"Failed to load model: {e}")
-            self.ui.update_model_loading_progress(f"Error: {e}", 0.0, "Will retry with PyTorch model")
+            self.ui.update_model_loading_progress(
+                f"Error: {e}", 0.0, "The current model keeps running" if exact else "Will retry with PyTorch model")
             self.ui.render_frame()
-            time.sleep(2)
+            time.sleep(1 if exact else 2)
 
-            # Try fallback to .pt
-            if not force_pt:
+            # Try fallback to .pt (never for an exact load: the old model keeps running)
+            if not force_pt and not exact:
                 self.ui.update_model_loading_progress("Retrying with PyTorch model...", 0.5, "")
                 self.ui.render_frame()
 
@@ -782,31 +847,36 @@ class ModelController:
         print("[Model] Running warmup inference...")
         self.ui.update_model_loading_progress("Warming up model...", 0.98, "First inference may take a moment")
         self.ui.render_frame()
-        try:
-            import numpy as np
-            dummy_frame = np.zeros((640, 640, 3), dtype=np.uint8)
-            _ = self.model(dummy_frame, verbose=False)
-            print("[Model] Warmup complete")
-        except Exception as e:
-            print(f"[Model] Warmup failed: {e}")
-            # If TensorRT warmup fails (e.g. incompatible engine), fall back to PyTorch
-            if self.model_manager.is_using_tensorrt() and not force_pt:
-                print("[Model] TensorRT warmup failed — falling back to PyTorch model...")
-                self.ui.update_model_loading_progress("TRT engine incompatible, loading PyTorch...", 0.5, str(e)[:80])
-                self.ui.render_frame()
-                try:
-                    self.model = self.model_manager.load_model(model_name, force_pt=True)
-                    self._attach_model()
-                    self.current_model = f"{base_name}.pt"
-                    self.ui.update_engine_type_badge(False)
-                    self.ui.show_toast("TRT engine incompatible — using PyTorch", duration=5.0, color=(255, 180, 80))
-                    # Warmup the fallback model
-                    _ = self.model(dummy_frame, verbose=False)
-                    print("[Model] PyTorch fallback warmup complete")
-                except Exception as e2:
-                    print(f"[Model] PyTorch fallback also failed: {e2}")
-            else:
-                print(f"[Model] Warmup failed (non-critical): {e}")
+        if exact:
+            # an exact load ran its first inference at its own input: no 640 warm-up that could fall back to
+            # PyTorch after the model was attached (#t-070 fitfix)
+            print("[Model] Warmup done at the input it runs (exact load)")
+        else:
+            try:
+                import numpy as np
+                dummy_frame = np.zeros((640, 640, 3), dtype=np.uint8)
+                _ = self.model(dummy_frame, verbose=False)
+                print("[Model] Warmup complete")
+            except Exception as e:
+                print(f"[Model] Warmup failed: {e}")
+                # If TensorRT warmup fails (e.g. incompatible engine), fall back to PyTorch
+                if self.model_manager.is_using_tensorrt() and not force_pt:
+                    print("[Model] TensorRT warmup failed — falling back to PyTorch model...")
+                    self.ui.update_model_loading_progress("TRT engine incompatible, loading PyTorch...", 0.5, str(e)[:80])
+                    self.ui.render_frame()
+                    try:
+                        self.model = self.model_manager.load_model(model_name, force_pt=True)
+                        self._attach_model()
+                        self.current_model = f"{base_name}.pt"
+                        self.ui.update_engine_type_badge(False)
+                        self.ui.show_toast("TRT engine incompatible — using PyTorch", duration=5.0, color=(255, 180, 80))
+                        # Warmup the fallback model
+                        _ = self.model(dummy_frame, verbose=False)
+                        print("[Model] PyTorch fallback warmup complete")
+                    except Exception as e2:
+                        print(f"[Model] PyTorch fallback also failed: {e2}")
+                else:
+                    print(f"[Model] Warmup failed (non-critical): {e}")
 
         # Brief pause to show "ready" message
         time.sleep(0.3)
