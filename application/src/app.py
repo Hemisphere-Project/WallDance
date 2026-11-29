@@ -901,6 +901,7 @@ class WallDanceApp:
         self._swipe_shown = ""
         self._swipe_line_said = ""      # ... and the text of the last state that took it (a fault's red line)
         self._swipe_save_t: Optional[float] = None   # time.monotonic() of the last Save (P7 sguard2, G3)
+        self._swipe_save_n = 0                        # Saves so far: a press notes it, « saved since » = it grew (no clock)
         self.bus.subscribe(self._swipe_line_drawn)
         # the automatic swipe turned off: a switch asked before (the operator's seamless Apply, an automatic one)
         # and not yet swapped in does not happen -- the key-off build runs none
@@ -3583,7 +3584,8 @@ class WallDanceApp:
                                            f"holds {winner.label})", 5.0, (255, 200, 100)))
             return
         back_to = None        # a slower model: the setting that runs now, the way back once it has switched
-        pressed = time.monotonic()      # a Save after the press wrote the slower model (P7 sguard2, G3)
+        pressed = self._swipe_save_n    # the Saves so far: one more after the press wrote the slower model (G3; a count, not
+                                        # a time -- Windows' monotonic clock ticks ~15.6 ms, a Save and a press can share a tick)
         if from_bg:
             # judged on another setting, scene or project than the live one, or too old: it goes, nothing switches
             # (the looker would withdraw it at its next look, up to 5 s later -- after a project switch, too late)
@@ -3678,7 +3680,7 @@ class WallDanceApp:
         self.bus.publish(api.SettingsSwipeProgress("applying", f"switching to {winner.label}...", 0.0))
 
     def _swipe_switch_done(self, ok: bool, text: str, winner, conf, from_bg: bool, back_to=None,
-                           pressed: Optional[float] = None) -> None:
+                           pressed: Optional[int] = None) -> None:
         """A seamless Apply ran (loop thread): its first frames went well -- or, pressed in STANDBY, it was swapped
         in there (P7 sguard2, G4: its first frames run at RUN) --, or it failed and the old model runs.
         ``back_to``: the suggestion's winner was measured slower than the setting that ran (``back_to``): its frames
@@ -4032,6 +4034,7 @@ class WallDanceApp:
         """A Save of the project went (``ConfigManager.on_saved``): when (P7 sguard2, G3 -- a Save between a slower
         model's Apply and its way back wrote that model: the way back then says to Save again)."""
         self._swipe_save_t = time.monotonic()
+        self._swipe_save_n += 1
 
     def _swipe_way_back(self, end, retried: bool = False) -> None:
         """The watched model's frames crossed the floor: back to the model that was running -- held beside it as
@@ -4076,7 +4079,7 @@ class WallDanceApp:
             return
         self._sync("combo", "imgsz", str(int(back.imgsz)))
         since = end.get("since")
-        saved = self._swipe_save_t is not None and since is not None and self._swipe_save_t > float(since)   # strictly after the press (Windows' clock ticks ~15.6 ms: equal = same tick, before)
+        saved = since is not None and self._swipe_save_n > int(since)   # a Save after the press (counted, not timed)
         # the project file still holds the slower model after a Save since the Apply: Save again (it writes what runs)
         said = (f"back to {back.label}: {over} - Save the project again (it was saved with {new.label})" if saved else
                 f"back to {back.label}: {over} - nothing to do")

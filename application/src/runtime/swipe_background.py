@@ -323,7 +323,7 @@ class FrameWatch:
         self.t_last: Optional[float] = None
         self.p95: Optional[float] = None  # at its end
         self.why = ""                     # "back": why, in the way back's words
-        self.since: Optional[float] = None   # ``time.monotonic()`` of the Apply's press (a Save after it: G3)
+        self.since: Optional[int] = None     # the app's count of Saves at the Apply's press (a Save after it: G3)
 
     def pause(self) -> None:
         """STANDBY (P7 sguard2, G5): the frames in a row start over at the next RUN frame, and the time between
@@ -1800,12 +1800,12 @@ class BackgroundSwipe:
         live = self.live()
         return live is not None and self._fits(live, cand)
 
-    def watch_start(self, back_to: Candidate, new: Candidate, model_id: int, since: Optional[float] = None) -> None:
+    def watch_start(self, back_to: Candidate, new: Candidate, model_id: int, since: Optional[int] = None) -> None:
         """The Apply of a suggestion onto a slower model has switched (its first frames ran, or it was swapped in
         out of RUN: the watch then counts from the first RUN frame): its frames are watched (``FrameWatch``) --
         ``back_to``, the model that was running, stays loaded beside it meanwhile as this swipe's second model
         (``_on_switched`` kept it: the two engines there were before the Apply, no more), so the way back is the
-        seamless switch without a load.  ``since``: ``time.monotonic()`` of the press (a Save after it wrote the
+        seamless switch without a load.  ``since``: the app's count of Saves at the press (a Save after it wrote the
         slower model: the way back says to Save again -- P7 sguard2, G3)."""
         self.watch = FrameWatch(back_to, new, model_id, self.auto.params.floor_ms)
         self.watch.since = since
