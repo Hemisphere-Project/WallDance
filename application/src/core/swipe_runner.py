@@ -114,21 +114,26 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
     (every model x every suitable size, for diagnostics) bypass the rule.
 
     #t-070 F2c: ``fitted`` = model -> the input fitted to the zone on this machine ((height, width),
-    ``core.fit_input``): under 200 px, a model whose fitted input has an engine (``engine_exists``: the static
-    engine, else the dynamic one) is tried there instead of at its largest input -- the height picks the size,
-    the machine caps it; a model whose fitted input has none keeps the rule above."""
+    ``core.fit_input``).  Under 200 px the plan has ONE size, like with like (#t-070 fitfix: never l at one
+    input against x at another): the live model's fitted input, when it has an engine for the live model
+    (``engine_exists``: the static engine, else the dynamic one).  Every model is tried there -- the live model too
+    when it runs another input -- except a model this machine is too slow for there (its own fitted input is
+    smaller: the machine capped it), which the plan names and leaves out.  Without an engine for the live model at
+    the fitted input, the rule above (the largest inputs), and the plan says why."""
     sizes: List[Tuple[int, Optional[Shape]]] = [(int(current.imgsz), None)]
     if roi_w > 0 and roi_h > 0:
         for r in rects:
             if pick_shape(roi_w, roi_h, [tuple(r)]) is not None:
                 sizes.append((int(current.imgsz), (int(r[0]), int(r[1]))))
     every = [Candidate(m, sz, sh) for m in models for sz, sh in sizes]
-    fit_c: Dict[str, Candidate] = {}
-    for m, sh in (fitted or {}).items():
-        if m in models and sh:
-            fit_c[m] = Candidate(m, int(current.imgsz), (int(sh[0]), int(sh[1])))
-            if fit_c[m] not in every:
-                every.append(fit_c[m])
+    presets = list(every)                                        # the rule's own sizes (no fitted input among them)
+    own_fit: Dict[str, Shape] = {m: (int(sh[0]), int(sh[1])) for m, sh in (fitted or {}).items() if sh}
+    fit_size: Optional[Shape] = own_fit.get(current.model)      # the plan's one fitted size: the live model's
+    if fit_size is not None:
+        for m in models:
+            c = Candidate(m, int(current.imgsz), fit_size)
+            if c not in every:
+                every.append(c)
     cur_scale = candidate_scale(current, roi_w, roi_h)
     h = float(dancer_net_px) if dancer_net_px else None
 
@@ -161,28 +166,39 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
                                   "the input size no longer matters")
         else:
             wanted = []
-            fit_tried: Dict[str, Candidate] = {}
-            for m in models:
-                fc = fit_c.get(m)
-                if fc is not None:
-                    if fc == current or engine_exists(fc):
-                        wanted.append(fc)
-                        fit_tried[m] = fc
-                        continue
-                    reasons[fc] = "no engine on this machine for the input fitted to the zone"
-                by_size = sorted((c for c in every if c.model == m and c != fc),
-                                 key=lambda c: -candidate_scale(c, roi_w, roi_h))
-                for c in by_size:
-                    if c == current or engine_exists(c):
+            fs = fit_size
+            if fs is not None:
+                live_fit = Candidate(current.model, int(current.imgsz), fs)
+                if not (live_fit == current or engine_exists(live_fit)):
+                    reasons[live_fit] = ("no engine on this machine for the input fitted to the zone: the largest "
+                                         "inputs are tried")
+                    fs = None
+            if fs is not None:                          # one size for every model: like with like
+                area = fs[0] * fs[1]
+                for m in models:
+                    c = Candidate(m, int(current.imgsz), fs)
+                    own = own_fit.get(m)
+                    if m != current.model and own is not None and own[0] * own[1] < area:
+                        reasons[c] = (f"too slow for this machine at {fs[0]} x {fs[1]} (its fitted input is "
+                                      f"{own[0]} x {own[1]}): the models are compared at one input")
+                    elif c == current or engine_exists(c):
                         wanted.append(c)
-                        break
-                    reasons[c] = engine_text(c)
+                    else:
+                        reasons[c] = "no engine on this machine for the input fitted to the zone"
+            else:
+                for m in models:
+                    by_size = sorted((c for c in presets if c.model == m and c not in reasons),
+                                     key=lambda c: -candidate_scale(c, roi_w, roi_h))
+                    for c in by_size:
+                        if c == current or engine_exists(c):
+                            wanted.append(c)
+                            break
+                        reasons[c] = engine_text(c)
             for c in every + others:
                 if c != current and c not in wanted and c not in reasons:
                     hc = h_at(c)
-                    if c.model in fit_tried:
-                        fs = fit_tried[c.model].shape
-                        reasons[c] = f"the input fitted to the zone ({fs[0]} x {fs[1]}) is tried"
+                    if fs is not None:
+                        reasons[c] = f"the input fitted to the zone ({fs[0]} x {fs[1]}) is tried for every model"
                     elif hc is None:
                         reasons[c] = "the dancer's height is not measured: only the largest inputs are tried"
                     elif (c.imgsz, c.shape) == (current.imgsz, current.shape):
