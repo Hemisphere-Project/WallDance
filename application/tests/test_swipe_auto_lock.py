@@ -20,7 +20,6 @@ from types import SimpleNamespace
 import pytest
 
 from test_swipe_auto_live import swipe_auto_off_only, swipe_auto_suggest_only, swipe_auto_unlocked  # noqa: F401
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
 
 REFUSED = "Automatic swipe: {} is not released in this build - it stays {}"
 READ_OFF = "Automatic swipe: off - this project asks for {}, which is not released in this build"
@@ -33,7 +32,8 @@ TIP_SUGGEST = ("  suggest  while dancers are on the wall, it tries the other mod
                "           better on two looks in a row and is no more than 15 %\n"
                "           slower, or is clearly better (5 points) on both looks\n"
                "           and a frame with it would still fit the 15 fps\n"
-               "           floor (Apply now, or Dismiss: not now, 15 min)\n")
+               "           floor: advice - note the time and the line; Apply\n"
+               "           it when you choose, or Dismiss: not now, 15 min\n")
 TIP_END = ("An empty wall costs no inference; the other model stays loaded\n"
            "while it is not off.  Saved with the project.")
 TIP_ALL = ("The automatic swipe, while the show runs:\n"
@@ -506,11 +506,12 @@ def test_regression_guard_suggest_released_suggest_chosen_is_saved_and_reloads_s
 @pytest.mark.parametrize("released,tip", [(None, TIP_SHIPPED), (("off",), TIP_OFF_ONLY),
                                           (("off", "suggest", "auto"), TIP_ALL)],
                          ids=["shipped", "off-only", "all"])
-def test_the_tooltip_marks_the_default_only_and_says_saved_with_the_project(panel, monkeypatch, released, tip,
-                                                                             swipe_auto_apply_released):  # noqa: F811
+def test_the_tooltip_marks_the_default_only_and_says_saved_with_the_project(panel, monkeypatch, released,  # noqa: F811
+                                                                             tip):
     """The default in the tooltip: « (the default) » under suggest's paragraph while suggest is the default, off's
     own words of before only while off is.  Fails before: off was marked the default and Save « when not off ».
-    (A suggestion's Apply released: its tooltip while held back, ``test_swipe_auto_apply_held_back``.)"""
+    (The build as it ships, 29/11: advice with its Apply; while that Apply is held back,
+    ``test_swipe_auto_apply_held_back``.)"""
     import core.config
     if released is not None:
         monkeypatch.setattr(core.config, "SWIPE_AUTO_RELEASED", released)

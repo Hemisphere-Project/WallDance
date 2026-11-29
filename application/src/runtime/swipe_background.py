@@ -29,13 +29,13 @@ and acts on its advice, on its own thread, without the operator:
   it holds on the GPU.  Its inferences are paced ``pace_s`` apart right after a live network pass (150 x 0.2 s:
   about 30 s of gentle inference), judged at the show's confidence.  A run without a verdict says nothing (the
   operator's swipe's ``no_verdict``);
-* **the advice** (``SwipeAuto.advise``): ``none`` (it keeps the live setting), ``suggest`` (a warning with
-  « Apply now » that stays until applied, dismissed, stale or ``SWIPE_VERDICT_MAX_AGE_S`` old -- P5's bound on the
-  operator's own verdict), ``apply`` (mode auto, a definite seamless winner: the switch, with a toast; only a
-  failure is an alert).  Dismiss means one thing at a time: on a suggestion, « not now » -- the policy puts that
-  setting aside (``SWIPE_AUTO_SNOOZE_S`` of the loop clock, or until the scene changes: no suggestion, no switch,
-  no look for it), no ban lifted, a fault left to its own Dismiss; with no suggestion on screen, the fault and the
-  bans are acknowledged and lifted;
+* **the advice** (``SwipeAuto.advise``): ``none`` (it keeps the live setting), ``suggest`` (a warning line, its
+  Apply button beside it, that stays until applied, dismissed, stale or ``SWIPE_VERDICT_MAX_AGE_S`` old -- P5's
+  bound on the operator's own verdict), ``apply`` (mode auto, a definite seamless winner: the switch, with a
+  toast; only a failure is an alert).  Dismiss means one thing at a time: on a suggestion, « not now » -- the
+  policy puts that setting aside (``SWIPE_AUTO_SNOOZE_S`` of the loop clock, or until the scene changes: no
+  suggestion, no switch, no look for it), no ban lifted, a fault left to its own Dismiss; with no suggestion on
+  screen, the fault and the bans are acknowledged and lifted;
 * **the plate**: the referee judges every setting against the empty-wall plate, so a verdict on a plate that is
   not usable (``LiveSetting.plate_ok`` False: no foreground, invalidated, refused for its camera, found stale) is
   worth nothing.  While it is not usable: ``waiting`` -- no run starts, no engine is loaded, no inference, no
@@ -1226,7 +1226,7 @@ class BackgroundSwipe:
         """One verdict's advice.  A suggestion is shown once (one toast): a later look that names it again
         updates its line silently (figures, time: its age counts from then); a look that does not (a « keep »,
         another winner, no verdict -- the referee's refusal of the plate among them --, a winner the « slower »
-        rule refuses) takes its « Apply now? » off the line, and ``UNCONFIRMED`` of them in a row withdraw it
+        rule refuses) takes its Apply button off the line, and ``UNCONFIRMED`` of them in a row withdraw it
         (``_unconfirmed``)."""
         sug = self.suggestion
         if result.winner is None:
@@ -1411,7 +1411,7 @@ class BackgroundSwipe:
         """A look that did not confirm the suggestion on screen (``result``: its verdict, None for a look the
         pre-filter skipped or a look that raised -- ``reason``: what the line says under it then, else the look's
         row; ``why``: the policy's reason when it refused the suggestion's own winner).  The
-        ``UNCONFIRMED``-th in a row withdraws it.  Before that, the line stops inviting: no « Apply now? », its
+        ``UNCONFIRMED``-th in a row withdraws it.  Before that, the line stops inviting: no « seen twice », its
         figures and « not confirmed at the last look (HH:MM) » (``unconfirmed_text``), and no Apply button -- the
         event's ``winner`` is None, and the app's line shows Apply only with a winner --; and the next look comes
         as soon as a full pool of fresh frames is kept, not after the back-off or the wait after a refusal

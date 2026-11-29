@@ -6,7 +6,7 @@
 2. « in a row » is bounded: 15 min of the loop clock at most between the two, no look skipped for lack of room and
    no empty pool (no dancer for the pool's age) between them (was: two verdicts 2 h apart switched);
 3. the « slower » rule holds for a suggestion and fails closed: no time, no suggestion; the line gives both times;
-4. one wording, whatever the gain: « ..., seen twice: Apply now? » (was: « clearly better » or « it looks
+4. one wording, whatever the gain: « ..., seen twice: note the time and this line » (was: « clearly better » or « it looks
    better » by the 5-point bar);
 5. said once: a look that names it again updates the line silently, and the looks back off while it stands;
 6. a suggestion the looks no longer name goes after two of them in a row (was: at once on a « keep », never on a
@@ -24,10 +24,9 @@ from test_seamless_switch import L1280, _Port, _live
 from test_swipe_auto_live import (_bg, _look_frames, _looking_bg, swipe_auto_off_only,  # noqa: F401
                                   swipe_auto_suggest_only, swipe_auto_unlocked)
 from test_swipe_auto_rollback import _JudgingRunner, _look, _Tap
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
 
-TOAST = "A better model may be available - see 'Try other settings' (Apply now)"
-LINE = "l @ 1280 covers 100 % of the dancers, x @ 1280 33 % (6.0 ms a frame against 6.0), seen twice: Apply now?"
+TOAST = "A better model may be available - see 'Try other settings' (note the time and the line)"
+LINE = "l @ 1280 covers 100 % of the dancers, x @ 1280 33 % (6.0 ms a frame against 6.0), seen twice: note the time and this line"
 WITHDRAWN = "suggestion withdrawn: the last looks did not confirm it"
 
 
@@ -139,7 +138,6 @@ def test_a_slower_model_is_not_suggested_and_an_unknown_time_refuses():
 
 
 # ------------------------------------------------------------------------------------------ 4. one wording
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_one_wording_with_both_times_and_the_reason_that_holds_a_switch_back(swipe_auto_unlocked):  # noqa: F811
     """Fails before: « ...: clearly better - Apply now (Auto: suggest does not switch by itself) », no live time."""
     bg, proc, loader, live = _evening_bg("suggest")
@@ -156,7 +154,6 @@ def test_one_wording_with_both_times_and_the_reason_that_holds_a_switch_back(swi
 
 
 # --------------------------------------------------------------------------------------------- 5. said once
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_a_look_naming_it_again_updates_the_line_silently_and_the_looks_back_off():
     """Fails before: every look re-announced it (a toast each), and the next look came 150 s later."""
     pytest.importorskip("dearpygui")
@@ -168,7 +165,7 @@ def test_a_look_naming_it_again_updates_the_line_silently_and_the_looks_back_off
     assert runs == [150, 300, 600, 1200], runs            # shown at 300 s: then 300 s, 600 s of back-off
     assert len(_toasts(events)) == 1
     again = [p for k, p in events if k == "suggest" and p.get("again")]
-    assert len(again) == 2 and bg.suggestion["seen"] == 4 and bg.suggestion["text"].endswith("seen 4 times: Apply now?")
+    assert len(again) == 2 and bg.suggestion["seen"] == 4 and bg.suggestion["text"].endswith("seen 4 times: note the time and this line")
     # the app: the first one toasts, a look naming it again redraws the line only
     published = []
     fake = SimpleNamespace(bus=SimpleNamespace(publish=published.append), swipe_bg=bg, _swipe_shown="",
@@ -241,7 +238,6 @@ def test_the_readiness_row_names_what_the_swipe_line_shows():
 
 # ------------------------------------------------------------------------------------------ 8. the last guard
 @pytest.mark.parametrize("released", ["off only", "suggest only", "shipped"])
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_no_automatic_switch_unless_the_build_releases_auto(released, request):
     """Mode auto set past the app's doors, the build not releasing it: shown as a suggestion, nothing switches.
     Fails before: the switch was asked.  « shipped »: the list as the build ships it, nothing patched."""

@@ -42,12 +42,12 @@ def swipe_auto_off_only(monkeypatch):
 
 
 @pytest.fixture
-def swipe_auto_apply_released(monkeypatch):
-    """The Apply of a background suggestion released (``core.config.SWIPE_AUTO_APPLY_RELEASED``): its line asks
-    « Apply now? », its Apply button, its Apply -- for a test of them.  The build ships it held back (the suggestion
-    is advice only): never autouse."""
+def swipe_auto_apply_held_back(monkeypatch):
+    """The Apply of a background suggestion held back (``core.config.SWIPE_AUTO_APPLY_RELEASED`` False, the build of
+    28/11 to 29/11): advice only -- the same line, no Apply button on it, every door refuses -- for a test of that
+    lever.  The build ships it released (29/11, the owner: « advice + apply button »): never autouse."""
     import core.config
-    monkeypatch.setattr(core.config, "SWIPE_AUTO_APPLY_RELEASED", True)
+    monkeypatch.setattr(core.config, "SWIPE_AUTO_APPLY_RELEASED", False)
 
 
 class _BgProc(_SwitchProc):
@@ -461,9 +461,8 @@ def test_a_project_load_lifts_the_ban():
     assert bg.status()["auto_banned"] == []
 
 
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_a_background_suggestion_never_makes_a_readiness_row():
-    """The a848532 rule: a background suggestion is its line and its toast (« Apply now »), never a readiness row --
+    """The a848532 rule: a background suggestion is its line, its Apply button and its toast, never a readiness row --
     the row is only the operator's own verdict or a failed switch."""
     pytest.importorskip("dearpygui")
     import app as appmod
@@ -485,7 +484,7 @@ def test_a_background_suggestion_never_makes_a_readiness_row():
                                                          "result": {"reason": "l @ 1280 covers 95 %", "rows": []}})
     kinds = [type(e).__name__ for e in events]
     assert kinds == ["SettingsSwipeResult", "Toast"]
-    assert events[1].message == "A better model may be available - see 'Try other settings' (Apply now)"
+    assert events[1].message == "A better model may be available - see 'Try other settings' (note the time and the line)"
     assert events[0].result["apply_label"] == "Apply l @ 1280"
     assert swipe.readiness(plate_ready=True, live_now=live["v"], other_fault=bg.switch.health(),
                            seamless=True) is None

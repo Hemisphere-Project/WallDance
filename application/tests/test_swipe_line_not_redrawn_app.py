@@ -2,7 +2,7 @@
 read -- on a real ``WallDanceApp`` (no GUI, no main loop, CPU; the looker thread never started, the mode set through
 the app's own door with the ``swipe_auto_unlocked`` fixture: the build does not ship auto).
 
-A look that names a standing suggestion again redraws its line silently (« ... seen 3 times: Apply now? »).  It did
+A look that names a standing suggestion again redraws its line silently (« ... seen 3 times: note the time and this line »).  It did
 so whenever the line had last been the background's: over the red line of a FAILED Apply of that very suggestion --
 inviting a second Apply that fails the same way -- and over the progress of the operator's own swipe started after
 it.  Now the app keeps what the line shows (``_swipe_shown``) from every state published to it: the operator's
@@ -24,7 +24,6 @@ from test_swipe_auto_dismiss import _holds
 from test_swipe_auto_live import swipe_auto_unlocked  # noqa: F401 - the fixture
 from test_swipe_auto_lock import _toasts, real_app  # noqa: F401 - the fixture
 from test_swipe_auto_not_now import _result
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
 
 SAID = "l @ 1280 covers 100 % of the dancers, x @ 1280 33 % (7 ms a frame against 6)"
 PROGRESS = "collecting 12 / 150 frames with a dancer on the wall"
@@ -44,7 +43,7 @@ def _on(app, live):
 def _look(app, live, streak=2):
     """A look that names l @ 1280 (the policy's « suggest »), through the looker's own advice -> the app."""
     adv = AutoAdvice(kind="suggest", level="definite", winner=L1280, seamless=True, streak=streak, said=SAID,
-                     text=f"{SAID}, seen {streak} times: Apply now?",
+                     text=f"{SAID}, seen {streak} times: note the time and this line",
                      why_not_auto="Auto: suggest does not switch by itself")
     app.swipe_bg._act(adv, _result(), live)
 
@@ -95,7 +94,6 @@ def _failed_apply(app, events):
     return failed[-1].text
 
 
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_a_confirmation_after_a_failed_apply_does_not_replace_the_failure_line(real_app,  # noqa: F811
                                                                                swipe_auto_unlocked):  # noqa: F811
     app, events = real_app
@@ -126,7 +124,6 @@ def test_a_confirmation_during_the_operators_own_swipe_does_not_replace_its_prog
     assert _line(events) == [], f"a withdrawal covered the operator's swipe in progress: {_line(events)}"
 
 
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_dismiss_on_a_failed_applys_line_is_not_now_for_the_suggestion_it_came_from(real_app,  # noqa: F811
                                                                                    swipe_auto_unlocked):  # noqa: F811
     """Dismiss on the red line of a failed Apply of the suggestion acknowledges the failure AND says « not now » to

@@ -25,10 +25,9 @@ from test_seamless_switch import L1280, X1280
 from test_swipe_auto_live import ON_HER
 from test_swipe_auto_rollback import _look, _Tap
 from test_swipe_auto_suggestion import LINE, WITHDRAWN, _events, _evening_bg, _toasts
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
 
 LOOSE = (20.0, 20.0, 80.0, 80.0, 0.9)     # a box where the empty-wall picture shows nobody (the reviewer's)
-SAYS = LINE.removesuffix(", seen twice: Apply now?").replace(" covers ", " covered ", 1)
+SAYS = LINE.removesuffix(", seen twice: note the time and this line").replace(" covers ", " covered ", 1)
 NOT_CONFIRMED = " - not confirmed at the last look ("
 
 
@@ -74,7 +73,7 @@ def test_the_reviewers_probe_a_referee_refusing_every_look_withdraws_it_within_a
     assert bg.suggestion is not None and bg.suggestion["unconfirmed"] == 1
     (text, winner), = _lines(events[n:]) or [(None, "no line sent")]
     assert winner is None, "the refused look left the Apply button on the line (the event still names a winner)"
-    assert text.startswith(SAYS) and NOT_CONFIRMED in text and "Apply now" not in text, text
+    assert text.startswith(SAYS) and NOT_CONFIRMED in text and "note the time and this line" not in text, text
     assert bg.suggestion["text"] == text
     second = next((t for t in range(1201, 3000) if _look(bg, proc, tap, t) == "run"), None)
     assert second is not None and second - 1200 <= 330, f"the second look came {second - 1200} s after the first"
@@ -106,7 +105,6 @@ def _no_room(bg, proc, loader, monkeypatch):
 
 @pytest.mark.parametrize("kind", [_keep, _other_winner, _refuse_speed, _no_room],
                          ids=["keep", "another winner", "slower", "no room"])
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_each_look_that_does_not_confirm_it_counts_and_brings_the_next_one_soon(kind, monkeypatch):
     """Shown at 300 s (the looks back off 300 s); from then each look does not confirm it.  The first (600 s)
     changes the line, the next comes 150 fresh frames later (750 s) and withdraws it.  Fails before: the line kept
@@ -121,7 +119,7 @@ def test_each_look_that_does_not_confirm_it_counts_and_brings_the_next_one_soon(
         _look(bg, proc, tap, t)
     assert bg.suggestion is not None and bg.suggestion["unconfirmed"] == 1, "the first look that did not confirm it"
     (text, winner), = _lines(events[n:]) or [(None, "no line sent")]
-    assert winner is None and NOT_CONFIRMED in text and "Apply now" not in text, (text, winner)
+    assert winner is None and NOT_CONFIRMED in text and "note the time and this line" not in text, (text, winner)
     if kind is _refuse_speed:
         assert text.endswith("): it is more than 15 % slower (30.0 ms a frame against 15.0)"), text
     for t in range(601, 751):
@@ -131,7 +129,6 @@ def test_each_look_that_does_not_confirm_it_counts_and_brings_the_next_one_soon(
 
 
 # ----------------------------------------------------------------------- 2. a look that confirms it in between
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_a_confirming_look_restores_the_line_and_the_count_starts_over():
     """Shown at 300 s, a « keep » at 600 s (the line stops inviting), named again at 750 s: the same line as when
     shown, its Apply button back (the event names the winner), the count at 0 -- so the « keep » after it (the
@@ -146,7 +143,7 @@ def test_a_confirming_look_restores_the_line_and_the_count_starts_over():
     loader.infer_boxes = [ON_HER]
     n = len(events)
     assert _runs(bg, proc, tap, 601, 751) == [750], "the look after the « keep » did not come 150 frames later"
-    assert bg.suggestion["unconfirmed"] == 0 and bg.suggestion["text"].endswith("seen 3 times: Apply now?")
+    assert bg.suggestion["unconfirmed"] == 0 and bg.suggestion["text"].endswith("seen 3 times: note the time and this line")
     (text, winner), = _lines(events[n:])
     assert winner == "l @ 1280" and text == bg.suggestion["text"]
     loader.infer_boxes = []
@@ -156,7 +153,6 @@ def test_a_confirming_look_restores_the_line_and_the_count_starts_over():
 
 
 # --------------------------------------------------------------------------- 1. the app's line, its Apply button
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_the_apps_line_drops_the_apply_button_and_a_confirming_look_brings_it_back():
     """The events of the test above through the app's own handler (``WallDanceApp._swipe_notify``) to the panel
     (``WallDanceGUI.show_swipe_result``, headless): the line that does not invite shows no Apply button; the
@@ -197,7 +193,7 @@ def test_the_apps_line_drops_the_apply_button_and_a_confirming_look_brings_it_ba
     finally:
         dpg.destroy_context()
     assert [s for _, s in seen] == [True, False, True], seen            # shown, not confirmed, confirmed again
-    assert NOT_CONFIRMED in seen[1][0] and "Apply now" not in seen[1][0] and seen[2][0].endswith("Apply now?")
+    assert NOT_CONFIRMED in seen[1][0] and "note the time and this line" not in seen[1][0] and seen[2][0].endswith("note the time and this line")
 
 
 # ------------------------------------------------------------------- 3. an Apply that still reaches it
@@ -225,7 +221,6 @@ def test_the_tooltip_says_the_rules_15_percent():
 
 
 # ------------------------------------------------------------- 4. the line that no longer invites: information
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_the_line_that_no_longer_invites_is_in_the_normal_colour_without_apply_and_dismiss_says_not_now():
     """The line of a look that did not confirm the suggestion (« ... - not confirmed at the last look (HH:MM) »,
     the event's ``winner`` None) through the app's handler (``WallDanceApp._swipe_notify``) to the panel

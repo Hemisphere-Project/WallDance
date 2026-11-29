@@ -6,7 +6,6 @@ import pytest
 from core.swipe import Candidate, FrameScore, SwipeParams, SwipeResult, SwipeRow
 from core.swipe_auto import (MODE_AUTO, MODE_SUGGEST, AutoParams, SwipeAuto, bar_for, headroom, parse_mode,
                              referee_params, seamless)
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
 
 X = Candidate("yolo11x-pose", 1280, (1920, 1056))
 L = Candidate("yolo11l-pose", 1280, (1920, 1056))
@@ -78,12 +77,11 @@ def test_a_background_run_tries_only_the_live_input():
     assert SwipeAuto(MODE_AUTO).candidates([X1280, X, L], X) == [X, L]
 
 
-@pytest.mark.usefixtures("swipe_auto_apply_released")
 def test_any_verdict_naming_another_setting_is_a_suggestion():
     a = SwipeAuto(MODE_SUGGEST)
     assert a.advise(0.0, _result(L, X, 0.04), newest_frame_t=100.0, ms=MS).kind == "seen"     # once: nothing shown
     adv = a.advise(160.0, _result(L, X, 0.04), newest_frame_t=260.0, ms=MS)
-    assert (adv.kind, adv.level) == ("suggest", "marginal") and adv.text.endswith("Apply now?") and adv.text.isascii()
+    assert (adv.kind, adv.level) == ("suggest", "marginal") and adv.text.endswith("note the time and this line") and adv.text.isascii()
     adv = a.advise(320.0, _result(L, X, 0.20), newest_frame_t=420.0, ms=MS)
     assert (adv.kind, adv.level, adv.why_not_auto) == ("suggest", "definite", "Auto: suggest does not switch by itself")
     assert a.advise(480.0, _result(X, X, 0.0, switch=False), 580.0).kind == "none"

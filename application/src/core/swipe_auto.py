@@ -7,14 +7,15 @@ setting better:
 * **a suggestion** -- the same setting named by two verdicts in a row (the streak, as a switch needs it), and the
   « slower » rule lets it through -- or, for a model more than 15 % slower, the budget rule (``advise``): its gain
   clear on both looks and the frame the show would have with it under the 15 fps floor, the line saying that cost:
-  one line with an « Apply now » button; the operator decides (while that Apply is held back in this build,
-  ``apply_released``: advice only, « note the time and this line », no button).  One verdict says nothing: the
-  next look comes at once, to confirm it or not.  The referee already did the statistics (an unbiased sample, a
-  paired test corrected for the number of settings compared, a higher bar for a costlier setting): no second
-  threshold is stacked on it.  Two verdicts are « in a row » when the second comes at most ``streak_gap_s`` after
-  the first, with no look skipped for lack of room and no empty pool between them.  Dismiss on it means « not
-  now » (``dismissed``): the streak ends, and that setting is neither suggested nor switched to by itself for a
-  while (``snoozed``) or until the scene changes;
+  one line of advice, « note the time and this line », with an Apply button beside it; the operator decides
+  whether to press it (while that Apply is held back in this build, ``apply_released``: the same line, no
+  button).  One verdict says nothing: the next look comes at once, to confirm it or not.  The referee already
+  did the statistics (an unbiased sample, a paired test corrected for the number of settings compared, a
+  higher bar for a costlier setting): no second threshold is stacked on it.  Two verdicts are « in a row »
+  when the second comes at most ``streak_gap_s`` after the first, with no look skipped for lack of room and
+  no empty pool between them.  Dismiss on it means « not now » (``dismissed``): the streak ends, and that
+  setting is neither suggested nor switched to by itself for a while (``snoozed``) or until the scene
+  changes;
 * **an automatic switch** -- mode ``auto`` only, and only for the SEAMLESS pair: the other model at the same
   network input, its engine resident, swapped between two frames (a size change needs another engine and a few
   seconds without tracking, as a manual change does: a better input size is always a suggestion).  It needs two
@@ -84,8 +85,9 @@ def is_mode(value) -> bool:
 
 def apply_released() -> bool:
     """Whether this build lets anyone apply a background suggestion (``core.config.SWIPE_AUTO_APPLY_RELEASED``, read
-    at each call).  False: a suggestion is advice only -- its line says « note the time and this line », no Apply
-    on it.  Neither the operator's own swipe nor the modes depend on it.  Anything but True holds it back."""
+    at each call): its Apply button beside the line.  False: a suggestion is advice only -- the same line, « note
+    the time and this line », no Apply on it.  Neither the operator's own swipe nor the modes depend on it.  Anything
+    but True holds it back."""
     return core_config.SWIPE_AUTO_APPLY_RELEASED is True
 
 
@@ -261,27 +263,28 @@ DWELL = "the setting changed a moment ago"
 JUST_LEFT = "it is the setting just left"
 
 
-# the end of a suggestion's line while its Apply is held back (``apply_released``): what a man alone at the desk can
-# do with it during the show -- the time and the line, read afterwards ...
+# the end of a suggestion's line, its Apply released or not (``apply_released``: the button beside it): what a man
+# alone at the desk always does with it -- the time and the line, read afterwards (29/11, the owner: « advice + apply
+# button »: the advice stays, the Apply is his choice) ...
 NOTE_IT = "note the time and this line"
 # ... and the same, said by its toast and by the refusal of an Apply that still reaches it (not beside the line)
 NOTE_THE_LINE = "note the time and the line"
 
 
 def suggestion_text(said: str, seen: int, held: str = "") -> str:
-    """The suggestion's line, one wording whatever the gain: « <said>, seen twice: Apply now? », or « <said>, seen
-    twice: note the time and this line » while its Apply is held back (``apply_released``); ``held``: what holds an
-    automatic switch back, in parentheses after it."""
+    """The suggestion's line, one wording whatever the gain and whether its Apply is released: « <said>, seen
+    twice: note the time and this line » -- advice; the Apply button beside it (``apply_released``) is the operator's
+    choice, never « now? » in the middle of a piece; ``held``: what holds an automatic switch back, in parentheses
+    after it."""
     times = "twice" if seen == 2 else f"{seen} times"
-    ask = "Apply now?" if apply_released() else NOTE_IT
-    return f"{said}, seen {times}: {ask}" + (f" ({held})" if held else "")
+    return f"{said}, seen {times}: {NOTE_IT}" + (f" ({held})" if held else "")
 
 
 NOT_CONFIRMED_AT = "not confirmed at the last look ({})"
 
 
 def unconfirmed_text(said: str, at: str, why: str = "") -> str:
-    """The line of a suggestion the last look did not confirm: no « Apply now? », the figures of the looks that
+    """The line of a suggestion the last look did not confirm: no Apply button, the figures of the looks that
     named it and when the last look was (``at``: HH:MM) -- « l @ 1280 covered 99 % of the dancers, x @ 1280 76 %
     (6.0 ms a frame against 6.0) - not confirmed at the last look (21:40) »; ``why``: the reason the policy refused it
     at that look (the « slower » rule, the floor), after a colon."""

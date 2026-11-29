@@ -721,9 +721,11 @@ SWIPE_BTN_TIP_OFF = ("During the warmup, in RUN, with the empty-wall snapshot re
 SWIPE_BTN_TIP_ON = SWIPE_BTN_TIP_OFF.replace("until you Apply, in STANDBY.", "until you Apply.")
 # The automatic swipe's combo tooltip: one paragraph per mode, only those of the modes the build releases; the
 # build's default (core.swipe_auto.default_mode) in its own words (SWIPE_AUTO_TIP_DEFAULT), only that one.  The end
-# of suggest's paragraph: its Apply (SWIPE_AUTO_TIP_APPLY), or, while this build holds that Apply back
-# (core.swipe_auto.apply_released), what a suggestion is then (SWIPE_AUTO_TIP_ADVICE) -- never an Apply it lacks.
-SWIPE_AUTO_TIP_APPLY = "           floor (Apply now, or Dismiss: not now, 15 min)\n"
+# of suggest's paragraph: advice with its Apply (SWIPE_AUTO_TIP_APPLY: the operator's choice, 29/11), or, while this
+# build holds that Apply back (core.swipe_auto.apply_released), advice only (SWIPE_AUTO_TIP_ADVICE) -- never an Apply
+# it lacks.
+SWIPE_AUTO_TIP_APPLY = ("           floor: advice - note the time and the line; Apply\n"
+                        "           it when you choose, or Dismiss: not now, 15 min\n")
 SWIPE_AUTO_TIP_ADVICE = ("           floor: advice only - note the time and the line\n"
                          "           (Dismiss: not now, 15 min)\n")
 SWIPE_AUTO_TIP_LINES = {

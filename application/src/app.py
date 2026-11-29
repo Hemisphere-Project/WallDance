@@ -3513,8 +3513,8 @@ class WallDanceApp:
         return res.winner if self.swipe_switch.can_switch(res.winner) is None else None
 
     def _cb_apply_settings_swipe(self):
-        """« Apply » / « Apply now »: the winner of what the swipe line shows -- the background swipe's suggestion
-        or the operator's swipe result.
+        """« Apply »: the winner of what the swipe line shows -- the background swipe's suggestion (its Apply button
+        beside the advice, since 29/11) or the operator's swipe result.
 
         Seamless whenever the winner's engine is built and the live model runs TensorRT: the engine loads beside
         the live one (``runtime.seamless_switch``: its worker thread, under ENGINE_LOAD_LOCK) and the loop swaps
@@ -3531,9 +3531,14 @@ class WallDanceApp:
         The automatic swipe off (the project key swipe_auto): P5's Apply, word for word
         (``_apply_settings_swipe_p5``) -- never the seamless path, whatever engine is built.
 
-        The background suggestion while this build holds its Apply back (``core.config.SWIPE_AUTO_APPLY_RELEASED``
-        False): nothing switches, one toast -- a press that still reaches it (a button drawn before, the remote
-        ApplySettingsSwipe).  The operator's own verdict: as above, whatever that flag."""
+        The background suggestion: as above -- its winner is the other model at the live input, its resident handed
+        over (``BackgroundSwipe.request_switch``), so in RUN it switches between two frames; one that no longer stands
+        (another setting or scene, too old, not confirmed by the last look) goes and nothing switches.  Its STANDBY
+        reload (another input size, the engine not built, the live model on PyTorch) puts the suggestion away only
+        once the load is asked: refused, the suggestion stays on the line.  While this build holds its Apply back
+        (``core.config.SWIPE_AUTO_APPLY_RELEASED`` False): nothing switches, one toast -- a press that still reaches
+        it (a button drawn before, the remote ApplySettingsSwipe).  The operator's own verdict: as above, whatever
+        that flag."""
         if self.swipe_bg.mode == "off":
             self._apply_settings_swipe_p5()
             return
@@ -3576,13 +3581,14 @@ class WallDanceApp:
             self.bus.publish(api.Toast(f"Apply: stop the show first - this Apply reloads the model "
                                        f"({seamless_why}), a few seconds without tracking", 5.0, (255, 200, 100)))
             return
-        if from_bg:
-            self.swipe_bg.dismiss(not_now=False)     # applied, not « not now »: it goes, the bans with it (as before)
         why = self.models.request_setting(winner.model, winner.imgsz, winner.shape,
                                           on_done=self._swipe_apply_done)
         if why:
+            # refused (a load under way, TensorRT off, no engine): nothing changed -- a suggestion stays on its line
             self.bus.publish(api.Toast(f"Swipe Apply: {why}", 5.0, (255, 200, 100)))
             return
+        if from_bg:
+            self.swipe_bg.dismiss(not_now=False)     # applied, not « not now »: it goes, the bans with it (as before)
         self._swipe_pending_apply = (winner, conf, self.configs._current_project, time.monotonic(),
                                      live.candidate if live is not None else None)
         self.models.ui.sync_model_combo(winner.model)
@@ -3851,16 +3857,16 @@ class WallDanceApp:
             res["auto"] = {k: payload.get(k) for k in ("kind", "level", "text", "seamless", "why_not_auto",
                                                        "winner")}
             sug = self.swipe_bg.suggestion
-            held_back = not swipe_auto_apply_released()   # advice only: no Apply on it, Dismiss for « not now »
-            if res["winner"] is not None and held_back:
+            # advice with its Apply button beside it (which Apply: ``_swipe_apply_hint``); while this build holds
+            # that Apply back, advice only: no Apply on it, Dismiss for « not now »
+            if res["winner"] is not None and not swipe_auto_apply_released():
                 res["advice_only"] = True
             elif sug is not None:
                 res.update(self._swipe_apply_hint(sug["winner_c"]))
             self.bus.publish(api.SettingsSwipeResult(res, ""))
             if not payload.get("again"):                  # said once: a look naming it again redraws the line only
-                self.bus.publish(api.Toast("A better model may be available - see 'Try other settings' "
-                                           + (f"({NOTE_THE_LINE})" if held_back else "(Apply now)"), 6.0,
-                                           (255, 200, 100)))
+                self.bus.publish(api.Toast(f"A better model may be available - see 'Try other settings' "
+                                           f"({NOTE_THE_LINE})", 6.0, (255, 200, 100)))
         elif kind == "switching":
             # an automatic switch: information, in the green of the operator's own Apply -- only a failure is an
             # alert (red)

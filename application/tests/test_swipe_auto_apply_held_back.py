@@ -1,16 +1,16 @@
-"""P6 (Plan Cordee): a background suggestion is advice only until its Apply is released
-(``core.config.SWIPE_AUTO_APPLY_RELEASED``, False as the build ships).
+"""P6 (Plan Cordee): the lever that holds a background suggestion's Apply back
+(``core.config.SWIPE_AUTO_APPLY_RELEASED`` False -- the build of 28/11 to 29/11; the fixture
+``swipe_auto_apply_held_back``).  The build ships it released since 29/11 (the owner: « i want advice + apply
+button ! »): its doors, ``test_swipe_auto_apply_released``.
 
-The reviewers' condition of use for the first rehearsal with dancers: the technician never presses Apply on a
-suggestion -- he notes the time and the line.  It was a rule on paper beside a button on screen, in front of a man
-alone; now the build holds it for him:
+The reviewers' condition of use for the first rehearsal with dancers was: the technician never presses Apply on a
+suggestion -- he notes the time and the line.  Held back, the build holds it for him:
 
-* the suggestion's line says « ..., seen twice: note the time and this line », no « Apply now? »; no Apply button
-  on it, Dismiss stays (« not now », as before); its one toast says « (note the time and the line) »;
+* the suggestion's line says « ..., seen twice: note the time and this line » (the same words as released); no
+  Apply button on it, Dismiss stays (« not now », as before); its one toast says « (note the time and the line) »;
 * every door that would apply it switches nothing and says why, once: the app's Apply reached with the suggestion
   on the line (a click on a button drawn before, the remote ApplySettingsSwipe), seamless or reload; and
   ``BackgroundSwipe.request_switch`` asked for the suggestion;
-* released (the fixture ``swipe_auto_apply_released``): today's line, button and Apply;
 * the operator's own swipe and its Apply do not depend on it.
 
 On a real ``WallDanceApp`` (no main loop, CPU; the looker thread never started, the looks through the policy's own
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from test_seamless_switch import L1280
-from test_swipe_auto_live import swipe_auto_apply_released  # noqa: F401 - the fixture
+from test_swipe_auto_live import swipe_auto_apply_held_back  # noqa: F401 - the fixture
 from test_swipe_auto_lock import TIP_END, _combo, _toasts, _wall_panel, panel, real_app  # noqa: F401 - fixtures
 from test_swipe_keyoff import _live_model
 from test_swipe_keyoff import _on as _mode_on
@@ -31,9 +31,7 @@ from test_seamless_switch import _live
 # the strings on screen, verbatim (the operator's guide quotes them)
 SAID = "l @ 1280 covers 100 % of the dancers, x @ 1280 33 % (6.0 ms a frame against 6.0)"
 ADVICE_LINE = f"{SAID}, seen twice: note the time and this line"
-INVITING_LINE = f"{SAID}, seen twice: Apply now?"
 ADVICE_TOAST = "A better model may be available - see 'Try other settings' (note the time and the line)"
-INVITING_TOAST = "A better model may be available - see 'Try other settings' (Apply now)"
 REFUSED = "Swipe Apply: nothing switched - a suggestion is advice only in this build: note the time and the line"
 HELD_BACK = "a suggestion is advice only in this build: note the time and the line"
 
@@ -90,25 +88,18 @@ def _watched(app, seamless=True):
     return asked
 
 
-# -------------------------------------------------------------------------------------------- the flag itself
-def test_the_build_ships_the_suggestions_apply_held_back():
-    """Fails before: no such flag -- Apply on a suggestion was open in every build."""
-    import core.config
+# ----------------------------------------------------------------------------------------------- the lever itself
+def test_the_lever_holds_the_suggestions_apply_back(swipe_auto_apply_held_back):  # noqa: F811
+    """The fixture sets the build of 28/11: ``apply_released`` False, and it releases or locks no mode."""
     from core import swipe_auto
-    assert core.config.SWIPE_AUTO_APPLY_RELEASED is False
     assert swipe_auto.apply_released() is False
-
-
-def test_regression_guard_releasing_the_apply_releases_no_mode(swipe_auto_apply_released):  # noqa: F811
-    """The flag opens the suggestion's Apply, nothing else: mode auto stays out of this build.  (Before: no flag --
-    it errors in the fixture.)"""
-    from core import swipe_auto
-    assert swipe_auto.apply_released() is True
+    assert swipe_auto.MODE_SUGGEST in swipe_auto.released_modes()
     assert swipe_auto.MODE_AUTO not in swipe_auto.released_modes()
 
 
-# ----------------------------------------------------------------------- held back (the shipped value): advice
-def test_a_suggestion_is_advice_only_its_line_says_note_it_no_apply_button_dismiss_stays(real_app):  # noqa: F811
+# --------------------------------------------------------------------------------------- held back: advice only
+def test_a_suggestion_is_advice_only_its_line_says_note_it_no_apply_button_dismiss_stays(real_app,  # noqa: F811
+                                                                                        swipe_auto_apply_held_back):  # noqa: F811
     """Fails before: the line asked « Apply now? », the Apply button « Apply l @ 1280 » beside it, the toast
     « (Apply now) »."""
     app, events = real_app
@@ -125,7 +116,7 @@ def test_a_suggestion_is_advice_only_its_line_says_note_it_no_apply_button_dismi
     assert colour == WARN_AMBER                           # still a suggestion: the line he must read and note
 
 
-def test_a_look_naming_it_again_keeps_the_advice(real_app):  # noqa: F811
+def test_a_look_naming_it_again_keeps_the_advice(real_app, swipe_auto_apply_held_back):  # noqa: F811
     """A third look naming it: the line redrawn silently, still advice (« seen 3 times: note the time and this
     line »), no second toast, no Apply.  Fails before: « seen 3 times: Apply now? » and its button."""
     app, events = real_app
@@ -141,7 +132,8 @@ def test_a_look_naming_it_again_keeps_the_advice(real_app):  # noqa: F811
 @pytest.mark.parametrize("seamless", [True, False], ids=["seamless", "reload"])
 @pytest.mark.parametrize("door", ["click", "remote"])
 def test_an_apply_that_still_reaches_the_suggestion_switches_nothing_and_says_why(real_app, door,  # noqa: F811
-                                                                                  seamless):
+                                                                                  seamless,
+                                                                                  swipe_auto_apply_held_back):  # noqa: F811
     """No Apply button on the line, yet a press that still reaches the app's Apply with the suggestion on it -- a
     click on a button drawn before (the operator's verdict's, as the suggestion took the line), the remote
     ApplySettingsSwipe (STANDBY: heavy) -- switches nothing, seamless or reload: one toast says why, and the
@@ -166,7 +158,7 @@ def test_an_apply_that_still_reaches_the_suggestion_switches_nothing_and_says_wh
     assert app.swipe_bg.suggestion is not None and app._swipe_shown == "background"     # still there: advice
 
 
-def test_request_switch_refuses_the_suggestions_apply(real_app):  # noqa: F811
+def test_request_switch_refuses_the_suggestions_apply(real_app, swipe_auto_apply_held_back):  # noqa: F811
     """``BackgroundSwipe.request_switch`` asked for the suggestion: refused while held back, nothing asked of the
     switch, nothing released.  Fails before: no such door guard (the keyword was unknown: TypeError)."""
     app, events = real_app
@@ -179,7 +171,7 @@ def test_request_switch_refuses_the_suggestions_apply(real_app):  # noqa: F811
     assert why == HELD_BACK and asked == []
 
 
-def test_regression_guard_dismiss_on_the_advice_is_not_now_as_before(real_app):  # noqa: F811
+def test_regression_guard_dismiss_on_the_advice_is_not_now_as_before(real_app, swipe_auto_apply_held_back):  # noqa: F811
     """Dismiss beside the advice: « not now » -- the suggestion goes, that setting put aside (the snooze).  (Passes
     before as well: Dismiss was there beside the Apply button.)"""
     app, events = real_app
@@ -187,31 +179,6 @@ def test_regression_guard_dismiss_on_the_advice_is_not_now_as_before(real_app): 
     app._cb_dismiss_swipe()
     assert app.swipe_bg.suggestion is None
     assert app.swipe_bg.auto.snoozed(app.processor.loop_clock()) == L1280
-
-
-# ------------------------------------------------------------------------------- released: today's behaviour
-def test_regression_guard_released_the_suggestion_invites_and_its_apply_switches(real_app,  # noqa: F811
-                                                                                 swipe_auto_apply_released):  # noqa: F811
-    """With its Apply released: « Apply now? », the button « Apply l @ 1280 » and Dismiss, the toast « (Apply now) »;
-    Apply switches between two frames, ``request_switch`` told it is the suggestion's.  (Before: no flag -- it errors
-    in the fixture.)"""
-    from runtime.api import SystemState
-    app, events = real_app
-    asked = _watched(app)                                 # the winner's engine built: Apply switches between frames
-    _suggested(app)
-    assert app.swipe_bg.suggestion["text"] == INVITING_LINE
-    assert [t for t in _toasts(events) if t.startswith("A better model")] == [INVITING_TOAST]
-    app.system_state = SystemState.RUN
-    shown = _results(events)
-    assert len(shown) == 1 and "advice_only" not in shown[0]
-    ((line, apply_shown, label, dismiss_shown, _),) = _panel(shown)
-    assert (line, apply_shown, label, dismiss_shown) == (INVITING_LINE, True, "Apply l @ 1280", True)
-    del events[:]
-    app._cb_apply_settings_swipe()
-    assert asked == [("switch", L1280, True), ("worker",)]
-    assert app.swipe_switch.busy() == "a switch is already under way"
-    assert [(e.state, e.text) for e in events if type(e).__name__ == "SettingsSwipeProgress"] == [
-        ("applying", "switching to l @ 1280 between two frames...")]
 
 
 # ---------------------------------------------------------------------------- the operator's own swipe: as before
@@ -228,8 +195,9 @@ def _his_verdict(app):
 
 @pytest.mark.parametrize("seamless", [True, False], ids=["seamless", "reload"])
 def test_regression_guard_the_operators_own_verdict_keeps_its_apply_while_suggestions_are_advice(real_app,  # noqa: F811
-                                                                                                 seamless):
-    """Held back (the shipped value), Auto: suggest, a background suggestion behind his verdict: his line keeps its
+                                                                                                 seamless,
+                                                                                                 swipe_auto_apply_held_back):  # noqa: F811
+    """Held back, Auto: suggest, a background suggestion behind his verdict: his line keeps its
     Apply button and Dismiss; his Apply in RUN switches between two frames (``request_switch`` as before, not told
     it is a suggestion), or, the winner's engine not built, the STANDBY rule; in STANDBY the reload.  (Passes
     before as well.)"""
@@ -282,8 +250,9 @@ TIP_SWITCH = ("  switch   the same, and when the other model is clearly better i
 
 @pytest.mark.parametrize("released,more", [(None, ""), (("off", "suggest", "auto"), TIP_SWITCH)],
                          ids=["shipped", "all"])
-def test_the_combos_tooltip_promises_no_apply_while_it_is_held_back(panel, monkeypatch, released, more):  # noqa: F811
-    """The combo's tooltip, the build as it ships: suggest's paragraph says what a suggestion is now -- advice: the
+def test_the_combos_tooltip_promises_no_apply_while_it_is_held_back(panel, monkeypatch, released, more,  # noqa: F811
+                                                                     swipe_auto_apply_held_back):  # noqa: F811
+    """The combo's tooltip, its Apply held back: suggest's paragraph says what a suggestion is now -- advice: the
     time and the line to note, Dismiss for « not now », 15 min -- and offers no Apply.  Fails before: « (Apply now, or
     Dismiss: not now, 15 min) », a button the line no longer has."""
     import core.config
