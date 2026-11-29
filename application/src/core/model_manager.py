@@ -9,20 +9,33 @@ import threading
 import time
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Optional, Tuple
+from typing import Callable, NamedTuple, Optional, Tuple, Union
 
 import cv2
 from ultralytics import YOLO
 
-from core.config import CV2_NUM_THREADS
-from core.input_shape import engine_suffix, parse_shape
+from core.config import CV2_NUM_THREADS, MODELS_DIR
+from core.engine_build import DYN_TAG, dyn_engine_name, dyn_sidecar_name, read_sidecar
+from core.input_shape import STRIDE, engine_suffix, parse_shape
 
 
 def _is_shape_suffix(text: str) -> bool:
+    if text == DYN_TAG:
+        return True
     try:
         return parse_shape(text) is not None
     except ValueError:
         return False
+
+
+def _strip_size_suffix(model_name: str) -> str:
+    """``yolo11l-pose.pt`` / ``yolo11l-pose_1536.engine`` / ``yolo11l-pose_1760x960`` / ``yolo11l-pose_dyn``
+    -> ``yolo11l-pose``."""
+    base_name = str(model_name).replace('.pt', '').replace('.engine', '')
+    if '_' in base_name and (base_name.split('_')[-1].isdigit()
+                             or _is_shape_suffix(base_name.split('_')[-1])):
+        base_name = '_'.join(base_name.split('_')[:-1])
+    return base_name
 
 
 # PERF-1: `import ultralytics` runs cv2.setNumThreads(0) process-wide; undo it
@@ -31,11 +44,129 @@ cv2.setNumThreads(CV2_NUM_THREADS)
 
 # Check if TensorRT is available
 _TENSORRT_AVAILABLE = False
+_TENSORRT_VERSION: Optional[str] = None   # an engine runs only on the TensorRT version that built it
 try:
     import tensorrt
     _TENSORRT_AVAILABLE = True
+    _TENSORRT_VERSION = str(getattr(tensorrt, "__version__", "")) or None
 except ImportError:
     pass
+
+
+# ---------------------------------------------------------------------------
+# #t-070 E3: which engine runs a network input -- the one function the fitted input (core/fit_input.py), the load
+# path, readiness and the swipe's engine checks share.
+# ---------------------------------------------------------------------------
+class EngineChoice(NamedTuple):
+    """The engine that runs an input: ``path`` (None: none here), ``kind`` "static" | "dynamic" | None, and
+    ``reason``, one plain sentence naming the engine or, when there is none, what is missing."""
+    path: Optional[str]
+    kind: Optional[str]
+    reason: str
+
+
+def _engine_dirs(models_dir: str) -> list:
+    """Where engines are looked for, in order: ``WD_ENGINE_DIR`` (per-box engines, relative to the models folder's
+    parent, as ``ModelManager.get_engine_path`` and tests/replay.py read it), then the models folder."""
+    dirs = []
+    override = os.environ.get("WD_ENGINE_DIR")
+    if override:
+        dirs.append(os.path.normpath(override if os.path.isabs(override) else os.path.join(
+            os.path.dirname(os.path.abspath(models_dir)), override)))
+    dirs.append(models_dir)
+    return dirs
+
+
+def _find_engine(name: str, models_dir: str) -> Optional[str]:
+    for d in _engine_dirs(models_dir):
+        p = os.path.join(d, name)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _input_wh(shape) -> Tuple[int, int]:
+    """engine_for's ``shape`` -> (width, height): an int is a square, else (width, height)."""
+    if isinstance(shape, bool):
+        raise ValueError(f"{shape!r} is not a network input")
+    if isinstance(shape, int):
+        return int(shape), int(shape)
+    w, h = (int(v) for v in shape)
+    return w, h
+
+
+def _input_label(w: int, h: int) -> str:
+    """How the app writes an input: ``1536`` for a square, ``<height>x<width>`` for a rectangle (yolo_shape and
+    the engine file names)."""
+    return str(w) if w == h else f"{h}x{w}"
+
+
+# a dynamic engine that failed to load in this process: (path, mtime) -> why; a rebuilt file (new mtime) is tried again
+_FAILED_ENGINES: dict = {}
+
+
+def note_engine_failure(path: str, why: str) -> None:
+    """The load path: this engine file failed to load or to run its test inference."""
+    try:
+        _FAILED_ENGINES[(os.path.abspath(path), os.path.getmtime(path))] = why
+    except OSError:
+        pass
+
+
+def _engine_failure(path: str) -> Optional[str]:
+    try:
+        return _FAILED_ENGINES.get((os.path.abspath(path), os.path.getmtime(path)))
+    except OSError:
+        return None
+
+
+def engine_for(model: str, shape: Union[Tuple[int, int], int], *, models_dir: Optional[str] = None) -> EngineChoice:
+    """The engine that runs ``model`` at the network input ``shape`` on this machine.
+
+    ``shape`` = (width, height) of the network input, or an int for a square. (The engine files and the project's
+    ``yolo_shape`` write a rectangle height x width: (width 992, height 1792) is ``<model>_1792x992.engine``.)
+
+    The rule: the exact static engine first -- ``<model>_<n>.engine`` for a square, ``<model>_<h>x<w>.engine`` for a
+    rectangle -- so every stored project and every pinned gate runs exactly as before; else the model's dynamic
+    engine ``<model>_dyn.engine`` if the input lies inside its profile (read from its sidecar ``<model>_dyn.json``,
+    built with this machine's TensorRT) and both sides are multiples of 32; else no engine (path and kind None) and
+    the reason says what to build. ``WD_ENGINE_DIR`` is searched before the models folder (default
+    ``core.config.MODELS_DIR``). Reads two small files at most; no TensorRT call.
+    """
+    base = _strip_size_suffix(os.path.basename(str(model)))
+    models_dir = models_dir or MODELS_DIR
+    try:
+        w, h = _input_wh(shape)
+    except (TypeError, ValueError):
+        return EngineChoice(None, None, f"no engine for {base} @ {shape!r}: not a network input")
+    label = f"{base} @ {_input_label(w, h)}"
+    if w <= 0 or h <= 0 or w % STRIDE or h % STRIDE:
+        return EngineChoice(None, None, f"no engine for {label}: each side must be a multiple of {STRIDE}")
+    static_name = f"{base}_{_input_label(w, h)}.engine"
+    path = _find_engine(static_name, models_dir)
+    if path:
+        return EngineChoice(path, "static", f"static engine {static_name}")
+    build = "build the dynamic engine (about 5 min, at set-up only)"
+    dyn_name = dyn_engine_name(base)
+    path = _find_engine(dyn_name, models_dir)
+    if not path:
+        return EngineChoice(None, None, f"no engine for {label}: {build}")
+    side = read_sidecar(os.path.join(os.path.dirname(path), dyn_sidecar_name(base)))
+    if side is None:
+        return EngineChoice(None, None, f"no engine for {label}: {dyn_name} has no readable "
+                                        f"{dyn_sidecar_name(base)} - {build}")
+    built_with = side.get("tensorrt")
+    if _TENSORRT_VERSION and built_with and str(built_with) != _TENSORRT_VERSION:
+        return EngineChoice(None, None, f"no engine for {label}: {dyn_name} was built with TensorRT {built_with}, "
+                                        f"this machine runs {_TENSORRT_VERSION} - {build}")
+    profile = side["profile"]
+    if not profile.contains(h, w):
+        return EngineChoice(None, None, f"no engine for {label}: outside the dynamic engine's profile "
+                                        f"({profile.describe()})")
+    failed = _engine_failure(path)
+    if failed:
+        return EngineChoice(None, None, f"no engine for {label}: {dyn_name} failed to load ({failed})")
+    return EngineChoice(path, "dynamic", f"dynamic engine {dyn_name} (profile {profile.describe()})")
 
 
 class ModelStatus(Enum):
@@ -81,6 +212,7 @@ class ModelManager:
     shape: Optional[Tuple[int, int]] = None
     _loaded_shape: Optional[Tuple[int, int]] = None
     rect_fallback_reason: Optional[str] = None
+    _loaded_engine: Optional[EngineChoice] = None
 
     def __init__(self, models_dir: str, use_tensorrt: bool = True, imgsz: int = 640):
         """
@@ -101,6 +233,8 @@ class ModelManager:
         self.shape: Optional[Tuple[int, int]] = None
         self._loaded_shape: Optional[Tuple[int, int]] = None
         self.rect_fallback_reason: Optional[str] = None
+        # #t-070: the engine the loaded model runs (static or dynamic), None on PyTorch
+        self._loaded_engine: Optional[EngineChoice] = None
 
     def set_imgsz(self, imgsz: int):
         """Set the image size for TensorRT engines."""
@@ -145,10 +279,38 @@ class ModelManager:
             model_name = f"{model_name}.pt"
         return os.path.join(self.models_dir, model_name)
 
+    def static_engine_path(self, model_name: str, imgsz: Optional[int] = None,
+                           shape: Optional[Tuple[int, int]] = None) -> str:
+        """The static engine file of an input: ``<model>_<imgsz>.engine`` for the square, or for an explicit
+        (height, width) ``<model>_<height>x<width>.engine`` -- what the in-app build writes and the banner's
+        rebuild removes. ``WD_ENGINE_DIR`` wins when it holds the file."""
+        base_name = _strip_size_suffix(model_name)
+        sz = imgsz or self.imgsz
+        name = f"{base_name}_{engine_suffix(sz, shape)}.engine"
+        # Per-box engines (TRT engines only load on the TRT version that built
+        # them): WD_ENGINE_DIR, relative to the repo root (e.g. models/dev37),
+        # wins when it holds this engine; same override as tests/replay.py.
+        return _find_engine(name, self.models_dir) or os.path.join(self.models_dir, name)
+
+    def engine_choice(self, model_name: str, imgsz: Optional[int] = None, shape="auto") -> EngineChoice:
+        """#t-070: the engine an input runs on (``engine_for``). ``shape`` "auto" (default): the rectangle
+        ``self.shape`` when an engine runs it, else the square -- the load's own order; an explicit (height, width)
+        that rectangle only; None the square only."""
+        base_name = _strip_size_suffix(model_name)
+        if shape == "auto":
+            if self.shape:
+                rect = self.engine_choice(base_name, imgsz, self.shape)
+                if rect.path:
+                    return rect
+            shape = None
+        sz = int(imgsz or self.imgsz)
+        want = (int(shape[1]), int(shape[0])) if shape else sz
+        return engine_for(base_name, want, models_dir=self.models_dir)
+
     def get_engine_path(self, model_name: str, imgsz: Optional[int] = None,
                         shape="auto") -> str:
         """Get path to .engine TensorRT file.
-        
+
         Args:
             model_name: Model name
             imgsz: Image size (uses self.imgsz if not specified)
@@ -156,38 +318,54 @@ class ModelManager:
                 engine exists, else the square; an explicit (height, width)
                 names that rectangle's engine; None names the square's.
                 Rectangles are named ``<model>_<height>x<width>.engine``.
+
+        #t-070: "auto" names a STATIC engine file, as before -- the one the
+        in-app build writes and the banner's rebuild removes, never the dynamic
+        engine (a build of its own).  An explicit shape (or None) names the
+        engine that RUNS that input (``engine_for``: its static engine, else the
+        dynamic engine when its profile holds the input), else its static file:
+        the swipe's candidates and its Apply count the dynamic engine.  Which
+        engine a load takes: ``engine_choice``; whether one runs: ``engine_exists``.
         """
-        base_name = model_name.replace('.pt', '').replace('.engine', '')
-        # Remove any existing size suffix (e.g., _640, _1760x960)
-        if '_' in base_name and (base_name.split('_')[-1].isdigit()
-                                 or _is_shape_suffix(base_name.split('_')[-1])):
-            base_name = '_'.join(base_name.split('_')[:-1])
         if shape == "auto":
-            shape = None
             if self.shape:
-                rect = self.get_engine_path(base_name, imgsz, self.shape)
+                rect = self.static_engine_path(model_name, imgsz, self.shape)
                 if os.path.exists(rect):
                     return rect
-        sz = imgsz or self.imgsz
-        name = f"{base_name}_{engine_suffix(sz, shape)}.engine"
-        # Per-box engines (TRT engines only load on the TRT version that built
-        # them): WD_ENGINE_DIR, relative to the repo root (e.g. models/dev37),
-        # wins when it holds this engine; same override as tests/replay.py.
-        override = os.environ.get("WD_ENGINE_DIR")
-        if override:
-            d = os.path.normpath(override if os.path.isabs(override) else os.path.join(
-                os.path.dirname(os.path.abspath(self.models_dir)), override))
-            if os.path.exists(os.path.join(d, name)):
-                return os.path.join(d, name)
-        return os.path.join(self.models_dir, name)
+            return self.static_engine_path(model_name, imgsz, None)
+        choice = self.engine_choice(model_name, imgsz, shape)
+        return choice.path or self.static_engine_path(model_name, imgsz, shape)
+
+    def loaded_engine(self) -> Optional[EngineChoice]:
+        """The engine the loaded model runs (None: PyTorch, or nothing loaded)."""
+        return self._loaded_engine if self._using_tensorrt else None
+
+    def engine_label(self, model_name: str) -> str:
+        """For readiness: the engine file that runs -- or would run, or is missing -- with ``(dynamic, <input>)``
+        when it is the dynamic engine (``yolo11l-pose_dyn.engine (dynamic, 1792x992)``)."""
+        loaded = self.loaded_engine()
+        if loaded is not None and loaded.path:
+            path, kind = loaded.path, loaded.kind
+            shape = self._loaded_shape
+        else:
+            choice = self.engine_choice(model_name)
+            path, kind = choice.path or self.get_engine_path(model_name), choice.kind
+            # "auto" tries the rectangle first: it is the rectangle's engine when one runs the rectangle
+            rect_runs = bool(self.shape) and self.engine_choice(model_name, shape=self.shape).path is not None
+            shape = self.shape if rect_runs else None
+        name = os.path.basename(path)
+        if kind == "dynamic":
+            name += f" (dynamic, {engine_suffix(self.imgsz, shape)})"
+        return name
 
     def model_exists(self, model_name: str) -> bool:
         """Check if .pt model exists."""
         return os.path.exists(self.get_pt_path(model_name))
 
     def engine_exists(self, model_name: str, imgsz: Optional[int] = None) -> bool:
-        """Check if .engine file exists for current imgsz."""
-        return os.path.exists(self.get_engine_path(model_name, imgsz))
+        """Check if an engine runs the current input (#t-070: the project's rectangle,
+        else the square; a static engine or the dynamic one -- ``engine_choice``)."""
+        return self.engine_choice(model_name, imgsz).path is not None
 
     def load_model(self, model_name: str, force_pt: bool = False) -> YOLO:
         """Load a YOLO model (``_load_model``), one engine load at a time in the process (ENGINE_LOAD_LOCK)."""
@@ -213,19 +391,24 @@ class ModelManager:
         # Normalize model name
         base_name = model_name.replace('.pt', '').replace('.engine', '')
         pt_path = self.get_pt_path(base_name)
-        engine_path = self.get_engine_path(base_name)
-        # P1: a rectangle runs only on its own engine; without one, the square
-        # runs and readiness says why (no automatic export of a rectangle).
+        # P1 / #t-070 E3: a rectangle runs only on an engine that runs it -- its
+        # own static engine, else the model's dynamic engine (engine_for); without
+        # one, the square runs and readiness says why (no automatic export of a
+        # rectangle).  The square: its static engine, else the dynamic engine,
+        # else the in-app build below exports the static square.
         self._loaded_shape = None
         self.rect_fallback_reason = None
-        rect_engine = None
+        self._loaded_engine = None
+        rect_choice = None
         if self.shape:
-            rect_engine = self.get_engine_path(base_name, shape=self.shape)
-            if not os.path.exists(rect_engine):
-                self.rect_fallback_reason = (
-                    f"no engine {os.path.basename(rect_engine)}: running the square "
-                    f"{self.imgsz} (build it with extra/build_engines --rect)")
-                rect_engine = None
+            rect_choice = self.engine_choice(base_name, shape=self.shape)
+            if rect_choice.path is None:
+                self.rect_fallback_reason = rect_choice.reason
+                print(f"[ModelManager] {rect_choice.reason} - the square {self.imgsz} runs "
+                      "(extra/build_engines --dynamic builds the dynamic engine)")
+                rect_choice = None
+        choice = rect_choice or self.engine_choice(base_name, shape=None)
+        engine_path = choice.path or self.static_engine_path(base_name)
 
         # Step 1: Check/download .pt model
         self._update_progress(ModelStatus.CHECKING, f"Checking {base_name}.pt...", 0.1)
@@ -313,24 +496,43 @@ class ModelManager:
 
         # Step 3: Load the model
         if use_engine and os.path.exists(engine_path):
+            dynamic = choice.kind == "dynamic" and os.path.abspath(engine_path) == os.path.abspath(choice.path)
             self._update_progress(ModelStatus.LOADING, f"Loading TensorRT engine...", 0.95)
+            if dynamic:
+                print(f"[ModelManager] {base_name} @ {engine_suffix(self.imgsz, self.shape if rect_choice else None)}"
+                      f" runs on the {choice.reason}")
             try:
                 model = YOLO(engine_path)
                 # Validate the engine with a test inference — incompatible engines
                 # (wrong TRT version) load without error but fail at inference time.
                 import numpy as np
-                dummy = np.zeros((64, 64, 3), dtype=np.uint8)
-                _ = model(dummy, verbose=False)
+                if dynamic:
+                    # the input it will run, inside its profile (a 64 x 64 image letterboxes
+                    # to the predictor's default 640 square, which a profile need not hold)
+                    th, tw = self.shape if rect_choice else (self.imgsz, self.imgsz)
+                    dummy = np.zeros((int(th), int(tw), 3), dtype=np.uint8)
+                    _ = model(dummy, imgsz=(int(th), int(tw)), verbose=False)
+                else:
+                    dummy = np.zeros((64, 64, 3), dtype=np.uint8)
+                    _ = model(dummy, verbose=False)
                 self._using_tensorrt = True  # Track that we're using TensorRT
                 self._tensorrt_fallback_reason = None  # Clear - TensorRT worked
-                if rect_engine is not None and os.path.abspath(engine_path) == os.path.abspath(rect_engine):
+                if rect_choice is not None:
                     self._loaded_shape = self.shape
+                self._loaded_engine = (choice if os.path.abspath(engine_path) == os.path.abspath(choice.path or "")
+                                       else EngineChoice(engine_path, "static",
+                                                         f"static engine {os.path.basename(engine_path)}"))
                 self._update_progress(ModelStatus.READY, f"TensorRT model ready: {base_name}", 1.0)
                 return model
             except Exception as e:
                 print(f"Failed to load TensorRT engine: {e}")
                 print("Falling back to PyTorch model...")
-                self._tensorrt_fallback_reason = f"TensorRT engine incompatible or failed: {str(e)[:60]}"
+                if dynamic:
+                    note_engine_failure(engine_path, f"{type(e).__name__}: {str(e)[:60]}")
+                    self._tensorrt_fallback_reason = (f"TensorRT engine {os.path.basename(engine_path)} "
+                                                      f"incompatible or failed: {str(e)[:60]}")
+                else:
+                    self._tensorrt_fallback_reason = f"TensorRT engine incompatible or failed: {str(e)[:60]}"
 
         # Load .pt model (fallback or if TensorRT disabled/unavailable)
         self._update_progress(ModelStatus.LOADING, f"Loading PyTorch model...", 0.95)

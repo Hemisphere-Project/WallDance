@@ -69,6 +69,10 @@ MODELS_DIR = REPO / "models"
 PROJECTS_DIR = REPO / "projects"
 
 
+# #t-070: the engine the last _build_processor(use_trt=True) loaded (core.model_manager.EngineChoice)
+LAST_ENGINE = None
+
+
 def engine_dir() -> Path:
     """Where ``--trt`` looks for ``<model>_<imgsz>.engine``.
 
@@ -226,12 +230,23 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
         if use_trt:
             # Production-faithful: the FP16 TensorRT engine on the GPU show path.
             # A replay that asks for a rectangle must not quietly run the square.
-            engine_path = engine_dir() / f"{model_name}_{engine_suffix(imgsz, shape)}.engine"
-            if not engine_path.exists():
+            # #t-070: the app's engine choice (core.model_manager.engine_for) in
+            # engine_dir() -- the exact static engine first, so every pinned gate
+            # runs as before; else the model's dynamic engine when its profile
+            # holds the input (said on stderr, kept in LAST_ENGINE).
+            global LAST_ENGINE
+            from core.model_manager import engine_for
+            choice = engine_for(model_name, (shape[1], shape[0]) if shape else int(imgsz),
+                                models_dir=str(engine_dir()))
+            if choice.path is None:
                 raise FileNotFoundError(
-                    f"TRT engine not found: {engine_path} "
-                    f"(build via extra/build_engines.sh)")
-            model = YOLO(str(engine_path), task="pose")
+                    f"TRT engine not found: {engine_dir() / f'{model_name}_{engine_suffix(imgsz, shape)}.engine'} "
+                    f"({choice.reason}; build via extra/build_engines.sh)")
+            LAST_ENGINE = choice
+            if choice.kind != "static":
+                print(f"[replay] {model_name} @ {engine_suffix(imgsz, shape)}: {choice.reason}", file=sys.stderr,
+                      flush=True)
+            model = YOLO(str(choice.path), task="pose")
         else:
             model_path = MODELS_DIR / f"{model_name}.pt"
             if not model_path.exists():

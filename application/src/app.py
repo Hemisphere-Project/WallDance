@@ -2572,8 +2572,8 @@ class WallDanceApp:
         try:
             engine_present = self.models.model_manager.engine_exists(
                 self.models.current_model_name)
-            engine_name = os.path.basename(self.models.model_manager.get_engine_path(
-                self.models.current_model_name))
+            # #t-070: the engine that runs, static or dynamic (« ..._dyn.engine (dynamic, 1792x992) »)
+            engine_name = self.models.model_manager.engine_label(self.models.current_model_name)
         except Exception:
             engine_present, engine_name = None, ""
         results.append(check_tensorrt(
