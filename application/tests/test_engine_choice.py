@@ -315,7 +315,8 @@ def test_a_rectangle_no_engine_runs_falls_back_to_the_square_and_says_why(fake_l
                           fallback_reason=mm.rect_fallback_reason)
     assert r.status == "warn" and r.detail == (f"the project asks for 1792x992 but the square 1536 runs (no engine "
                                                f"for {L} @ 1792x992: outside the dynamic engine's profile "
-                                               "(640x640 to 1280x1280))")
+                                               "(640x640 to 1280x1280))"
+                                               " - nothing to do: the show runs on the square")
 
 
 def test_a_dynamic_engine_that_fails_falls_back_loudly_then_is_skipped(fake_load):
