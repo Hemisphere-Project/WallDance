@@ -221,9 +221,14 @@ def check_input_shape(*, requested: Optional[Tuple[int, int]], running: Optional
     if roi_w > 0 and roi_h > 0:
         pad = f", {100 * padding_share(roi_w, roi_h, imgsz, running):.0f} % padding for the {roi_w}x{roi_h} ROI"
     if requested and running != requested:
+        # The reason (engine_for's, for the log) may name a build: a technician alone never builds on site, so the
+        # row says what runs and that there is nothing to do; the full reason stays in the log.
+        why = fallback_reason or ""
+        if "build" in why.lower():
+            why = "no engine for it on this laptop"
         return CheckResult("net input", "warn",
                            f"the project asks for {shape_str(requested)} but the square {imgsz} runs"
-                           + (f" ({fallback_reason})" if fallback_reason else "") + pad)
+                           + (f" ({why})" if why else "") + pad + " - nothing to do: the show runs on the square")
     if running:
         return CheckResult("net input", "ok", f"{shape_str(running)} (rectangle){pad}")
     hint = ""
