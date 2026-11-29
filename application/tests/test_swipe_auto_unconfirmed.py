@@ -243,7 +243,10 @@ def test_the_line_that_no_longer_invites_is_in_the_normal_colour_without_apply_a
     assert len(suggests) == 2 and suggests[1][1]["winner"] is None and NOT_CONFIRMED in suggests[1][1]["text"]
     published = []
     fake = SimpleNamespace(bus=SimpleNamespace(publish=published.append), swipe_bg=bg, _swipe_shown="",
-                           swipe_switch=bg.switch, swipe=SimpleNamespace(dismiss=lambda: None))
+                           swipe_switch=bg.switch, swipe=SimpleNamespace(dismiss=lambda: None),
+                           _swipe_reload_pending=lambda: False)     # P7 sguard: no Apply under way
+    if not hasattr(bg.switch, "busy"):
+        bg.switch.busy = lambda: None
     fake._swipe_apply_hint = lambda w: appmod.WallDanceApp._swipe_apply_hint(fake, w)
     dpg.create_context()
     try:

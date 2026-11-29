@@ -307,8 +307,11 @@ class CancelSettingsSwipe(Command):
 @dataclass(frozen=True)
 class ApplySettingsSwipe(Command):
     """P5: switch to the last swipe's winner (model, input size, and its confidence if it gives one)
-    through the model-switch path, as a manual change; not saved (Save the project to keep it)."""
-    pass
+    through the model-switch path, as a manual change; not saved (Save the project to keep it).
+    P7 sguard: ``label`` names the setting the Apply button was drawn for (« l @ 1280 »: the GUI sends its button's,
+    a remote caller names it) -- the app switches nothing when the swipe line now holds another winner, or none is
+    named."""
+    label: str = ""
 
 
 @dataclass(frozen=True)

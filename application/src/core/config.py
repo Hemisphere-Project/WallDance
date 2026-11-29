@@ -454,6 +454,20 @@ SWIPE_AUTO_FRAME_FLOOR_MS = 1000.0 / 15
 # @ 1920 x 1056 live) where the inference grew by 9.7 ms (11.6 -> 21.3): the rest of the frame pays too when the
 # bigger model shares the GPU.  One measure, one machine: to be measured again at the next laptop hold.
 SWIPE_ADVICE_COST_FACTOR = 1.7
+# P7 sguard (the owner, 29/11 evening, after the blind review of the suggestion's Apply: « re-check + way back »).
+# At the press of a suggestion's Apply onto a SLOWER model (its inference measured slower than the live model's by
+# the looks), the frame with it is estimated again as the advice does -- the 95th percentile of the last 3 s of
+# real RUN frames of the live model + SWIPE_ADVICE_COST_FACTOR x the difference of the two times -- and the Apply is
+# refused when it crosses SWIPE_AUTO_FRAME_FLOOR_MS (in STANDBY: the last 3 s of RUN frames kept; none: refused).
+# Once such an Apply has switched, the switched-in model's frames are watched for SWIPE_WATCH_S of RUN (a pause --
+# STANDBY, a frame more than SWIPE_WATCH_GAP_S after the one before -- counts nothing) and the app switches back to
+# the model that was running -- kept loaded beside it as the automatic swipe's second model: no load -- at once
+# after SWIPE_WATCH_LATE_RUN frames in a row over the floor, or at the end of the watch when one in twenty of its
+# frames took more (their 95th percentile, nearest rank: the floor's own measure).  A return to what ran, never a
+# new choice; nothing saved.
+SWIPE_WATCH_S = 10.0
+SWIPE_WATCH_LATE_RUN = 20
+SWIPE_WATCH_GAP_S = 1.0
 # Light changed since the empty-wall snapshot (Thomas 2026-10-07: "luminosity change is a killer"): the
 # raw ROI brightness over the snapshot's (core/foreground.ForegroundDetector.light_ratio), sampled at 1 Hz
 # in standby and RUN alike; when its median over LIGHT_CHANGE_S leaves [1/RATIO, RATIO] the operator is

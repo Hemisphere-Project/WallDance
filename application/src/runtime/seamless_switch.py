@@ -605,10 +605,13 @@ class SeamlessSwitch:
         return None
 
     def request(self, winner: Candidate, text: str, on_done: Optional[Callable[[bool, str], None]] = None, *,
-                prepared: Optional[Prepared] = None, auto: bool = False) -> Optional[str]:
+                prepared: Optional[Prepared] = None, auto: bool = False,
+                todo: Optional[str] = None) -> Optional[str]:
         """Ask for the switch (the operator's Apply on the loop thread, the automatic swipe on its own; nothing
         here waits).  ``on_done(ok, text)`` runs on the loop thread once the switched-in model has run its first
-        frames, or once the switch failed or was abandoned.  None when under way, else why not."""
+        frames, or once the switch failed or was abandoned.  None when under way, else why not.  ``todo``: the one
+        thing to do its failure says, when it is not the Apply's « keep the current setting » (the way back after
+        a slower model ran over the floor: the current setting is the one to leave)."""
         with self._ask_lock:
             live = self.live()
             why = (self.can_switch(winner) if prepared is None else
@@ -617,7 +620,7 @@ class SeamlessSwitch:
                 return why
             self._underway = self._want = {"winner": winner, "text": text, "live_key": live.key,
                                            "on_done": on_done, "prepared": prepared, "auto": bool(auto),
-                                           "ticket": object()}
+                                           "todo": todo, "ticket": object()}
             self.state = "loading"
         self.start()
         self._wake.set()
@@ -821,7 +824,7 @@ class SeamlessSwitch:
         # the parentheses, the detail for the log line and /status (``fault_detail``)
         failure = why if isinstance(why, LoadFailure) else LoadFailure(why)
         todo = (f"the automatic swipe will not try {new.label} again until you press Dismiss" if req.get("auto")
-                else failure.todo(new, apply=True, engine=engine))
+                else req.get("todo") or failure.todo(new, apply=True, engine=engine))
         self._end(req)
         text = f"{what} to {new.label} failed{' before it began' if before else ''} ({why}): {old.label} still " \
                f"runs - {todo}"

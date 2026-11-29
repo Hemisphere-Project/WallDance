@@ -292,6 +292,19 @@ def unconfirmed_text(said: str, at: str, why: str = "") -> str:
     return f"{said} - {NOT_CONFIRMED_AT.format(at)}" + (f": {why}" if why else "")
 
 
+# the line of a suggestion whose Apply was refused at the press (P7 sguard, Thomas 29/11): a slower model whose frame,
+# estimated again on the last seconds of real live frames, would cross the floor -- or no such frames to check it on.
+# No Apply button any more (``BackgroundSwipe._unconfirmed``): a look that names it again brings it back
+APPLY_REFUSED_AT = "Apply refused at {}"
+
+
+def refused_text(said: str, at: str, why: str) -> str:
+    """« <the looks' figures> - Apply refused at HH:MM: <why> » (``at``: the press; ``why``: the refusal, its one
+    thing to do included)."""
+    said = said.replace(" covers ", " covered ", 1)
+    return f"{said} - {APPLY_REFUSED_AT.format(at)}: {why}"
+
+
 @dataclass
 class AutoAdvice:
     kind: str = "none"                    # "none" | "seen" (named once: nothing shown) | "suggest" | "apply"
@@ -306,6 +319,10 @@ class AutoAdvice:
     too_slow: str = ""                    # a slower winner the budget rule let through as advice: the strict
                                           # « slower » rule's reason, never switched to by itself
     outcome: str = ""                     # what the look's row says instead of the referee's reason (the floor)
+    # the two inference times this look measured alike (``alike_ms``): the winner's and the live model's -- what the
+    # suggestion's Apply re-checks the frame with at the press (P7 sguard, Thomas 29/11: « re-check + way back »)
+    ms_cand: Optional[float] = None
+    ms_live: Optional[float] = None
 
 
 class SwipeAuto:
@@ -501,7 +518,7 @@ class SwipeAuto:
         said = (f"{winner.label} covers {cov_w:.0f} % of the dancers, {live.label} {cov_l:.0f} % "
                 f"({cost or f'{mw:.1f} ms a frame against {ml:.1f}'})")
         adv = AutoAdvice(kind="seen", level=level, winner=winner, seamless=same_input, streak=self._streak,
-                         text=said, said=said, too_slow=too_slow)
+                         text=said, said=said, too_slow=too_slow, ms_cand=mw, ms_live=ml)
         if self._streak < p.wins or (too_slow and self._definite < p.wins):
             # seen once -- a slower winner: not yet over the definite bar on wins looks in a row: the next look
             # comes at once, to confirm it or not

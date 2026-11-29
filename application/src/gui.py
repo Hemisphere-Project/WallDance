@@ -844,8 +844,10 @@ class WallDanceGUI:
             self.callbacks['on_swipe_auto'](mode)
 
     def _on_swipe_apply(self, *args):
+        """P7 sguard: the Apply carries the setting its button was drawn for (``show_swipe_result``): the app switches
+        nothing if the line holds another one by the time it reads the press."""
         if 'on_swipe_apply' in self.callbacks:
-            self.callbacks['on_swipe_apply']()
+            self.callbacks['on_swipe_apply'](getattr(self, "_swipe_apply_for", ""))
 
     def _on_fit_use(self, *args):
         """#t-070 F2a: « Use it » under the zone."""
@@ -3374,6 +3376,7 @@ class WallDanceGUI:
                      if standby else label)
             dpg.configure_item("swipe_apply_btn", label=shown, show=True,
                                width=scaled(240), height=scaled(58 if standby else 26))
+            self._swipe_apply_for = str(r["winner"])       # what a press of it applies (P7 sguard)
             if r.get("apply_tip") and dpg.does_item_exist("swipe_apply_tip"):
                 dpg.set_value("swipe_apply_tip", r["apply_tip"])
             _show_swipe_dismiss(self, True)

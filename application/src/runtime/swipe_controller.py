@@ -86,6 +86,10 @@ class LiveSetting:
     # the plate object ``plate`` identifies -- the one the reference watch keys its verdict on (``WATCH.current``);
     # not part of the key, nor compared: ``plate`` stands for it
     plate_ref: Any = field(default=None, compare=False, repr=False)
+    # the show's confidence (the Drops/Ghosts dial's): the background swipe's looks are judged at it, so a suggestion
+    # made at another one no longer stands (P7 sguard, F5) -- not part of the key: a dial move does not stop a look,
+    # a switch or the operator's own verdict as a new setting would
+    confidence: float = field(default=0.0, compare=False)
 
     @property
     def key(self) -> Tuple:

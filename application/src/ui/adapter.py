@@ -219,7 +219,7 @@ class DpgUiAdapter:
             "on_known_n_apply": lambda: submit(api.ApplyKnownNTune()),
             "on_swipe": lambda busy=False: submit(
                 api.CancelSettingsSwipe() if busy else api.RunSettingsSwipe()),
-            "on_swipe_apply": lambda: submit(api.ApplySettingsSwipe()),
+            "on_swipe_apply": lambda label="": submit(api.ApplySettingsSwipe(str(label or ""))),
             "on_swipe_dismiss": lambda: submit(api.DismissSwipeNotice()),
             "on_swipe_auto": lambda mode: submit(api.SetSwipeAuto(str(mode))),
             "on_model_change": lambda name: submit(api.LoadModel(name)),

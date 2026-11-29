@@ -150,7 +150,8 @@ def test_an_apply_that_still_reaches_the_suggestion_switches_nothing_and_says_wh
         from services.remote_api import RemoteApi
         remote = RemoteApi(app.api, app.bus, token="t", roots={}, state_fn=lambda: "standby")
         remote.control_enabled = True
-        assert remote.submit("ApplySettingsSwipe", {})[0] == 200
+        # (P7 sguard: a remote Apply names the setting it applies, as the button's press does)
+        assert remote.submit("ApplySettingsSwipe", {"label": L1280.label})[0] == 200
         app.api.drain()
     assert asked == [], f"the suggestion was applied ({door}, {'seamless' if seamless else 'reload'}): {asked}"
     assert _toasts(events) == [REFUSED]

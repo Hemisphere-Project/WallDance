@@ -25,7 +25,8 @@ def _app(bg):
     import app as appmod
     published = []
     fake = SimpleNamespace(bus=SimpleNamespace(publish=published.append), swipe_bg=bg, swipe_switch=bg.switch,
-                           swipe=SimpleNamespace(dismiss=lambda: None), _swipe_shown="operator")
+                           swipe=SimpleNamespace(dismiss=lambda: None), _swipe_shown="operator",
+                           _swipe_reload_pending=lambda: False)     # P7 sguard: no Apply under way
     return (lambda: appmod.WallDanceApp._cb_dismiss_swipe(fake)), published
 
 

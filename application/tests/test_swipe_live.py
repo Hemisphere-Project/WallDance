@@ -1488,17 +1488,20 @@ def _apply_fixture(trt=True, mode="off"):
         # automatic swipe off, P6's reload path with it on
         swipe_bg=SimpleNamespace(suggestion=None, dismiss=lambda **k: None, mode=mode),
         swipe_switch=SimpleNamespace(can_switch=lambda w: f"its engine is not built ({w.engine_file})",
-                                     dismiss=lambda: None),
+                                     dismiss=lambda: None, busy=lambda: None),
         configs=SimpleNamespace(_current_project="jeudi0809_mur2"), settings=SimpleNamespace(imgsz=1280),
         models=SimpleNamespace(request_setting=request, current_model_name="yolo11x-pose",
                                model_manager=SimpleNamespace(is_using_tensorrt=lambda: trt),
                                ui=SimpleNamespace(sync_model_combo=lambda n: calls.append(("combo", n)))),
         _sync=lambda kind, name, value: calls.append((kind, name, value)),
         _swipe_set_confidence=lambda v: calls.append(("conf", v)),
-        bus=SimpleNamespace(publish=lambda e: calls.append(e)))
+        bus=SimpleNamespace(publish=lambda e: calls.append(e)),
+        _swipe_apply_under_way=lambda: False)                 # P7 sguard: no switch or load under way
+    fake._swipe_reload_pending = lambda: appmod.WallDanceApp._swipe_reload_pending(fake)
+    fake.swipe_bg.applied = lambda *a, **k: None              # (a ban on the applied setting goes: none here)
     fake._swipe_apply_done = lambda ok: appmod.WallDanceApp._swipe_apply_done(fake, ok)
     fake._swipe_restore_done = lambda ok, w, p: appmod.WallDanceApp._swipe_restore_done(fake, ok, w, p)
-    fake._apply_settings_swipe_p5 = lambda: appmod.WallDanceApp._apply_settings_swipe_p5(fake)
+    fake._apply_settings_swipe_p5 = lambda label=None: appmod.WallDanceApp._apply_settings_swipe_p5(fake, label)
     appmod.WallDanceApp._cb_apply_settings_swipe(fake)
     return appmod, c, live, calls, pending, fake
 
@@ -1587,7 +1590,8 @@ def _run_apply_fake(seamless_why, mode="suggest"):
         # P6's Apply: the automatic swipe on (off, Apply is P5's: test_swipe_keyoff.py)
         swipe_bg=SimpleNamespace(suggestion=None, mode=mode,
                                  request_switch=lambda w, text, on_done=None: asked.append((w, text)) or None),
-        models=SimpleNamespace(request_setting=lambda *a, **k: pytest.fail("no reload during a show")))
+        models=SimpleNamespace(request_setting=lambda *a, **k: pytest.fail("no reload during a show")),
+        _swipe_apply_under_way=lambda: False)                 # P7 sguard: no switch or load under way
     appmod.WallDanceApp._cb_apply_settings_swipe(fake)
     return events, asked, winner
 

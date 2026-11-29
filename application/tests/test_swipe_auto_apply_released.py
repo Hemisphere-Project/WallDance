@@ -138,6 +138,8 @@ def test_a_slower_model_the_budget_rule_advises_names_its_cost_and_its_apply_swi
     shown = _results(events)
     assert shown and shown[-1].get("apply_label") == "Apply x @ 1280" and "advice_only" not in shown[-1]
     app.system_state = SystemState.RUN
+    from test_swipe_guard import _frames_of
+    _frames_of(app, live, 35.1)       # P7 sguard: the press re-checks the frame on real RUN frames -- still 35 ms
     del events[:]
     app._cb_apply_settings_swipe()
     assert asked == [("switch", X1280, True), ("worker",)]
@@ -255,7 +257,7 @@ def test_the_remote_apply_is_standby_only_as_for_the_operators_verdict(real_app,
     app.system_state = SystemState.STANDBY if state == "standby" else SystemState.RUN
     remote = RemoteApi(app.api, app.bus, token="t", roots={}, state_fn=lambda: state)
     remote.control_enabled = True
-    code = remote.submit("ApplySettingsSwipe", {})[0]
+    code = remote.submit("ApplySettingsSwipe", {"label": L1280.label})[0]     # (P7 sguard: it names the setting)
     app.api.drain()
     if applied:
         assert code == 200 and asked == [("switch", L1280, True), ("worker",)]

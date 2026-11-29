@@ -54,11 +54,12 @@ def _next_run(bg, proc, tap, start, stop):
 
 
 # ------------------------------------------------------------------- 1. a stand-down is not a verdict
-def test_regression_guard_a_stand_down_neither_withdraws_nor_counts_in_the_streak():
-    """Shown at 300 s (the looks back off 300 s), a « keep » at 600 s (one look that does not confirm it; since
-    27/11 the next look is due 150 fresh frames later), the look due at 750 s stands down for late frames: the
-    suggestion stays, the streak and the back-off are as they were.  The next look comes when the stand-down's
-    wait ends and names it: the same line, seen 3 times, no second toast."""
+def test_a_stand_down_is_a_look_that_does_not_confirm_the_suggestion_the_second_withdraws_it():
+    """Shown at 300 s (the looks back off 300 s), a « keep » at 600 s (one look that does not confirm it: its Apply
+    button gone), the look due at 750 s stands down for late frames.  P7 sguard (F1b, the owner 29/11): a look that
+    falls due and stands down does not confirm the suggestion either -- the second in a row withdraws it (« suggestion
+    withdrawn: the last looks did not confirm it »); the policy's streak and back-off are as they were.  Fails before
+    (28/11): the suggestion stayed -- a stand-down neither withdrew it nor counted."""
     bg, proc, loader, live = _evening_bg()
     events = _events(bg)
     tap = _Tap(range(3000))
@@ -70,18 +71,23 @@ def test_regression_guard_a_stand_down_neither_withdraws_nor_counts_in_the_strea
     _late_from(bg, {750.0})
     loader.infer_boxes = [ON_HER]                         # it would name it again
     assert _runs(bg, proc, tap, 601, 751) == [] and bg.status()["last_look"]["outcome"] == LATE.format(72)
-    assert bg.suggestion is not None and bg.suggestion["unconfirmed"] == 1, "a stand-down counted as unconfirmed"
+    assert bg.suggestion is None, "a stand-down did not count as a look that does not confirm it"
+    assert ("cleared", "suggestion withdrawn: the last looks did not confirm it") in \
+        [(k, p.get("text")) for k, p in events]
     assert (pol._streak, pol._streak_winner, pol._streak_at) == streak, "a stand-down moved the streak"
     assert (pol._keeps, pol._keep_at, pol.keep_wait()) == backoff, "a stand-down moved the back-off"
     assert _next_run(bg, proc, tap, 751, 1600) == 1050    # the stand-down's own 300 s, from 750 s
-    assert bg.suggestion["text"] == SEEN_3 and bg.suggestion["unconfirmed"] == 0
-    assert len(_toasts(events)) == 1
+    assert len(_toasts(events)) == 1                      # named once since: seen, nothing shown
 
 
-def test_regression_guard_a_stand_down_inside_a_back_off_ends_at_the_later_of_the_two():
+def test_a_stand_down_inside_a_back_off_takes_the_button_off_and_the_next_look_names_it_again():
     """Shown at 300 s: the looks back off until 600 s.  At 450 s the lost share wakes a look (it loses clearly more
-    dancers than when shown), which stands down for late frames: no look until 750 s (its own 300 s) -- the
-    back-off is not restarted, not doubled, and does not add to it (not 1050 s); then it names it again."""
+    dancers than when shown), which stands down for late frames: no look until 750 s (its own 300 s).  P7 sguard
+    (F1b): the stand-down does not confirm the suggestion -- its Apply button goes (``unconfirmed`` 1, the line « ...
+    - not confirmed at the last look (HH:MM): the live frames run late (...) ») and the next look comes once the
+    stand-down's wait is over (``SwipeAuto.unconfirmed``: not after the back-off; its series kept); it names it
+    again: the line and its button are back, seen 3 times, one toast in all.  Fails before: the line and its button
+    stayed through the stand-down."""
     bg, proc, loader, live = _evening_bg()
     events = _events(bg)
     tap = _Tap(range(3000))
@@ -90,9 +96,14 @@ def test_regression_guard_a_stand_down_inside_a_back_off_ends_at_the_later_of_th
     pol._keep_lost = 0.5                                  # the share when shown: today's 0.67 wakes a look
     _late_from(bg, {450.0})
     assert _runs(bg, proc, tap, 301, 451) == [] and bg._late_until == pytest.approx(750.0)
-    assert (pol._keeps, pol._keep_at, pol.keep_wait()) == (1, 300.0, 300.0), "a stand-down moved the back-off"
+    assert bg.suggestion["unconfirmed"] == 1, "the stand-down left the Apply button on the line"
+    unconfirmed = [p for k, p in events if k == "suggest" and p.get("winner") is None]
+    assert len(unconfirmed) == 1 and "not confirmed at the last look" in unconfirmed[0]["text"]
+    assert unconfirmed[0]["text"].endswith(": the live frames run late (one in twenty takes 72 ms or more; the "
+                                           "floor is 15 fps (67 ms))"), unconfirmed[0]["text"]
+    assert pol._keeps == 1, "a stand-down moved the back-off's series"
     assert _next_run(bg, proc, tap, 451, 1100) == 750, "the two waits added up"
-    assert bg.suggestion["text"] == SEEN_3 and len(_toasts(events)) == 1
+    assert bg.suggestion["text"] == SEEN_3 and bg.suggestion["unconfirmed"] == 0 and len(_toasts(events)) == 1
 
 
 # --------------------------------------------- 2. seen once, then a stand-down or a wait for an empty wall

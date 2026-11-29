@@ -525,6 +525,9 @@ class MainLoop:
     def _tick(self):
         app = self.app
         self._ops_heartbeat()
+        # P7 sguard: the last live frame of RUN, recorded before the commands (an Apply's re-check reads it) and
+        # handed to the frame watch after a slower model's Apply (which may switch back) -- cheap, never raises
+        getattr(app, "_swipe_frame_tick", lambda: None)()
         # The single command execution point (Phase 3 seam): everything
         # the UI queued since the last tick runs here, on this thread.
         app.api.drain()

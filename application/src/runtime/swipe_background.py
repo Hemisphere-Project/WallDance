@@ -77,11 +77,12 @@ from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 from core.swipe import Candidate, SwipeParams
 from core.swipe import score_frame
 from core.swipe_auto import (MODE_AUTO, MODE_OFF, NOTE_THE_LINE, AutoParams, SwipeAuto, alike_ms,  # noqa: F401 - PolicyPort
-                             apply_released, bar_for, floor_words, headroom, parse_mode, referee_params,
-                             released_modes, suggestion_text, unconfirmed_text)
+                             apply_released, bar_for, edge_places, floor_words, frame_cost, headroom, parse_mode,
+                             referee_params, refused_text, released_modes, suggestion_text, unconfirmed_text)
 from core.swipe_runner import (SWIPE_MODELS, CandidateRunner, ExclusionCells, install_capture_guards,
                                live_run_from_boxes, no_graph_capture, result_dict, score_runs)
-from runtime.seamless_switch import ENGINE_UNREADABLE, Prepared, SeamlessSwitch, _runner_factory, load_failure
+from runtime.seamless_switch import (APPLY_TODO, ENGINE_UNREADABLE, Prepared, SeamlessSwitch, _runner_factory,
+                                     load_failure)
 from runtime.swipe_controller import PLATE_UNUSABLE, LiveSetting, _plate_watch, make_pacer, say, what_changed
 
 # the empty-wall plate is not usable (LiveSetting.plate_ok False): what the look says, and why a suggestion goes
@@ -118,12 +119,31 @@ SNOOZE_WAIT = "the automatic swipe waits: {} was dismissed - it looks again at {
 # the live frames run late (``LiveFrames``): no look starts, one in flight stops -- what the look's row says, with the
 # time one in twenty of them takes or more and the floor it is over; it stays until the wait after it is over
 # (``_stand_down_late``)
-LATE_WAIT = "the automatic swipe waits: the live frames run late (one in twenty takes {} ms or more; the floor is {})"
+LATE_RUN = "the live frames run late (one in twenty takes {} ms or more; the floor is {})"
+LATE_WAIT = f"the automatic swipe waits: {LATE_RUN}"
 LATE_WINDOW_S = 3.0       # the recent live frames: those of the last this long ...
 LATE_MIN_FRAMES = 20      # ... at least this many, compared at their 95th percentile (one in twenty)
 LATE_WARMUP_S = 3.0       # a look's first inferences warm up: the live frames beside them are not counted
 # a load started out of RUN that RUN overtook (it cannot be cut short): the first RUN frames waited for it -- said once
 LOAD_INTO_RUN = "the second model finished loading as RUN began"
+# P7 sguard (the owner, 29/11 evening: « re-check + way back », after the blind review of the suggestion's Apply).
+# F5: the suggestion was judged at the show's confidence; the dial moved since -- it goes (the press, the next look)
+CONF_CHANGED = "the confidence changed since the suggestion"
+# F1a: the Apply of a suggestion whose model the looks measured slower than the live one, refused at the press: the
+# frame with it, estimated again on the last seconds of real RUN frames (``cost_check``), crosses the floor -- or no
+# such frames are kept to check it on.  The toast says « Apply refused: <why> - keep the current setting », the
+# suggestion's line the same after its figures (``core.swipe_auto.refused_text``)
+COST_OVER = "with {} a frame would take about {:.{d}f} ms, over the {:.0f} fps floor ({:.{d}f} ms)"
+COST_UNKNOWN = "no recent frames to check {} against the {:.0f} fps floor ({:.0f} ms)"
+APPLY_REFUSED = "Apply refused: {}"
+# F1c: the watch after such an Apply switched (``FrameWatch``): why its frames crossed the floor, in the way back's
+# sentences (the app's line and toast: « back to <old>: with <new> the frames ran over the 15 fps floor (<why>) -
+# nothing to do »)
+LATE_IN_A_ROW = "{} frames in a row over {:.0f} ms"
+LATE_ONE_IN_TWENTY = "one in twenty took {:.0f} ms or more"
+# ... and what a technician alone does when that way back cannot happen: the project was not saved with the slower
+# model (its Apply's line says to Save only after the watch), so a relaunch brings back the setting that ran
+WAY_BACK_TODO = "relaunch the app between two pieces, without Save"
 
 
 def _setting_name(key: str) -> str:
@@ -232,6 +252,94 @@ class LiveFrames:
             return None
         p95 = self.p95(since)
         return p95 if p95 is not None and p95 > budget_ms else None
+
+
+class RunFrames:
+    """The live frames of RUN as the LOOP thread sees them end (P7 sguard): (``time.perf_counter()`` when seen, the
+    frame's own time in ms -- in hand to OSC out, ``timing["total"]`` --, the live model's id).  Fed once per loop
+    tick, before the commands are drained (``MainLoop._tick`` -> ``WallDanceApp._swipe_frame_tick``), so the Apply's
+    re-check reads the frames up to its press; a frame of STANDBY is never kept (no network pass there: what is kept
+    is the last RUN window).  Bounded (``maxlen``: some 10 s at 90 fps); the loop thread only -- the looker's own
+    ``LiveFrames`` counts only while it waits for or runs a look."""
+
+    def __init__(self, maxlen: int = 900):
+        self.rows: Deque[Tuple[float, float, int]] = deque(maxlen=maxlen)
+        self._last: Any = None            # the timing dict seen last (a new dict per frame: each counted once)
+
+    def see(self, proc, model_id: int, keep: bool = True) -> Optional[Tuple[float, float]]:
+        """The last live frame, once: (when, ms) when it is new and kept (``keep``: RUN), else None."""
+        t = getattr(proc, "timing", None)
+        if not isinstance(t, dict) or t is self._last:
+            return None
+        self._last = t
+        ms = t.get("total")
+        if not keep or not isinstance(ms, (int, float)):
+            return None
+        row = (time.perf_counter(), float(ms), int(model_id))
+        self.rows.append(row)
+        return row[0], row[1]
+
+    def p95(self, model_id: int, window_s: float = LATE_WINDOW_S) -> Optional[float]:
+        """The 95th percentile (nearest rank: one in twenty takes this or more) of the RUN frames of ``model_id`` in
+        the ``window_s`` before the last of them -- in RUN the last seconds; in STANDBY the last RUN window kept --;
+        None with fewer than ``LATE_MIN_FRAMES`` of them (or none: that model never ran a RUN frame here)."""
+        mine = [(t, ms) for t, ms, m in list(self.rows) if m == int(model_id)]
+        if not mine:
+            return None
+        t_end = mine[-1][0]
+        v = sorted(ms for t, ms in mine if t >= t_end - float(window_s))
+        if len(v) < LATE_MIN_FRAMES:
+            return None
+        return v[int(math.ceil(0.95 * len(v))) - 1]
+
+
+class FrameWatch:
+    """After the Apply of a suggestion onto a slower model has switched (P7 sguard, the owner's « way back »): the
+    switched-in model's RUN frames for ``watch_s`` of RUN, and the verdict -- "back" (to ``back_to``, the model that
+    was running) at once after ``late_run`` frames in a row over ``floor_ms``, or at the end of the watch when their
+    95th percentile (nearest rank: one in twenty of them took this or more -- the floor's own measure) is over it;
+    else "kept".  A frame more than ``gap_s`` after the one before (STANDBY in between, a stall) adds nothing to the
+    time watched.  Pure, O(1) a frame (one sort of its frames at its end): fed on the loop thread by
+    ``BackgroundSwipe.frame_seen``."""
+
+    def __init__(self, back_to: Candidate, new: Candidate, model_id: int, floor_ms: float,
+                 watch_s: Optional[float] = None, late_run: Optional[int] = None, gap_s: Optional[float] = None):
+        from core.config import SWIPE_WATCH_GAP_S, SWIPE_WATCH_LATE_RUN, SWIPE_WATCH_S
+        self.back_to, self.new, self.model_id = back_to, new, int(model_id)
+        self.floor_ms = float(floor_ms)
+        self.watch_s = float(SWIPE_WATCH_S if watch_s is None else watch_s)
+        self.late_run = int(SWIPE_WATCH_LATE_RUN if late_run is None else late_run)
+        self.gap_s = float(SWIPE_WATCH_GAP_S if gap_s is None else gap_s)
+        self.ms: List[float] = []
+        self.watched_s = 0.0              # RUN time watched so far
+        self.in_a_row = 0                 # frames over the floor in a row, up to the last
+        self.t_last: Optional[float] = None
+        self.p95: Optional[float] = None  # at its end
+        self.why = ""                     # "back": why, in the way back's words
+
+    def see(self, t: float, ms: float) -> Optional[str]:
+        """One RUN frame of the watched model (``t``: ``time.perf_counter()``): "back" | "kept" | None (it goes on)."""
+        if self.t_last is not None and 0.0 <= t - self.t_last <= self.gap_s:
+            self.watched_s += t - self.t_last
+        self.t_last = float(t)
+        self.ms.append(float(ms))
+        self.in_a_row = self.in_a_row + 1 if float(ms) > self.floor_ms else 0
+        if self.in_a_row >= self.late_run:
+            self.why = LATE_IN_A_ROW.format(self.late_run, self.floor_ms)
+            return "back"
+        if self.watched_s < self.watch_s - 1e-9:
+            return None
+        v = sorted(self.ms)
+        self.p95 = v[int(math.ceil(0.95 * len(v))) - 1]
+        if self.p95 > self.floor_ms:
+            self.why = LATE_ONE_IN_TWENTY.format(self.p95)
+            return "back"
+        return "kept"
+
+    def status(self) -> Dict[str, Any]:
+        return {"new": self.new.label, "back_to": self.back_to.label, "frames": len(self.ms),
+                "watched_s": round(self.watched_s, 1), "in_a_row": self.in_a_row,
+                "p95_ms": round(self.p95, 1) if self.p95 is not None else None, "why": self.why or None}
 
 
 class PolicyPort:
@@ -439,6 +547,11 @@ class BackgroundSwipe:
         self._late_n = 0                                # looks stood down in a row for late frames
         self._frame_ms_before: Optional[float] = None   # the live frames' 95th percentile before the last look
         self._look_failures = 0                         # looks that raised, in a row (``LOOK_FAILURES``)
+        # P7 sguard: the RUN frames the loop thread sees end (the Apply's re-check, the watch), the watch after the
+        # Apply of a slower model, and how the last one ended (/status)
+        self.run_frames = RunFrames()
+        self.watch: Optional[FrameWatch] = None
+        self.last_watch: Optional[Dict[str, Any]] = None
         self.history: Deque[Dict[str, Any]] = deque(maxlen=200)   # looks, advices, switches (bounded)
         self.inferences = 0                        # candidate inferences so far
         self.ticks = 0
@@ -752,6 +865,9 @@ class BackgroundSwipe:
             # with it -- a new suggestion needs two looks in a row on this one (was: one look, and a new toast)
             self._clear_suggestion("the setting changed since the suggestion")
             self.auto.withdrawn()
+        elif self.suggestion is not None and self._conf_moved(live):
+            self._clear_suggestion(CONF_CHANGED)      # judged at another confidence (P7 sguard, F5): the same
+            self.auto.withdrawn()
         if self._exclusion is not None and live.exclusion != self._exclusion:
             self.auto.withdrawn()             # the same without a suggestion: a verdict seen once does not count
         self._exclusion = live.exclusion
@@ -852,6 +968,9 @@ class BackgroundSwipe:
             self._wall_wait = wall_wait
             self.last_look = self._record("look", look="none", t=now, frames=len(fresh), seconds=0.0,
                                           outcome=wall_wait)
+            # a look due that does not run does not confirm the suggestion on screen (P7 sguard, F1b): its Apply
+            # button goes, a second such look (or one that names something else) withdraws it
+            self._unconfirmed(None, why=wall_wait, reason=wall_wait)
             return "waiting"
         late = self._late_before(proc)
         if late is not None:
@@ -886,6 +1005,10 @@ class BackgroundSwipe:
         self._late_says = LATE_WAIT.format(int(round(ms)), floor_words(self.frame_budget_ms))
         say(f"[SwipeAuto] the live frames run late (one in twenty takes {ms:.0f} ms or more, the floor is "
             f"{floor_words(self.frame_budget_ms)}): no look for {wait:.0f} s")
+        # the look stood down: it does not confirm the suggestion on screen (P7 sguard, F1b) -- its Apply button
+        # goes (was: the line and its button left as they were up to the suggestion's age, whatever the frames)
+        self._unconfirmed(None, why=LATE_RUN.format(int(round(ms)), floor_words(self.frame_budget_ms)),
+                          reason=self._late_says)
         return self._late_says
 
     def _end_late_wait(self) -> None:
@@ -1271,7 +1394,9 @@ class BackgroundSwipe:
                     why = hold or adv.why_not_auto
             self.suggestion = {**sug, "text": suggestion_text(adv.said, seen, hold), "held": hold, "seen": seen,
                                "said": adv.said, "unconfirmed": 0, "reason": result.reason, "level": adv.level,
-                               "why_not_auto": why, "wall": self.wall(), "result": result}
+                               "why_not_auto": why, "wall": self.wall(), "result": result,
+                               "ms": (getattr(adv, "ms_cand", None), getattr(adv, "ms_live", None)),
+                               "conf": live.confidence}
             self._record("confirmed", setting=adv.winner.label, seen=seen)
             self.notify("suggest", {**{k: v for k, v in self.suggestion.items() if k in a}, "again": True,
                                     "result": result_dict(result)})
@@ -1287,10 +1412,14 @@ class BackgroundSwipe:
             # the setting it was judged on, for what_changed's words -- without the plate object (``plate_ref``,
             # in no word and no key): a suggestion that outlives its plate (no live model to see the scene change)
             # does not keep it in memory up to its max age
+            # ``ms``: the two times the looks measured alike (the Apply re-checks a slower one's frame at the press:
+            # ``cost_check``); ``conf``: the show's confidence it was judged at (a dial move since: it goes)
             self.suggestion = {**a, "winner_c": adv.winner, "live_key": live.key, "held": adv.held,
                                "seen": adv.streak, "said": adv.said, "unconfirmed": 0,
                                "live": dataclasses.replace(live, plate_ref=None), "wall": self.wall(),
-                               "result": result}
+                               "result": result,
+                               "ms": (getattr(adv, "ms_cand", None), getattr(adv, "ms_live", None)),
+                               "conf": live.confidence}
             self.notify("suggest", {**a, "result": result_dict(result)})
             return
         # apply (mode auto, a definite seamless winner): the resident goes live through the switch (warmed there
@@ -1380,24 +1509,26 @@ class BackgroundSwipe:
     # ------------------------------------------------------------------ the operator's seamless Apply
     def request_switch(self, winner: Candidate, text: str,
                        on_done: Optional[Callable[[bool, str], None]] = None,
-                       suggestion: bool = False) -> Optional[str]:
+                       suggestion: bool = False, todo: Optional[str] = None) -> Optional[str]:
         """The operator's seamless Apply with the automatic swipe beside it: its resident when that is the winner
         (no second load), else the resident leaves first and the switch loads the winner (the winner never loads
         beside it: two engines, the live one and the winner).  A resident loaded for another project, input or
         TensorRT state than the live one (``_fits``) is never handed over: it leaves, as for another winner.
         ``suggestion``: the Apply of this swipe's suggestion -- refused while this build holds it back
-        (``apply_released``): nothing switches, the resident stays."""
+        (``apply_released``): nothing switches, the resident stays.  ``todo``: what its failure tells to do
+        (``SeamlessSwitch.request``: the way back's)."""
         if suggestion and not apply_released():
             self._record("not-switched", setting=winner.label, why=APPLY_HELD_BACK)
             return APPLY_HELD_BACK
         r = self.resident
         live = self.live()
         if live is not None and self._fits(live, winner):
-            return self.switch.request(winner, text, on_done, prepared=Prepared(r.candidate, r.model, r.runner))
+            return self.switch.request(winner, text, on_done, prepared=Prepared(r.candidate, r.model, r.runner),
+                                       todo=todo)
         why = self.switch.can_switch(winner) or self.switch.busy()
         if why:
             return why
-        why = self.switch.request(winner, text, on_done)
+        why = self.switch.request(winner, text, on_done, todo=todo)
         if why is None and r is not None:
             # freed by the switch's worker before it loads the winner, once a look in progress has stopped (it
             # holds the engine lock; the switch's request stops it at its next frame) -- nothing waits here
@@ -1407,7 +1538,8 @@ class BackgroundSwipe:
         return why
 
     # ------------------------------------------------------------------ the operator's side
-    def _unconfirmed(self, result=None, why: str = "", replaced: bool = False, reason: str = "") -> None:
+    def _unconfirmed(self, result=None, why: str = "", replaced: bool = False, reason: str = "",
+                     text: Optional[str] = None) -> None:
         """A look that did not confirm the suggestion on screen (``result``: its verdict, None for a look the
         pre-filter skipped or a look that raised -- ``reason``: what the line says under it then, else the look's
         row; ``why``: the policy's reason when it refused the suggestion's own winner).  The
@@ -1417,7 +1549,8 @@ class BackgroundSwipe:
         as soon as a full pool of fresh frames is kept, not after the back-off or the wait after a refusal
         (``SwipeAuto.unconfirmed``): gone one pool of dancing (about 150 s) after that first look.  A look that
         names it again restores the line (``_act``).  ``replaced``: another winner takes the line (a new
-        suggestion, a switch): counted only."""
+        suggestion, a switch): counted only.  ``text``: the line's own words, when it is not a look that did not
+        confirm it (its Apply refused at the press: ``cost_check``)."""
         sug = self.suggestion
         if sug is None:
             return
@@ -1429,7 +1562,7 @@ class BackgroundSwipe:
             return
         said = sug.get("said") or str(sug.get("text", "")).split(", seen ")[0]
         at = time.strftime("%H:%M", time.localtime(float(self.wall())))
-        sug["text"] = unconfirmed_text(said, at, why)
+        sug["text"] = text or unconfirmed_text(said, at, why)
         self.auto.unconfirmed()
         self._record("unconfirmed", setting=sug["winner_c"].label, why=why or None)
         shown = {k: v for k, v in sug.items() if k in ("kind", "level", "seamless", "streak", "text", "why_not_auto",
@@ -1453,7 +1586,8 @@ class BackgroundSwipe:
         <why> »), or None: ``setting`` -- judged on another setting or scene than ``live`` (another project among
         them; P5's words for what changed) --, or older than ``max_age_s`` (P5's bound on the operator's own
         verdict, said the same way).  Every look asks the age, whatever the wall; the operator's Apply asks both,
-        and whether the last look confirmed it.  A setting or scene that changed ends the streak too."""
+        and whether the last look confirmed it.  A setting or scene that changed ends the streak too, and so does a
+        confidence moved since (the dial: the looks were judged at the old one -- P7 sguard)."""
         sug = self.suggestion
         if sug is None:
             return None
@@ -1463,6 +1597,9 @@ class BackgroundSwipe:
             why = (PLATE_NOT_VALID if changed == PLATE_UNUSABLE else
                    f"{changed or 'the setting changed'} since the suggestion")
             self.auto.withdrawn()             # another comparison: the streak goes with it
+        if why is None and setting and live is not None and self._conf_moved(live):
+            why = CONF_CHANGED                # judged at another confidence (P7 sguard, F5): as another setting
+            self.auto.withdrawn()
         if why is None and setting and int(sug.get("unconfirmed", 0)) > 0:
             why = self.LAST_NOT_CONFIRMED     # its Apply button is off the line already: a press in flight
         if why is None:
@@ -1527,6 +1664,101 @@ class BackgroundSwipe:
         self._record("dismissed", setting=winner.label, seconds=self.snooze_s)
         self.notify("cleared", {"text": "dismissed"})
 
+    def _conf_moved(self, live: LiveSetting) -> bool:
+        """The show's confidence is no longer the one the suggestion on screen was judged at (the dial moved)."""
+        sug = self.suggestion
+        c = sug.get("conf") if sug is not None else None
+        return c is not None and round(float(live.confidence), 3) != round(float(c), 3)
+
+    # ------------------------------------------------------------------ P7 sguard: the Apply's re-check, its way back
+    def cost_check(self, live: Optional[LiveSetting]) -> Optional[str]:
+        """At the press of the suggestion's Apply (the loop thread), its winner measured slower than the live model
+        by the looks (``ms``, alike): the frame with it estimated again as the advice does (``frame_cost``: the
+        95th percentile of the live frames + ``cost_factor`` x the difference of the two times), on the last
+        ``LATE_WINDOW_S`` of REAL RUN frames of the live model (``run_frames``; in STANDBY its last RUN window
+        kept).  None when it stays under the floor, or the winner is not slower (or its times are not known: a
+        suggestion always has them -- the « slower » rule refuses one without).  Else why it is refused, for the
+        app's toast « Apply refused: <why> »: « <the frame with it over the floor, or no recent frames to check it
+        on> - keep the current setting » -- and the suggestion's line says the same after its figures, without its
+        Apply button
+        (``_unconfirmed``: a look that names it again brings the button back, and a new check at its press)."""
+        sug = self.suggestion
+        if sug is None or live is None:
+            return None
+        mw, ml = sug.get("ms") or (None, None)
+        if not mw or not ml or float(mw) <= float(ml):
+            return None
+        p = self.auto.params
+        label = sug["winner_c"].label
+        frame = self.run_frames.p95(live.model_id)
+        est = frame_cost(frame, mw, ml, p.cost_factor) if frame is not None else None
+        if est is not None and est <= p.floor_ms:
+            self._record("apply-checked", setting=label, frame_ms=round(frame, 1), est_ms=round(est, 1))
+            return None
+        core = (COST_OVER.format(label, est, 1000.0 / p.floor_ms, p.floor_ms, d=edge_places(est, p.floor_ms))
+                if est is not None else COST_UNKNOWN.format(label, 1000.0 / p.floor_ms, p.floor_ms))
+        why = f"{core} - {APPLY_TODO}"
+        self._record("apply-refused", setting=label, frame_ms=round(frame, 1) if frame is not None else None,
+                     est_ms=round(est, 1) if est is not None else None, ms_cand=round(float(mw), 1),
+                     ms_live=round(float(ml), 1))
+        say(f"[SwipeAuto] Apply of {label} refused: {core} (live frames {frame if frame is None else round(frame, 1)}"
+            f" ms at their 95th percentile; {float(mw):.1f} against {float(ml):.1f} ms measured by the looks)")
+        said = sug.get("said") or str(sug.get("text", "")).split(", seen ")[0]
+        at = time.strftime("%H:%M", time.localtime(float(self.wall())))
+        self._unconfirmed(None, why=why, reason=APPLY_REFUSED.format(why), text=refused_text(said, at, why))
+        return why
+
+    def applied(self, winner: Candidate, lift: bool = True) -> None:
+        """The operator's Apply of the suggestion of ``winner`` went (P7 sguard, F4): the suggestion goes -- nothing
+        said, the Apply's own line says what runs -- and, once the winner runs (``lift``), the ban on that one
+        setting; bans held for other settings stay for Dismiss (was: every ban lifted)."""
+        sug = self.suggestion
+        if sug is not None and sug.get("winner_c") == winner:
+            self.suggestion = None
+        if lift:
+            self._lift(winner.key)
+
+    def holds(self, cand: Candidate) -> bool:
+        """``cand`` is loaded beside the live model as this swipe's second model, for the live setting (a switch to
+        it is the seamless one, without a load)."""
+        live = self.live()
+        return live is not None and self._fits(live, cand)
+
+    def watch_start(self, back_to: Candidate, new: Candidate, model_id: int) -> None:
+        """The Apply of a suggestion onto a slower model has switched (its first frames ran): its frames are watched
+        (``FrameWatch``) -- ``back_to``, the model that was running, stays loaded beside it meanwhile as this
+        swipe's second model (``_on_switched`` kept it: the two engines there were before the Apply, no more), so
+        the way back is the seamless switch without a load."""
+        self.watch = FrameWatch(back_to, new, model_id, self.auto.params.floor_ms)
+        self._record("watch", new=new.label, back_to=back_to.label, seconds=self.watch.watch_s)
+        say(f"[SwipeAuto] watching the frames of {new.label} for {self.watch.watch_s:.0f} s of RUN (the way back: "
+            f"{back_to.label}, {'loaded beside it' if self.holds(back_to) else 'NOT loaded beside it'})")
+
+    def frame_seen(self, proc, model_id: int, run: bool) -> Optional[Dict[str, Any]]:
+        """Each loop tick, on the loop thread, before the commands: the last live frame recorded when it ran in RUN
+        (``run_frames``) and handed to the watch, if any.  Returns the watch's end -- {"verdict": "back" | "kept" |
+        "ended", "new", "back_to", "why", ...} -- or None while it goes on (or there is none).  Never blocks: a
+        deque append and a few comparisons a frame."""
+        seen = self.run_frames.see(proc, model_id, keep=run)
+        w = self.watch
+        if w is None:
+            return None
+        if int(model_id) != w.model_id:
+            # another model runs (a load, a project, another switch): there is nothing to go back from
+            return self._watch_over(w, "ended", "the live model changed")
+        if seen is None:
+            return None
+        verdict = w.see(*seen)
+        return self._watch_over(w, verdict, w.why) if verdict is not None else None
+
+    def _watch_over(self, w: FrameWatch, verdict: str, why: str) -> Dict[str, Any]:
+        self.watch = None
+        self.last_watch = {**w.status(), "verdict": verdict, "why": why or None, "wall": self.wall()}
+        self._record("watched", **{k: v for k, v in self.last_watch.items() if k != "wall"})
+        say(f"[SwipeAuto] the watch of {w.new.label} ended: {verdict}" + (f" ({why})" if why else "") +
+            f" -- {len(w.ms)} frames, {w.watched_s:.1f} s of RUN")
+        return {**self.last_watch, "new_c": w.new, "back_to_c": w.back_to, "floor_ms": w.floor_ms}
+
     def held(self) -> bool:
         """A setting is banned: Dismiss has something to lift (its button stays on screen)."""
         return bool(self._banned)
@@ -1565,4 +1797,5 @@ class BackgroundSwipe:
                 "suggestion": ({k: v for k, v in sug.items() if k not in ("winner_c", "live_key", "live", "result")}
                                if sug is not None else None),
                 "inferences": self.inferences, "auto_banned": sorted(self._banned.values()),
-                "counts": {"lost": lost, "covered": fresh - lost}}
+                "counts": {"lost": lost, "covered": fresh - lost},
+                "watch": self.watch.status() if self.watch is not None else None, "last_watch": self.last_watch}
