@@ -1,0 +1,4 @@
+r4_l1920_real|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|cfg|0.15|real
+r4_l1920_synth|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|cfg|0.15|synth
+r4_wl1760_synth|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldl_1760x960.engine|1760x960|def|0.10|synth
+r4_wx1760_synth|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldx_1760x960.engine|1760x960|def|0.05|synth

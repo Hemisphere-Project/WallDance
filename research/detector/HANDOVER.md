@@ -150,7 +150,7 @@ at ≤ 0.05, −8 at ≤ 0.02). FP8 / FP4 (laptop Blackwell): switch-row leads, 
 - **Licence before any switch**: YOLO-World weights are AGPL (Ultralytics, like today's YOLO); the « person »
   embedding is computed once at export by its text encoder (CLIP family, downloaded by ultralytics) and baked into
   the engine: that encoder's licence is to check.
-- **Code branch**: everything is in `code/` (ignored by git); Thomas names a branch if it should live in the repo.
+- **Code branch**: `research/t-064-detector` on Hemisphere-Project/WallDance (29/11, Thomas: « go branch »), commit `cee76c8` on base `64d4dc7`: `research/detector/` holds the code, HANDOVER, the brief and the result summaries (not the engines, weights, ONNX or per-frame runs).
 
 ## Where R4 and R5 start
 
@@ -206,3 +206,25 @@ Full write-up: `results/yolo_world_deeper.md`. In short:
 - **Next for R4**: World-l @ 1760 × 960 (default enhancement, ROI, conf 0.07–0.10) is now the first candidate (laptop
   estimate 36 ms p95), World-x @ 1760 × 960 the second (46 ms). World's low-confidence façade false boxes are static
   spots that the foreground veto should drop: R4 will tell.
+
+## 29/11 evening — R4, the centroid through the real pipeline (Thomas « ok lets test it »)
+
+Full write-up: `results/r4_centroid.md`. The app tree is 2588cfa (origin/cordee-r2 on 29/11), frozen in
+`code/app-2588cfa/`. The run is the four long façade takes, every frame, with four pipelines on one decoded stream:
+- shipped yolo11l-pose (keypoints);
+- yolo11l, World-l @ 1760 × 960 and World-x @ 1760 × 960, each through a box-centre skeleton (`_extract_detections`
+  replaced per job).
+
+- **Through the chain**, on her: shipped 96.2 %, yolo11 box centre 97.8 %, World-l 98.1 %, World-x 97.9 %.
+  - World-l keeps the cleanest output: 0.036 points on nobody per frame against 0.047 shipped, and jitter p95 7.9 px
+    against 9.8.
+  - Without keypoint gates, yolo11's boxes pass more ghosts (mur2 8: 0.142 per frame); World's do not (0.017).
+- **Centroid**: World's box centre needs a fixed upward shift of about 0.13 × box height, stable across takes. With
+  it, the median error beats the shipped keypoint centroid on all four takes (0.165–0.187 H against 0.186–0.218 H).
+  The foreground-mass centroid was not run.
+- **The shipped run's 51.6 s gap (mur 5, frames 4524–5396)** comes from the slot layer, not the detector. The static
+  yield evicts a still dancer's slot, then the entry rule refuses her ghost-marked spot until she moves. t-021 wave-2
+  C2 ③ is not in 2588cfa and would not cover a dancer still since her entry.
+- **Not covered**: the hangar through the chain (count truth only), dusk, the laptop.
+- GPU courtesy kept (chunks ≤ 280 s, blocking lock). Disk: /data stayed above 30 GB free (99 GB). The R4 code is in
+  `code/` only; `research/t-064-detector` (made 29/11 on Thomas's word) does not carry it yet.
