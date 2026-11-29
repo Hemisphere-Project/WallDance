@@ -1,0 +1,1394 @@
+{
+ "p2_wl_1760x960_def_on@0.10:r3w_l_1760x960_def": [
+  {
+   "situation": "fa\u00e7ade mur 1",
+   "world": [
+    96.8,
+    0.0
+   ],
+   "yolo_best": [
+    96.5,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.10",
+   "delta": 0.4,
+   "yolo_cleanest": [
+    96.5,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_off@0.08",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 2",
+   "world": [
+    90.4,
+    0.0
+   ],
+   "yolo_best": [
+    99.2,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_on@0.35",
+   "delta": -8.8,
+   "yolo_cleanest": [
+    99.2,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_on@0.30",
+   "wrong_excess": 0.0,
+   "dancers_ok": false,
+   "wrong_ok": true,
+   "matched": false
+  },
+  {
+   "situation": "fa\u00e7ade mur 3",
+   "world": [
+    94.2,
+    0.003
+   ],
+   "yolo_best": [
+    92.2,
+    0.002
+   ],
+   "yolo_cfg": "p2_l_1760x960_def_on@0.40",
+   "delta": 2.0,
+   "yolo_cleanest": [
+    93.4,
+    0.003
+   ],
+   "yolo_clean_cfg": "p2_l_1760x960_def_on@0.35",
+   "wrong_excess": -0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 4",
+   "world": [
+    88.9,
+    0.019
+   ],
+   "yolo_best": [
+    83.0,
+    0.018
+   ],
+   "yolo_cfg": "p2_l_1760x960_off_on@0.10",
+   "delta": 5.9,
+   "yolo_cleanest": [
+    88.1,
+    0.059
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.06",
+   "wrong_excess": -0.04,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 5",
+   "world": [
+    94.2,
+    0.005
+   ],
+   "yolo_best": [
+    92.7,
+    0.004
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.25",
+   "delta": 1.5,
+   "yolo_cleanest": [
+    94.0,
+    0.005
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.20",
+   "wrong_excess": -0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 3",
+   "world": [
+    99.0,
+    0.0
+   ],
+   "yolo_best": [
+    99.0,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_off_on@0.15",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    99.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.15",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 4",
+   "world": [
+    99.1,
+    0.0
+   ],
+   "yolo_best": [
+    100.0,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.15",
+   "delta": -0.9,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 5",
+   "world": [
+    99.8,
+    0.0
+   ],
+   "yolo_best": [
+    99.8,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.05",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    99.8,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 6",
+   "world": [
+    98.2,
+    0.048
+   ],
+   "yolo_best": [
+    95.3,
+    0.048
+   ],
+   "yolo_cfg": "p2_l_1760x960_def_off@0.06",
+   "delta": 3.0,
+   "yolo_cleanest": [
+    97.4,
+    0.077
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.08",
+   "wrong_excess": -0.029,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 7",
+   "world": [
+    95.1,
+    0.024
+   ],
+   "yolo_best": [
+    91.8,
+    0.023
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.07",
+   "delta": 3.3,
+   "yolo_cleanest": [
+    94.2,
+    0.032
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.04",
+   "wrong_excess": -0.009,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 8",
+   "world": [
+    95.0,
+    0.014
+   ],
+   "yolo_best": [
+    90.3,
+    0.013
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.12",
+   "delta": 4.7,
+   "yolo_cleanest": [
+    94.3,
+    0.017
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.06",
+   "wrong_excess": -0.003,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar hangar-floor",
+   "world": [
+    100.0,
+    0.004
+   ],
+   "yolo_best": [
+    100.0,
+    0.004
+   ],
+   "yolo_cfg": "r3y_x_1280_off@0.03",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_off@0.07",
+   "wrong_excess": 0.004,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar hangar-aerial",
+   "world": [
+    92.3,
+    0.049
+   ],
+   "yolo_best": [
+    90.2,
+    0.032
+   ],
+   "yolo_cfg": "r3_yolo11l_facade@0.35",
+   "delta": 2.1,
+   "yolo_cleanest": [
+    93.0,
+    0.067
+   ],
+   "yolo_clean_cfg": "r3y_x_960_cfg@0.35",
+   "wrong_excess": -0.018,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar texture-duo",
+   "world": [
+    26.8,
+    0.016
+   ],
+   "yolo_best": [
+    44.5,
+    0.013
+   ],
+   "yolo_cfg": "r3y_l_1536_off@0.35",
+   "delta": -17.8,
+   "yolo_cleanest": [
+    26.8,
+    0.005
+   ],
+   "yolo_clean_cfg": "r3y_l_1536_def@0.5",
+   "wrong_excess": 0.01,
+   "dancers_ok": false,
+   "wrong_ok": true,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-wallhang",
+   "world": [
+    41.6,
+    0.081
+   ],
+   "yolo_best": [
+    56.4,
+    0.078
+   ],
+   "yolo_cfg": "r3y_x_960_off@0.2",
+   "delta": -14.8,
+   "yolo_cleanest": [
+    42.1,
+    0.029
+   ],
+   "yolo_clean_cfg": "r3y_x_1536_cfg@0.5",
+   "wrong_excess": 0.052,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-aerial",
+   "world": [
+    88.9,
+    0.438
+   ],
+   "yolo_best": [
+    97.8,
+    0.427
+   ],
+   "yolo_cfg": "r3y_l_960_off@0.07",
+   "delta": -8.9,
+   "yolo_cleanest": [
+    91.3,
+    0.067
+   ],
+   "yolo_clean_cfg": "r3y_x_960_off@0.2",
+   "wrong_excess": 0.371,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-duo",
+   "world": [
+    77.0,
+    0.125
+   ],
+   "yolo_best": [
+    84.2,
+    0.112
+   ],
+   "yolo_cfg": "r3_yolo11l_facade@0.2",
+   "delta": -7.1,
+   "yolo_cleanest": [
+    77.8,
+    0.044
+   ],
+   "yolo_clean_cfg": "r3y_x_960_cfg@0.25",
+   "wrong_excess": 0.081,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-walkers",
+   "world": [
+    91.8,
+    0.073
+   ],
+   "yolo_best": [
+    91.0,
+    0.073
+   ],
+   "yolo_cfg": "r3y_x_960_off@0.35",
+   "delta": 0.8,
+   "yolo_cleanest": [
+    91.0,
+    0.073
+   ],
+   "yolo_clean_cfg": "r3y_x_960_off@0.35",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar blur-runner",
+   "world": [
+    99.9,
+    0.086
+   ],
+   "yolo_best": [
+    100.0,
+    0.078
+   ],
+   "yolo_cfg": "r3y_x_960_def@0.25",
+   "delta": -0.1,
+   "yolo_cleanest": [
+    99.0,
+    0.044
+   ],
+   "yolo_clean_cfg": "r3y_x_1280_off@0.35",
+   "wrong_excess": 0.042,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s5-ghost",
+   "world": [
+    93.6,
+    0.449
+   ],
+   "yolo_best": [
+    95.6,
+    0.429
+   ],
+   "yolo_cfg": "r3y_l_960_off@0.1",
+   "delta": -2.0,
+   "yolo_cleanest": [
+    92.9,
+    0.225
+   ],
+   "yolo_clean_cfg": "r3y_l_960_off@0.2",
+   "wrong_excess": 0.224,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s8-shadows",
+   "world": [
+    88.5,
+    0.247
+   ],
+   "yolo_best": [
+    88.8,
+    0.245
+   ],
+   "yolo_cfg": "r3y_l_1536_def@0.15",
+   "delta": -0.3,
+   "yolo_cleanest": [
+    87.8,
+    0.213
+   ],
+   "yolo_clean_cfg": "r3y_l_1536_def@0.25",
+   "wrong_excess": 0.034,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  }
+ ],
+ "p2_wl_1760x960_def_on@0.07:r3w_l_1760x960_def": [
+  {
+   "situation": "fa\u00e7ade mur 1",
+   "world": [
+    97.2,
+    0.0
+   ],
+   "yolo_best": [
+    96.5,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.10",
+   "delta": 0.7,
+   "yolo_cleanest": [
+    96.5,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_off@0.08",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 2",
+   "world": [
+    92.6,
+    0.0
+   ],
+   "yolo_best": [
+    99.2,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_on@0.35",
+   "delta": -6.6,
+   "yolo_cleanest": [
+    99.2,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_on@0.30",
+   "wrong_excess": 0.0,
+   "dancers_ok": false,
+   "wrong_ok": true,
+   "matched": false
+  },
+  {
+   "situation": "fa\u00e7ade mur 3",
+   "world": [
+    95.5,
+    0.003
+   ],
+   "yolo_best": [
+    92.2,
+    0.002
+   ],
+   "yolo_cfg": "p2_l_1760x960_def_on@0.40",
+   "delta": 3.3,
+   "yolo_cleanest": [
+    95.1,
+    0.004
+   ],
+   "yolo_clean_cfg": "p2_l_1760x960_def_on@0.25",
+   "wrong_excess": -0.002,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 4",
+   "world": [
+    90.5,
+    0.019
+   ],
+   "yolo_best": [
+    83.0,
+    0.018
+   ],
+   "yolo_cfg": "p2_l_1760x960_off_on@0.10",
+   "delta": 7.6,
+   "yolo_cleanest": [
+    90.6,
+    0.166
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.03",
+   "wrong_excess": -0.147,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 5",
+   "world": [
+    95.1,
+    0.005
+   ],
+   "yolo_best": [
+    92.7,
+    0.004
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.25",
+   "delta": 2.4,
+   "yolo_cleanest": [
+    94.7,
+    0.007
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.15",
+   "wrong_excess": -0.002,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 3",
+   "world": [
+    99.4,
+    0.0
+   ],
+   "yolo_best": [
+    99.0,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_off_on@0.15",
+   "delta": 0.4,
+   "yolo_cleanest": [
+    99.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.15",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 4",
+   "world": [
+    99.4,
+    0.0
+   ],
+   "yolo_best": [
+    100.0,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.15",
+   "delta": -0.6,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 5",
+   "world": [
+    99.8,
+    0.0
+   ],
+   "yolo_best": [
+    99.8,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.05",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    99.8,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 6",
+   "world": [
+    98.5,
+    0.052
+   ],
+   "yolo_best": [
+    95.5,
+    0.05
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.15",
+   "delta": 3.0,
+   "yolo_cleanest": [
+    97.6,
+    0.088
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.07",
+   "wrong_excess": -0.036,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 7",
+   "world": [
+    96.2,
+    0.027
+   ],
+   "yolo_best": [
+    92.6,
+    0.026
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.06",
+   "delta": 3.6,
+   "yolo_cleanest": [
+    95.2,
+    0.039
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.03",
+   "wrong_excess": -0.012,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 8",
+   "world": [
+    96.0,
+    0.016
+   ],
+   "yolo_best": [
+    92.7,
+    0.016
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.08",
+   "delta": 3.3,
+   "yolo_cleanest": [
+    95.0,
+    0.021
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": -0.005,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar hangar-floor",
+   "world": [
+    100.0,
+    0.007
+   ],
+   "yolo_best": [
+    100.0,
+    0.007
+   ],
+   "yolo_cfg": "r3y_x_1536_cfg@0.15",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_off@0.07",
+   "wrong_excess": 0.007,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar hangar-aerial",
+   "world": [
+    96.5,
+    0.084
+   ],
+   "yolo_best": [
+    93.0,
+    0.067
+   ],
+   "yolo_cfg": "r3y_x_960_cfg@0.35",
+   "delta": 3.5,
+   "yolo_cleanest": [
+    96.5,
+    0.161
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_facade@0.2",
+   "wrong_excess": -0.077,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar texture-duo",
+   "world": [
+    40.5,
+    0.086
+   ],
+   "yolo_best": [
+    57.3,
+    0.068
+   ],
+   "yolo_cfg": "r3y_l_1536_cfg@0.35",
+   "delta": -16.8,
+   "yolo_cleanest": [
+    44.5,
+    0.013
+   ],
+   "yolo_clean_cfg": "r3y_l_1536_off@0.35",
+   "wrong_excess": 0.073,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-wallhang",
+   "world": [
+    71.2,
+    0.301
+   ],
+   "yolo_best": [
+    76.6,
+    0.268
+   ],
+   "yolo_cfg": "r3y_l_1280_off@0.25",
+   "delta": -5.5,
+   "yolo_cleanest": [
+    76.6,
+    0.268
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_off@0.25",
+   "wrong_excess": 0.034,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-aerial",
+   "world": [
+    95.6,
+    0.86
+   ],
+   "yolo_best": [
+    99.7,
+    0.79
+   ],
+   "yolo_cfg": "r3y_l_960_def@0.07",
+   "delta": -4.1,
+   "yolo_cleanest": [
+    95.9,
+    0.226
+   ],
+   "yolo_clean_cfg": "r3y_x_960_off@0.1",
+   "wrong_excess": 0.634,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-duo",
+   "world": [
+    84.2,
+    0.294
+   ],
+   "yolo_best": [
+    89.6,
+    0.252
+   ],
+   "yolo_cfg": "r3y_x_960_cfg@0.15",
+   "delta": -5.5,
+   "yolo_cleanest": [
+    83.5,
+    0.101
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.25",
+   "wrong_excess": 0.192,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-walkers",
+   "world": [
+    92.6,
+    0.101
+   ],
+   "yolo_best": [
+    92.1,
+    0.099
+   ],
+   "yolo_cfg": "r3y_x_960_def@0.25",
+   "delta": 0.5,
+   "yolo_cleanest": [
+    92.1,
+    0.099
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.25",
+   "wrong_excess": 0.003,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "hangar blur-runner",
+   "world": [
+    100.0,
+    0.273
+   ],
+   "yolo_best": [
+    100.0,
+    0.27
+   ],
+   "yolo_cfg": "r3y_x_1280_def@0.2",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    99.7,
+    0.047
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.5",
+   "wrong_excess": 0.226,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s5-ghost",
+   "world": [
+    95.5,
+    0.76
+   ],
+   "yolo_best": [
+    98.4,
+    0.671
+   ],
+   "yolo_cfg": "r3y_l_960_def@0.25",
+   "delta": -2.9,
+   "yolo_cleanest": [
+    95.1,
+    0.411
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.5",
+   "wrong_excess": 0.349,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s8-shadows",
+   "world": [
+    89.0,
+    0.265
+   ],
+   "yolo_best": [
+    91.8,
+    0.265
+   ],
+   "yolo_cfg": "r3y_l_960_def@0.25",
+   "delta": -2.8,
+   "yolo_cleanest": [
+    88.2,
+    0.23
+   ],
+   "yolo_clean_cfg": "r3y_l_1536_def@0.2",
+   "wrong_excess": 0.035,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  }
+ ],
+ "p2_wx_1760x960_def_on@0.05:r3w_x_1760x960_def": [
+  {
+   "situation": "fa\u00e7ade mur 1",
+   "world": [
+    100.0,
+    0.0
+   ],
+   "yolo_best": [
+    96.5,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.10",
+   "delta": 3.5,
+   "yolo_cleanest": [
+    null,
+    null
+   ],
+   "yolo_clean_cfg": "none",
+   "wrong_excess": null,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 2",
+   "world": [
+    95.6,
+    0.0
+   ],
+   "yolo_best": [
+    99.2,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_on@0.35",
+   "delta": -3.6,
+   "yolo_cleanest": [
+    99.2,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_on@0.30",
+   "wrong_excess": 0.0,
+   "dancers_ok": false,
+   "wrong_ok": true,
+   "matched": false
+  },
+  {
+   "situation": "fa\u00e7ade mur 3",
+   "world": [
+    97.6,
+    0.004
+   ],
+   "yolo_best": [
+    94.3,
+    0.003
+   ],
+   "yolo_cfg": "p2_l_1760x960_def_on@0.30",
+   "delta": 3.3,
+   "yolo_cleanest": [
+    96.8,
+    0.016
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_on@0.08",
+   "wrong_excess": -0.013,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 4",
+   "world": [
+    92.7,
+    0.019
+   ],
+   "yolo_best": [
+    83.0,
+    0.018
+   ],
+   "yolo_cfg": "p2_l_1760x960_off_on@0.10",
+   "delta": 9.7,
+   "yolo_cleanest": [
+    93.2,
+    0.3
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.01",
+   "wrong_excess": -0.281,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur 5",
+   "world": [
+    95.6,
+    0.005
+   ],
+   "yolo_best": [
+    94.0,
+    0.005
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.20",
+   "delta": 1.6,
+   "yolo_cleanest": [
+    94.7,
+    0.007
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.15",
+   "wrong_excess": -0.002,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 3",
+   "world": [
+    99.6,
+    0.0
+   ],
+   "yolo_best": [
+    99.0,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1920x1056_off_on@0.15",
+   "delta": 0.6,
+   "yolo_cleanest": [
+    99.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_off_on@0.15",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 4",
+   "world": [
+    100.0,
+    0.007
+   ],
+   "yolo_best": [
+    100.0,
+    0.007
+   ],
+   "yolo_cfg": "p2_l_1920x1056_def_on@0.12",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.007,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "fa\u00e7ade mur2 5",
+   "world": [
+    100.0,
+    0.0
+   ],
+   "yolo_best": [
+    99.8,
+    0.0
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.05",
+   "delta": 0.2,
+   "yolo_cleanest": [
+    99.8,
+    0.0
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.05",
+   "wrong_excess": 0.0,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 6",
+   "world": [
+    98.3,
+    0.048
+   ],
+   "yolo_best": [
+    95.3,
+    0.048
+   ],
+   "yolo_cfg": "p2_l_1760x960_def_off@0.06",
+   "delta": 3.0,
+   "yolo_cleanest": [
+    97.4,
+    0.077
+   ],
+   "yolo_clean_cfg": "p2_l_1920x1056_def_on@0.08",
+   "wrong_excess": -0.029,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 7",
+   "world": [
+    95.4,
+    0.025
+   ],
+   "yolo_best": [
+    91.8,
+    0.023
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.07",
+   "delta": 3.6,
+   "yolo_cleanest": [
+    95.2,
+    0.039
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.03",
+   "wrong_excess": -0.014,
+   "dancers_ok": true,
+   "wrong_ok": true,
+   "matched": true
+  },
+  {
+   "situation": "fa\u00e7ade mur2 8",
+   "world": [
+    94.9,
+    0.024
+   ],
+   "yolo_best": [
+    95.0,
+    0.021
+   ],
+   "yolo_cfg": "p2_l_1280_def_off@0.05",
+   "delta": -0.1,
+   "yolo_cleanest": [
+    94.3,
+    0.017
+   ],
+   "yolo_clean_cfg": "p2_l_1280_def_off@0.06",
+   "wrong_excess": 0.007,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar hangar-floor",
+   "world": [
+    100.0,
+    0.337
+   ],
+   "yolo_best": [
+    100.0,
+    0.312
+   ],
+   "yolo_cfg": "r3y_l_1536_cfg@0.05",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    100.0,
+    0.0
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_off@0.07",
+   "wrong_excess": 0.337,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar hangar-aerial",
+   "world": [
+    86.7,
+    0.516
+   ],
+   "yolo_best": [
+    99.3,
+    0.505
+   ],
+   "yolo_cfg": "r3y_x_960_cfg@0.15",
+   "delta": -12.6,
+   "yolo_cleanest": [
+    90.2,
+    0.032
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_facade@0.35",
+   "wrong_excess": 0.484,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-duo",
+   "world": [
+    58.3,
+    0.436
+   ],
+   "yolo_best": [
+    80.4,
+    0.374
+   ],
+   "yolo_cfg": "r3y_l_1536_cfg@0.25",
+   "delta": -22.1,
+   "yolo_cleanest": [
+    60.0,
+    0.094
+   ],
+   "yolo_clean_cfg": "r3y_l_1280_cfg@0.2",
+   "wrong_excess": 0.343,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-wallhang",
+   "world": [
+    77.9,
+    0.717
+   ],
+   "yolo_best": [
+    92.5,
+    0.605
+   ],
+   "yolo_cfg": "r3y_l_1280_def@0.2",
+   "delta": -14.5,
+   "yolo_cleanest": [
+    85.5,
+    0.395
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_def@0.25",
+   "wrong_excess": 0.322,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar texture-aerial",
+   "world": [
+    97.3,
+    1.029
+   ],
+   "yolo_best": [
+    99.8,
+    0.95
+   ],
+   "yolo_cfg": "r3y_x_960_def@0.07",
+   "delta": -2.6,
+   "yolo_cleanest": [
+    97.8,
+    0.345
+   ],
+   "yolo_clean_cfg": "r3y_x_960_off@0.07",
+   "wrong_excess": 0.684,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-duo",
+   "world": [
+    97.9,
+    1.281
+   ],
+   "yolo_best": [
+    98.8,
+    1.216
+   ],
+   "yolo_cfg": "r3y_x_1280_off@0.05",
+   "delta": -0.9,
+   "yolo_cleanest": [
+    98.1,
+    0.875
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.1",
+   "wrong_excess": 0.405,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar white-walkers",
+   "world": [
+    98.4,
+    0.829
+   ],
+   "yolo_best": [
+    98.5,
+    0.787
+   ],
+   "yolo_cfg": "r3_yolo11l_facade@0.1",
+   "delta": -0.1,
+   "yolo_cleanest": [
+    97.8,
+    0.592
+   ],
+   "yolo_clean_cfg": "r3y_x_960_off@0.05",
+   "wrong_excess": 0.236,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar blur-runner",
+   "world": [
+    100.0,
+    0.309
+   ],
+   "yolo_best": [
+    100.0,
+    0.309
+   ],
+   "yolo_cfg": "r3y_x_1280_cfg@0.2",
+   "delta": 0.0,
+   "yolo_cleanest": [
+    99.7,
+    0.047
+   ],
+   "yolo_clean_cfg": "r3y_x_960_def@0.5",
+   "wrong_excess": 0.262,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s5-ghost",
+   "world": [
+    99.2,
+    1.376
+   ],
+   "yolo_best": [
+    100.0,
+    1.261
+   ],
+   "yolo_cfg": "r3y_x_960_def@0.1",
+   "delta": -0.8,
+   "yolo_cleanest": [
+    98.3,
+    0.667
+   ],
+   "yolo_clean_cfg": "r3y_l_960_cfg@0.25",
+   "wrong_excess": 0.71,
+   "dancers_ok": true,
+   "wrong_ok": false,
+   "matched": false
+  },
+  {
+   "situation": "hangar bdx1005-s8-shadows",
+   "world": [
+    91.6,
+    0.398
+   ],
+   "yolo_best": [
+    94.4,
+    0.392
+   ],
+   "yolo_cfg": "r3y_l_960_def@0.03",
+   "delta": -2.8,
+   "yolo_cleanest": [
+    90.6,
+    0.26
+   ],
+   "yolo_clean_cfg": "r3_yolo11l_1280_def@0.25",
+   "wrong_excess": 0.137,
+   "dancers_ok": false,
+   "wrong_ok": false,
+   "matched": false
+  }
+ ]
+}

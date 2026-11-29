@@ -1,0 +1,12 @@
+r3_yolo11l_facade|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|def|off
+r3_yolo11l_build|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|off|on
+r3_yolo11l_1280_off|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|off|on
+r3_yolo11l_1280_def|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|def|on
+r3_yolox_own|ul:/data/WallDance/models/dev37/yolo11x-pose_SZ.engine|SZ|cfg|on
+r3_worldx_facade|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldx_1920x1056.engine|1920x1056|def|on
+r3_worldx_1280_off|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldx_1280x1280.engine|1280|off|on
+r3_worldx_1280_def|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldx_1280x1280.engine|1280|def|on
+r3_worldx_640_def|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldx_640.engine|640|def|on
+r3_worldl_facade|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldl_1760x960.engine|1760x960|def|on
+r3_worldl_1280_off|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldl_1280x1280.engine|1280|off|on
+r3_worldl_1280_def|ul:/data/WallDance/tmp_analysis/detector-research/engines/worldl_1280x1280.engine|1280|def|on

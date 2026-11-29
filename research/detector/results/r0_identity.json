@@ -1,0 +1,86 @@
+{
+ "r0_l1920:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 8116,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "r0_x1920:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 8086,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_l_1920x1056_off_on:jeudi0809_mur2__slot_6_20261008_215704": {
+  "frames": 1572,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_l_1920x1056_off_on:jeudi0809_mur2__slot_7_20261008_220951": {
+  "frames": 2442,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_l_1920x1056_off_on:jeudi0809_mur2__slot_8_20261008_221927": {
+  "frames": 1280,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_l_1920x1056_off_on:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 2105,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_x_1920x1056_off_on:jeudi0809_mur2__slot_6_20261008_215704": {
+  "frames": 1572,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_x_1920x1056_off_on:jeudi0809_mur2__slot_7_20261008_220951": {
+  "frames": 2442,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_x_1920x1056_off_on:jeudi0809_mur2__slot_8_20261008_221927": {
+  "frames": 1280,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "p2_x_1920x1056_off_on:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 2105,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "r1_ref_l1920:jeudi0809_mur2__slot_7_20261008_220951": {
+  "frames": 1221,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "r1_ref_l1920:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 1053,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "r1_ref_x1920:jeudi0809_mur2__slot_7_20261008_220951": {
+  "frames": 1221,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ },
+ "r1_ref_x1920:jeudi0809_mur__slot_5_20261008_210402": {
+  "frames": 1053,
+  "differ": 0,
+  "max_coord": 0.0,
+  "max_conf": 0.0
+ }
+}

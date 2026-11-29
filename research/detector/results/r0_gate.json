@@ -1,0 +1,68 @@
+{
+ "l:mur 5": {
+  "P1_full": 89.17,
+  "every4": 89.52,
+  "every8": 89.95,
+  "d4": 0.35,
+  "d8": 0.78,
+  "full_rate_harness": 89.17,
+  "pass": true
+ },
+ "l:mur2 6": {
+  "P1_full": 93.45,
+  "every4": 93.5,
+  "every8": 93.33,
+  "d4": 0.05,
+  "d8": -0.12,
+  "pass": true
+ },
+ "l:mur2 7": {
+  "P1_full": 90.52,
+  "every4": 90.8,
+  "every8": 90.85,
+  "d4": 0.28,
+  "d8": 0.33,
+  "pass": true
+ },
+ "l:mur2 8": {
+  "P1_full": 91.04,
+  "every4": 91.24,
+  "every8": 91.93,
+  "d4": 0.19,
+  "d8": 0.89,
+  "pass": true
+ },
+ "x:mur 5": {
+  "P1_full": 82.37,
+  "every4": 82.5,
+  "every8": 82.51,
+  "d4": 0.14,
+  "d8": 0.14,
+  "full_rate_harness": 82.37,
+  "pass": true
+ },
+ "x:mur2 6": {
+  "P1_full": 87.15,
+  "every4": 87.31,
+  "every8": 87.21,
+  "d4": 0.16,
+  "d8": 0.06,
+  "pass": true
+ },
+ "x:mur2 7": {
+  "P1_full": 81.27,
+  "every4": 81.6,
+  "every8": 81.48,
+  "d4": 0.33,
+  "d8": 0.22,
+  "pass": true
+ },
+ "x:mur2 8": {
+  "P1_full": 83.55,
+  "every4": 83.36,
+  "every8": 83.96,
+  "d4": -0.19,
+  "d8": 0.41,
+  "pass": true
+ }
+}

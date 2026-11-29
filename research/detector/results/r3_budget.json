@@ -1,0 +1,248 @@
+{
+ "0.3": {
+  "r3_yolo11l_facade": {
+   "found": 0.7835520561310034,
+   "conf": "0.20",
+   "excess": 0.22403700685279632,
+   "worst": 0.10519480519480519,
+   "hard": {
+    "texture-duo": 10.5,
+    "texture-wallhang": 22.9,
+    "hangar-aerial": 96.5
+   }
+  },
+  "r3_yolo11l_build": {
+   "found": 0.7582984763774236,
+   "conf": "0.10",
+   "excess": 0.16991408299303037,
+   "worst": 0.2844155844155844,
+   "hard": {
+    "texture-duo": 28.4,
+    "texture-wallhang": 52.5,
+    "hangar-aerial": 43.2
+   }
+  },
+  "r3_yolo11l_1280_off": {
+   "found": 0.764190131505921,
+   "conf": "0.20",
+   "excess": 0.16702564102564105,
+   "worst": 0.19298245614035087,
+   "hard": {
+    "texture-duo": 53.1,
+    "texture-wallhang": 83.4,
+    "hangar-aerial": 19.3
+   }
+  },
+  "r3_yolo11l_1280_def": {
+   "found": 0.8053861022018918,
+   "conf": "0.35",
+   "excess": 0.2670840767419715,
+   "worst": 0.33376623376623377,
+   "hard": {
+    "texture-duo": 33.4,
+    "texture-wallhang": 61.3,
+    "hangar-aerial": 79.3
+   }
+  },
+  "r3_worldx_facade": {
+   "found": 0.7400943909891278,
+   "conf": "0.10",
+   "excess": 0.25024535114008806,
+   "worst": 0.2506493506493506,
+   "hard": {
+    "texture-duo": 25.1,
+    "texture-wallhang": 45.5,
+    "hangar-aerial": 56.5
+   }
+  },
+  "r3_worldx_1280_off": {
+   "found": 0.7324027434553749,
+   "conf": "0.05",
+   "excess": 0.274389338731444,
+   "worst": 0.1368421052631579,
+   "hard": {
+    "texture-duo": 56.2,
+    "texture-wallhang": 81.3,
+    "hangar-aerial": 13.7
+   }
+  },
+  "r3_worldx_1280_def": {
+   "found": 0.7362685267948427,
+   "conf": "0.10",
+   "excess": 0.20829079400132033,
+   "worst": 0.22727272727272727,
+   "hard": {
+    "texture-duo": 22.7,
+    "texture-wallhang": 65.5,
+    "hangar-aerial": 54.4
+   }
+  },
+  "r3_worldx_640_def": {
+   "found": 0.8212878116036011,
+   "conf": "0.10",
+   "excess": 0.2227396580028159,
+   "worst": 0.42467532467532465,
+   "hard": {
+    "texture-duo": 42.5,
+    "texture-wallhang": 74.3,
+    "hangar-aerial": 68.4
+   }
+  },
+  "r3_worldl_facade": {
+   "found": 0.8003116152852995,
+   "conf": "0.10",
+   "excess": 0.1565408246724036,
+   "worst": 0.2675324675324675,
+   "hard": {
+    "texture-duo": 26.8,
+    "texture-wallhang": 41.6,
+    "hangar-aerial": 92.3
+   }
+  },
+  "r3_worldl_1280_off": {
+   "found": 0.6417318763108236,
+   "conf": "0.05",
+   "excess": 0.23622880628143786,
+   "worst": 0.17543859649122806,
+   "hard": {
+    "texture-duo": 17.9,
+    "texture-wallhang": 33.0,
+    "hangar-aerial": 17.5
+   }
+  },
+  "r3_worldl_1280_def": {
+   "found": 0.6935517231306705,
+   "conf": "0.10",
+   "excess": 0.19201474840948524,
+   "worst": 0.14675324675324675,
+   "hard": {
+    "texture-duo": 14.7,
+    "texture-wallhang": 19.7,
+    "hangar-aerial": 63.5
+   }
+  }
+ },
+ "0.15": {
+  "r3_yolo11l_facade": {
+   "found": 0.7218219587430114,
+   "conf": "0.35",
+   "excess": 0.08789372031477297,
+   "worst": 0.04415584415584416,
+   "hard": {
+    "texture-duo": 4.4,
+    "texture-wallhang": 9.4,
+    "hangar-aerial": 90.2
+   }
+  },
+  "r3_yolo11l_build": {
+   "found": 0.7027699814805078,
+   "conf": "0.15",
+   "excess": 0.0906107781107781,
+   "worst": 0.19350649350649352,
+   "hard": {
+    "texture-duo": 19.4,
+    "texture-wallhang": 36.9,
+    "hangar-aerial": 35.1
+   }
+  },
+  "r3_yolo11l_1280_off": {
+   "found": 0.7195458225984541,
+   "conf": "0.25",
+   "excess": 0.10024475524475525,
+   "worst": 0.1543859649122807,
+   "hard": {
+    "texture-duo": 42.1,
+    "texture-wallhang": 76.6,
+    "hangar-aerial": 15.4
+   }
+  },
+  "r3_yolo11l_1280_def": {
+   "found": 0.6587053618895723,
+   "conf": "0.50",
+   "excess": 0.08783590678327521,
+   "worst": 0.1012987012987013,
+   "hard": {
+    "texture-duo": 10.1,
+    "texture-wallhang": 20.8,
+    "hangar-aerial": 54.0
+   }
+  },
+  "r3_worldx_facade": {
+   "found": 0.6522673496094549,
+   "conf": "0.15",
+   "excess": 0.10427428711639238,
+   "worst": 0.14025974025974025,
+   "hard": {
+    "texture-duo": 14.0,
+    "texture-wallhang": 22.9,
+    "hangar-aerial": 34.7
+   }
+  },
+  "r3_worldx_1280_off": {
+   "found": 0.5579685051790315,
+   "conf": "0.10",
+   "excess": 0.139520979020979,
+   "worst": 0.042105263157894736,
+   "hard": {
+    "texture-duo": 13.0,
+    "texture-wallhang": 23.6,
+    "hangar-aerial": 4.2
+   }
+  },
+  "r3_worldx_1280_def": {
+   "found": 0.6427795304111094,
+   "conf": "0.15",
+   "excess": 0.12114796899007425,
+   "worst": 0.11948051948051948,
+   "hard": {
+    "texture-duo": 11.9,
+    "texture-wallhang": 45.2,
+    "hangar-aerial": 38.9
+   }
+  },
+  "r3_worldx_640_def": {
+   "found": 0.7369605073289284,
+   "conf": "0.15",
+   "excess": 0.0999917480180638,
+   "worst": 0.2922077922077922,
+   "hard": {
+    "texture-duo": 29.2,
+    "texture-wallhang": 50.6,
+    "hangar-aerial": 50.9
+   }
+  },
+  "r3_worldl_facade": {
+   "found": 0.7261833254464833,
+   "conf": "0.15",
+   "excess": 0.07749033422717636,
+   "worst": 0.15584415584415584,
+   "hard": {
+    "texture-duo": 16.2,
+    "texture-wallhang": 15.6,
+    "hangar-aerial": 83.9
+   }
+  },
+  "r3_worldl_1280_off": {
+   "found": 0.5391563787090103,
+   "conf": "0.10",
+   "excess": 0.07960139860139862,
+   "worst": 0.06233766233766234,
+   "hard": {
+    "texture-duo": 6.2,
+    "texture-wallhang": 7.0,
+    "hangar-aerial": 6.3
+   }
+  },
+  "r3_worldl_1280_def": {
+   "found": 0.6262566848356321,
+   "conf": "0.15",
+   "excess": 0.1440195973617026,
+   "worst": 0.05714285714285714,
+   "hard": {
+    "texture-duo": 8.8,
+    "texture-wallhang": 5.7,
+    "hangar-aerial": 50.2
+   }
+  }
+ }
+}

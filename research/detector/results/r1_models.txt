@@ -1,0 +1,11 @@
+# tag family onnx_1920 onnx_small small_shape
+y11ldet ul yolo11l_1920x1056.onnx yolo11l_640x640.onnx 640
+rfdetrm rfdetr rfdetr_RFDETRMedium/rfdetr-medium.onnx rfdetr_RFDETRMedium_576x576/*.onnx 576
+dfinel hfdetr ustc-community__dfine-large-coco_1920x1056.onnx ustc-community__dfine-large-coco_640x640.onnx 640
+rtdetrl ul app8473_rtdetr-l_1920x1056.onnx app8473_rtdetr-l_640x640.onnx 640
+y26l ul yolo26l_1920x1056.onnx yolo26l_640x640.onnx 640
+rtdetrv2r50 hfdetr PekingU__rtdetr_v2_r50vd_1920x1056.onnx PekingU__rtdetr_v2_r50vd_640x640.onnx 640
+yoloe11l ul yoloe-11l-seg_1920x1056.onnx yoloe-11l-seg_640x640.onnx 640
+yoloe26l ul yoloe-26l-seg_1920x1056.onnx yoloe-26l-seg_640x640.onnx 640
+worldx ul yolov8x-worldv2_1920x1056.onnx yolov8x-worldv2_640x640.onnx 640
+rfdetrkp rfdetr_kp rfdetr_RFDETRKeypointPreview/rfdetr-keypoint-preview.onnx rfdetr_RFDETRKeypointPreview_576x576/*.onnx 576
