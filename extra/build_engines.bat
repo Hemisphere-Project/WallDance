@@ -2,16 +2,38 @@
 setlocal EnableExtensions EnableDelayedExpansion
 
 rem Build TensorRT engines: the app's DEFAULT engine first (core\config.py
-rem YOLO_MODEL @ YOLO_IMGSZ -- yolo11x-pose @ 1280 since D33), then the m/l/x grid.
+rem YOLO_MODEL @ YOLO_IMGSZ -- yolo11l-pose @ 1536 since 28/11, D33 had yolo11x-pose
+rem @ 1280), then the m/l/x grid.
 rem
 rem   extra\build_engines.bat                  default engine, then the whole grid
 rem   extra\build_engines.bat --default-only   only the default engine (a few minutes)
 rem   extra\build_engines.bat --rect           default engine, then the P1 rectangles (Plan Cordee rev 2):
 rem                                            yolo11l and yolo11x at 1760x960 and 1920x1056 (height x width)
+rem   extra\build_engines.bat --dynamic [MODEL ...]
+rem                                            #t-070: the DYNAMIC engine of each model (default yolo11l-pose
+rem                                            yolo11x-pose): MODEL_dyn.engine + its sidecar MODEL_dyn.json, one
+rem                                            engine for every network input from 640x640 to 1920x1920 (height x
+rem                                            width), about 5 min each (application\src\core\engine_build.py).
+rem                                            Built on the machine that runs it; an input with its own static
+rem                                            engine keeps running that one.
 set "DEFAULT_ONLY=0"
 set "RECT_ONLY=0"
+set "DYNAMIC=0"
+set "DYN_MODELS="
 if /i "%~1"=="--default-only" set "DEFAULT_ONLY=1"
 if /i "%~1"=="--rect" set "RECT_ONLY=1"
+rem --dynamic [MODEL ...]: the models named after it (a .pt suffix is dropped), by default l and x
+if /i not "%~1"=="--dynamic" goto :args_done
+rem shift /1, not shift: it keeps the script's own path, which ROOT_DIR is read from below
+set "DYNAMIC=1"
+shift /1
+:collect_dyn
+if "%~1"=="" goto :args_done
+set "DYN_MODELS=!DYN_MODELS! %~n1"
+shift /1
+goto :collect_dyn
+:args_done
+if "%DYNAMIC%"=="1" if "!DYN_MODELS!"=="" set "DYN_MODELS= yolo11l-pose yolo11x-pose"
 
 for %%I in ("%~dp0..") do set "ROOT_DIR=%%~fI"
 cd /d "%ROOT_DIR%\application" || (
@@ -51,13 +73,18 @@ for %%N in (
 rem ── The model/imgsz a new project runs (D33) ───────────────────────
 rem Read from config.py so the script cannot drift from the app; the
 rem fallback only covers a broken venv.
-set "DEF_BASE=yolo11x-pose"
-set "DEF_IMGSZ=1280"
+set "DEF_BASE=yolo11l-pose"
+set "DEF_IMGSZ=1536"
 for /f "usebackq tokens=1,2" %%A in (`uv run --no-sync python -c "import sys; sys.path.insert(0, 'src'); from core.config import YOLO_MODEL, YOLO_IMGSZ; print(YOLO_MODEL.replace('.pt', ''), YOLO_IMGSZ)" 2^>nul`) do (
     set "DEF_BASE=%%A"
     set "DEF_IMGSZ=%%B"
 )
 echo === Default engine: !DEF_BASE! @ !DEF_IMGSZ! ===
+
+rem ── #t-070: the dynamic engines (--dynamic) ───────────────────────
+rem The weights each one needs are fetched without asking; the default and
+rem the grid are not built in this mode.
+if "%DYNAMIC%"=="1" goto :dynamic
 
 rem The default model is not optional: fetch it without asking.
 if not exist "%MODELS_DIR%\!DEF_BASE!.pt" call :download_model !DEF_BASE!
@@ -161,6 +188,21 @@ echo Skipped: !SKIPPED_VARIANTS!
 echo Warnings: !WARN_VARIANTS!
 echo The default engine !DEF_BASE!_!DEF_IMGSZ!.engine is in place.
 exit /b 1
+
+rem ── #t-070: the dynamic engines ────────────────────────────────────
+:dynamic
+for %%N in (!DYN_MODELS!) do (
+    if not exist "%MODELS_DIR%\%%N.pt" call :download_model %%N
+)
+echo === Dynamic engines:!DYN_MODELS! ^(about 5 min each^) ===
+set "PYTHONPATH=%ROOT_DIR%\application\src;%PYTHONPATH%"
+uv run --no-sync python -m core.engine_build --models-dir "%MODELS_DIR%" !DYN_MODELS!
+if errorlevel 1 (
+    echo === ERROR: a dynamic engine was NOT built ^(see above^) ===
+    exit /b 1
+)
+echo === Dynamic engines ready in %MODELS_DIR% ===
+exit /b 0
 
 rem ── Subroutines ─────────────────────────────────────────────────────
 :download_model

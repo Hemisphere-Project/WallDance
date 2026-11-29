@@ -1,16 +1,32 @@
 #!/bin/bash
 # Build TensorRT engines: the app's DEFAULT engine first (core/config.py
-# YOLO_MODEL @ YOLO_IMGSZ -- yolo11x-pose @ 1280 since D33), then the m/l/x grid.
+# YOLO_MODEL @ YOLO_IMGSZ -- yolo11l-pose @ 1536 since 28/11, D33 had yolo11x-pose
+# @ 1280), then the m/l/x grid.
 #
 #   ./extra/build_engines.sh                 # default engine, then the whole grid
 #   ./extra/build_engines.sh --default-only  # only the default engine (a few minutes)
 #   ./extra/build_engines.sh --rect          # default engine, then the P1 rectangles (Plan Cordée rev 2):
 #                                            # yolo11l and yolo11x at 1760x960 and 1920x1056 (height x width),
 #                                            # named <model>_<height>x<width>.engine
+#   ./extra/build_engines.sh --dynamic [MODEL ...]
+#                                            # #t-070: the DYNAMIC engine of each model (default yolo11l-pose
+#                                            # yolo11x-pose): <model>_dyn.engine + its sidecar <model>_dyn.json,
+#                                            # one engine for every network input from 640x640 to 1920x1920
+#                                            # (height x width), about 5 min each (application/src/core/
+#                                            # engine_build.py). Built on the machine that runs it; an input
+#                                            # with its own static engine keeps running that one.
 DEFAULT_ONLY=0
 RECT_ONLY=0
+DYNAMIC=0
+DYN_MODELS=()
 [ "$1" = "--default-only" ] && DEFAULT_ONLY=1
 [ "$1" = "--rect" ] && RECT_ONLY=1 && DEFAULT_ONLY=2
+if [ "$1" = "--dynamic" ]; then
+    DYNAMIC=1
+    shift
+    DYN_MODELS=("$@")
+    [ ${#DYN_MODELS[@]} -eq 0 ] && DYN_MODELS=(yolo11l-pose yolo11x-pose)
+fi
 
 # Get workspace root
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -68,8 +84,8 @@ done
 
 # The model/imgsz a new project runs (D33).  Read from config.py so the script
 # cannot drift from the app; the fallback only covers a broken venv.
-DEFAULT_BASE=yolo11x-pose
-DEFAULT_IMGSZ=1280
+DEFAULT_BASE=yolo11l-pose
+DEFAULT_IMGSZ=1536
 if _def=$(uv run --no-sync python -c "
 import sys; sys.path.insert(0, 'src')
 from core.config import YOLO_MODEL, YOLO_IMGSZ
@@ -93,6 +109,23 @@ if os.path.abspath(src) != os.path.abspath(dst) and os.path.isfile(src):
     shutil.move(src, dst)
 " || echo "=== Warning: failed to download ${m}.pt ==="
 }
+
+# ── #t-070: the dynamic engines (--dynamic) ───────────────────────
+# The weights each one needs are fetched without asking; the default and
+# the grid are not built in this mode.
+if [ "$DYNAMIC" = 1 ]; then
+    for m in "${DYN_MODELS[@]}"; do
+        m="${m%.pt}"
+        [ -f "$MODELS_DIR/${m}.pt" ] || download_model "$m"
+    done
+    echo "=== Dynamic engines: ${DYN_MODELS[*]} (about 5 min each) ==="
+    PYTHONPATH="$ROOT_DIR/application/src${PYTHONPATH:+:$PYTHONPATH}" \
+        uv run --no-sync python -m core.engine_build --models-dir "$MODELS_DIR" "${DYN_MODELS[@]}"
+    rc=$?
+    [ $rc -eq 0 ] && echo "=== Dynamic engines ready in $MODELS_DIR ===" \
+                  || echo "=== ERROR: a dynamic engine was NOT built (see above) ==="
+    exit $rc
+fi
 
 # The default model is not optional: fetch it without asking.
 if [ ! -f "$MODELS_DIR/${DEFAULT_BASE}.pt" ]; then
