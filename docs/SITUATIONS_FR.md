@@ -58,7 +58,7 @@ The swipe page names the readiness row « … is still to load … » (msg/p7fix
 
 Trois prises de 90 s de la façade (mur2 6, 7 et 8), rejouées dans cette version, sans aucun défaut. Voici ce que l'écran montre, et **les lignes qui font peur mais sont normales**.
 
-![Un soir normal : la ligne de santé verte, Dancers: 2, ids: D1 live | D2 live](img/situations/normal_evening_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/normal_evening_apres.jpg" width="100%" alt="Un soir normal : la ligne de santé verte, Dancers: 2, ids: D1 live | D2 live"><figcaption style="font-size: 0.9em; color: #444;">Un soir normal : la ligne de santé verte, Dancers: 2, ids: D1 live | D2 live</figcaption></figure>
 
 **Presque tout le temps (85 à 89 s sur 90) :**
 
@@ -76,7 +76,7 @@ Trois prises de 90 s de la façade (mur2 6, 7 et 8), rejouées dans cette versio
 - Dans `ids:`, un instant : `held on the foreground 0.1s` ou `coasting 0.2s` (le point est tenu, puis la détection revient). <!-- application/src/core/points_report.py:75 «ids:» ; application/src/core/points_report.py:15 «held on the foreground» ; application/src/core/points_report.py:18 «coasting» -->
 - `D2 lost` tant que la deuxième danseuse n'est pas sur le mur. <!-- application/src/core/points_report.py:19 «lost» -->
 
-![Le rouge court d'un soir normal : FAIL - points: a body on the wall has had no point for 3 s](img/situations/normal_evening_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/normal_evening_avant.jpg" width="100%" alt="Le rouge court d'un soir normal : FAIL - points: a body on the wall has had no point for 3 s"><figcaption style="font-size: 0.9em; color: #444;">Le rouge court d'un soir normal : FAIL - points: a body on the wall has had no point for 3 s</figcaption></figure>
 
 **Faire :** rien. Regarder que le rouge s'en va en 2 s environ. **Agir seulement** si le rouge reste (10 s ou plus), ou si `Dancers:` reste sous le nombre de danseurs sur le mur : alors, le n° qui correspond (4, 5 ou 6). <!-- application/src/gui_builder.py:567 «Dancers:» -->
 
@@ -102,7 +102,7 @@ Un soir normal, la ligne `references` du bilan finit par `runs yolo11l-pose @ 19
 
 *Le plus grave : presque plus aucun point.*
 
-![Avant : la ligne de santé rouge « the empty-wall picture is too dark », l'alerte « The light is >= 4x », Dancers: 0](img/situations/plate_dark_other_day_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_dark_other_day_avant.jpg" width="100%" alt="Avant : la ligne de santé rouge « the empty-wall picture is too dark », l'alerte « The light is &gt;= 4x », Dancers: 0"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé rouge « the empty-wall picture is too dark », l'alerte « The light is &gt;= 4x », Dancers: 0</figcaption></figure>
 
 **L'écran**
 
@@ -126,7 +126,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, Dancers: 2, empty wall: ready avec la date du jour](img/situations/plate_dark_other_day_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_dark_other_day_apres.jpg" width="100%" alt="Après : la ligne de santé verte, Dancers: 2, empty wall: ready avec la date du jour"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, Dancers: 2, empty wall: ready avec la date du jour</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `ids: D1 live | D2 live   belt: ready` ; `Dancers:` `2`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/core/points_report.py:75 «ids: » ; application/src/gui_builder.py:567 «Dancers:» -->
 - `empty wall: ready (…)` avec la date et l'heure du jour. Un point sur elles 97,7 % du temps. <!-- application/src/app.py:2073 «empty wall: ready» -->
@@ -137,7 +137,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 *Seulement orange, mais les visuels ne reçoivent rien.*
 
-![Avant : la ligne de santé orange « OSC is off », la ligne ids qui finit par (nothing sent)](img/situations/osc_off_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/osc_off_avant.jpg" width="100%" alt="Avant : la ligne de santé orange « OSC is off », la ligne ids qui finit par (nothing sent)"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé orange « OSC is off », la ligne ids qui finit par (nothing sent)</figcaption></figure>
 
 **L'écran**
 
@@ -154,7 +154,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, la ligne ids sans (nothing sent)](img/situations/osc_off_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/osc_off_apres.jpg" width="100%" alt="Après : la ligne de santé verte, la ligne ids sans (nothing sent)"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, la ligne ids sans (nothing sent)</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `ids: D1 live | D2 live   belt: ready`. Les visuels reçoivent tout de suite. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/core/points_report.py:75 «ids: » -->
 - Le bilan : `osc: probe sent to 127.0.0.1:9000 (UDP - listener cannot be confirmed)` (vert). <!-- application/src/core/ops_monitor.py:260 «probe sent to » ; application/src/core/ops_monitor.py:261 «(UDP - listener cannot be confirmed)» -->
@@ -165,7 +165,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 *Silencieux : la ligne de santé reste verte.*
 
-![Avant : le bilan, la ligne osc rouge « host reachable but nothing listening »](img/situations/visuals_not_listening_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/visuals_not_listening_avant.jpg" width="45%" alt="Avant : le bilan, la ligne osc rouge « host reachable but nothing listening »"><figcaption style="font-size: 0.9em; color: #444;">Avant : le bilan, la ligne osc rouge « host reachable but nothing listening »</figcaption></figure>
 
 **L'écran**
 
@@ -183,7 +183,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 **Une fois réglé**
 
-![Après : le bilan, la ligne osc verte « probe sent to 127.0.0.1:9000 »](img/situations/visuals_not_listening_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/visuals_not_listening_apres.jpg" width="45%" alt="Après : le bilan, la ligne osc verte « probe sent to 127.0.0.1:9000 »"><figcaption style="font-size: 0.9em; color: #444;">Après : le bilan, la ligne osc verte « probe sent to 127.0.0.1:9000 »</figcaption></figure>
 
 - Le bilan : `osc: probe sent to 127.0.0.1:9000 (UDP - listener cannot be confirmed)` (vert). Les points bougent sur l'écran des visuels. <!-- application/src/core/ops_monitor.py:260 «probe sent to » ; application/src/core/ops_monitor.py:261 «(UDP - listener cannot be confirmed)» -->
 
@@ -193,7 +193,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 *Silencieux : ni rouge, ni orange, ni alerte.*
 
-![Avant : la ligne de santé verte, Dancers: 1, ids: D1 live | D2 lost ; à côté, 1 Rig et les cases masquées sur la danseuse](img/situations/mask_hides_dancer_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/mask_hides_dancer_avant.jpg" width="100%" alt="Avant : la ligne de santé verte, Dancers: 1, ids: D1 live | D2 lost ; sur l'image, la danseuse dans les cases masquées (en rose), sans point"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé verte, Dancers: 1, ids: D1 live | D2 lost ; sur l'image, la danseuse dans les cases masquées (en rose), sans point</figcaption></figure>
 
 **L'écran**
 
@@ -217,7 +217,7 @@ Pendant une pièce : noter l'heure, continuer, le faire à la pause.
 
 **Une fois réglé**
 
-![Après : ids: D1 live | D2 live, Dancers: 2](img/situations/mask_hides_dancer_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/mask_hides_dancer_apres.jpg" width="100%" alt="Après : ids: D1 live | D2 live, Dancers: 2"><figcaption style="font-size: 0.9em; color: #444;">Après : ids: D1 live | D2 live, Dancers: 2</figcaption></figure>
 
 - `ids: D1 live | D2 live   belt: ready` ; `Dancers:` `2`. <!-- application/src/core/points_report.py:75 «ids: » ; application/src/gui_builder.py:567 «Dancers:» -->
 
@@ -229,7 +229,7 @@ Si on ne fait rien : une danseuse sans point toute la pièce (sur deux danseuses
 
 *Silencieux : la ligne de santé reste verte.*
 
-![Avant : la ligne de santé verte, ids: D1 live | D2 lost ; à côté, 1 Rig et la zone qui coupe le bas du mur](img/situations/roi_too_small_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/roi_too_small_avant.jpg" width="75%" alt="Avant : la ligne de santé verte, Dancers: 1 ; dans 1 Rig, la zone 965x900 : l'image s'arrête à son bas, la danseuse du bas n'y est plus"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé verte, Dancers: 1 ; dans 1 Rig, la zone 965x900 : l'image s'arrête à son bas, la danseuse du bas n'y est plus</figcaption></figure>
 
 **L'écran**
 
@@ -251,7 +251,7 @@ Pendant une pièce : noter l'heure, continuer, le faire à la pause.
 
 **Une fois réglé**
 
-![Après : ids: D1 live | D2 live, la zone autour de tout le mur](img/situations/roi_too_small_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/roi_too_small_apres.jpg" width="75%" alt="Après : la ligne de santé verte, Dancers: 2 ; dans 1 Rig, la zone 965x1771 autour de tout le mur"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, Dancers: 2 ; dans 1 Rig, la zone 965x1771 autour de tout le mur</figcaption></figure>
 
 - `ids: D1 live | D2 live   belt: ready` ; `Dancers:` `2`. <!-- application/src/core/points_report.py:75 «ids: » ; application/src/gui_builder.py:567 «Dancers:» -->
 - La ligne `wall light` redevient celle de la façade (n° 8). <!-- application/src/core/ops_monitor.py:701 «wall light» -->
@@ -262,7 +262,7 @@ Si on ne fait rien : la danseuse hors zone n'a aucun point (sur deux danseuses, 
 
 ## 6. Max dancers trop bas : 1 pour 2 danseuses { #max_dancers_low }
 
-![Avant : la ligne de santé rouge « a body on the wall has had no point for 4 s », ids: D1 live seul](img/situations/max_dancers_low_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/max_dancers_low_avant.jpg" width="100%" alt="Avant : la ligne de santé rouge « a body on the wall has had no point for 3 s », Max dancers 1, ids: D1 live seul"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé rouge « a body on the wall has had no point for 3 s », Max dancers 1, ids: D1 live seul</figcaption></figure>
 
 **L'écran**
 
@@ -278,7 +278,7 @@ Si on ne fait rien : la danseuse hors zone n'a aucun point (sur deux danseuses, 
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, ids: D1 live | D2 live](img/situations/max_dancers_low_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/max_dancers_low_apres.jpg" width="100%" alt="Après : la ligne de santé verte, ids: D1 live | D2 live"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, ids: D1 live | D2 live</figcaption></figure>
 
 - Le deuxième point arrive aussitôt : `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `ids: D1 live | D2 live   belt: ready`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/core/points_report.py:75 «ids: » -->
 
@@ -288,7 +288,7 @@ Si on ne fait rien : une danseuse sans point (50 % du temps avec un point, sur d
 
 ## 7. Une prise enregistrée est lue à la place de la caméra { #recording_playing }
 
-![Avant : le bandeau rouge LECTURE - pas en direct au-dessus de l'image, la ligne de santé orange « a recording is playing »](img/situations/recording_playing_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/recording_playing_avant.jpg" width="75%" alt="Avant : le bandeau rouge LECTURE - pas en direct au-dessus de l'image, la ligne de santé orange « a recording is playing »"><figcaption style="font-size: 0.9em; color: #444;">Avant : le bandeau rouge LECTURE - pas en direct au-dessus de l'image, la ligne de santé orange « a recording is playing »</figcaption></figure>
 
 **L'écran**
 
@@ -303,7 +303,7 @@ Si on ne fait rien : une danseuse sans point (50 % du temps avec un point, sur d
 
 **Une fois réglé**
 
-![Après : plus de bandeau, la ligne de santé verte](img/situations/recording_playing_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/recording_playing_apres.jpg" width="75%" alt="Après : plus de bandeau, la ligne de santé verte"><figcaption style="font-size: 0.9em; color: #444;">Après : plus de bandeau, la ligne de santé verte</figcaption></figure>
 
 - Le bandeau disparaît. `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» -->
 
@@ -313,7 +313,7 @@ Si on ne fait rien : une danseuse sans point (50 % du temps avec un point, sur d
 
 *La façade du 8/10 la donne déjà en rouge : on peut continuer.*
 
-![Avant : le bilan, la ligne wall light rouge « the light is a spot in the middle of the zone »](img/situations/wall_light_uneven_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/wall_light_uneven_avant.jpg" width="45%" alt="Avant : le bilan, la ligne wall light rouge « the light is a spot in the middle of the zone »"><figcaption style="font-size: 0.9em; color: #444;">Avant : le bilan, la ligne wall light rouge « the light is a spot in the middle of the zone »</figcaption></figure>
 
 **L'écran**
 
@@ -331,7 +331,7 @@ Pendant une pièce : ne rien faire.
 
 **Une fois réglé** (ou si on continue)
 
-![Après : la ligne de santé verte, ids: D1 live | D2 live](img/situations/wall_light_uneven_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/wall_light_uneven_apres.jpg" width="100%" alt="Après : la ligne de santé verte, ids: D1 live | D2 live"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, ids: D1 live | D2 live</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `ids: D1 live | D2 live   belt: ready`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/core/points_report.py:75 «ids: » -->
 
@@ -339,7 +339,7 @@ Pendant une pièce : ne rien faire.
 
 ## 9. CALIBRATE avec quelqu'un sur le mur { #calibrate_with_dancer }
 
-![Avant : 2 Calibrate, le message rouge « Someone is in view, centre of the wall »](img/situations/calibrate_with_dancer_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/calibrate_with_dancer_avant.jpg" width="100%" alt="Avant : le message « Someone is in view, centre of the wall », une danseuse au milieu du mur ; dans 2 Calibrate, Stopped: someone in view"><figcaption style="font-size: 0.9em; color: #444;">Avant : le message « Someone is in view, centre of the wall », une danseuse au milieu du mur ; dans 2 Calibrate, Stopped: someone in view</figcaption></figure>
 
 **L'écran**
 
@@ -356,7 +356,7 @@ Pendant une pièce : ne rien faire.
 
 **Une fois réglé**
 
-![Après : Calibrating scene - keep the stage clear, puis la carte Scene Calibration](img/situations/calibrate_with_dancer_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/calibrate_with_dancer_apres.jpg" width="45%" alt="Après : la carte Scene Calibration, mur vide (ici Kept gamma 1.41 / CLAHE 2.5)"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte Scene Calibration, mur vide (ici Kept gamma 1.41 / CLAHE 2.5)</figcaption></figure>
 
 - `Calibrating scene - keep the stage clear` (le mur reste vide), puis la carte, avec par exemple `Kept gamma 1.28 / CLAHE 2.5`. <!-- application/src/runtime/calibration_flows.py:328 «Calibrating scene - keep the stage clear» ; application/src/core/empty_wall.py:228 «Kept gamma » -->
 
@@ -364,7 +364,7 @@ Pendant une pièce : ne rien faire.
 
 ## 10. Un objet pris pour quelqu'un arrête CALIBRATE { #object_taken_for_person }
 
-![Avant : 2 Calibrate, le message « Someone is in view, bottom left of the wall », alors que le mur est vide](img/situations/object_taken_for_person_avant.png)
+> **Pas de photo de cet écran** (au banc, l'app ne relit que les vraies prises du 8/10, et aucune n'a d'objet sur le mur). L'écran montre : le mur est vide, et pourtant : `Someone is in view, bottom left of the wall (x 405, y 1623): Calibrate stopped and changed nothing. If it is a person: clear the wall. If it is an object: exclude it (1 Rig > Exclusion Mask) or move the Region of Interest off it. Then press Calibrate again.`. <!-- application/src/runtime/calibration_flows.py:711 «Someone is in view, » ; application/src/runtime/calibration_flows.py:712 «If it is a person: clear the wall. If it is an object: » ; application/src/core/empty_wall.py:61 «Rig > Exclusion Mask) or move the Region of Interest off it» ; application/src/runtime/calibration_flows.py:713 «Then press Calibrate again.» -->
 
 **L'écran**
 
@@ -382,7 +382,7 @@ Attention : une danseuse qui danse plus tard sur ces cases n'aura pas de point (
 
 **Une fois réglé**
 
-![Après : la carte Scene Calibration, Kept gamma 1.42 / CLAHE 2.5](img/situations/object_taken_for_person_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/calibrate_with_dancer_apres.jpg" width="45%" alt="Après : la carte Scene Calibration (celle du n° 9 : ses chiffres changent d'un mur à l'autre)"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte Scene Calibration (celle du n° 9 : ses chiffres changent d'un mur à l'autre)</figcaption></figure>
 
 - La carte `Scene Calibration`, avec par exemple `Kept gamma 1.42 / CLAHE 2.5`. <!-- application/src/gui.py:3127 «Scene Calibration» ; application/src/core/empty_wall.py:228 «Kept gamma » -->
 
@@ -392,7 +392,7 @@ Attention : une danseuse qui danse plus tard sur ces cases n'aura pas de point (
 
 *Le 8/10, la prise mur 5 a tourné toute la soirée ainsi.*
 
-![Avant : la ligne de santé rouge « from another camera crop », 2 Calibrate : empty wall: other camera crop](img/situations/plate_other_crop_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_other_crop_avant.jpg" width="100%" alt="Avant : la ligne de santé rouge « from another camera crop », 2 Calibrate : empty wall: other camera crop"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé rouge « from another camera crop », 2 Calibrate : empty wall: other camera crop</figcaption></figure>
 
 **L'écran**
 
@@ -414,7 +414,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, empty wall: ready (…, 1260x1824)](img/situations/plate_other_crop_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_other_crop_apres.jpg" width="100%" alt="Après : la ligne de santé verte, empty wall: ready (…, 1260x1824)"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, empty wall: ready (…, 1260x1824)</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `empty wall: ready (…, 1260x1824)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/app.py:2073 «empty wall: ready» -->
 
@@ -422,7 +422,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 ## 12. La photo du mur vide est d'une autre exposition { #plate_other_exposure }
 
-![Avant : la ligne de santé rouge « plate exposure: plate taken at 25.0 ms, the camera is at 12.0 ms »](img/situations/plate_other_exposure_avant.png)
+> **Pas de photo de cet écran** (une prise relue ne dit pas à quelle exposition la caméra tourne : l'écart ne se produit pas au banc). L'écran montre : la ligne de santé, rouge : `FAIL - plate exposure: plate taken at 25.0 ms, the camera is at 12.0 ms - RUN refuses it: Calibrate on the empty wall   (+1: points)`. <!-- application/src/core/foreground.py:76 «ms, the camera is at » ; application/src/core/ops_monitor.py:603 «- RUN refuses it: Calibrate on the empty wall» -->
 
 **L'écran**
 
@@ -444,7 +444,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, empty wall: ready](img/situations/plate_other_exposure_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_other_exposure_apres.jpg" width="100%" alt="Après : la ligne de santé verte, empty wall: ready"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, empty wall: ready</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `empty wall: ready (…, 1260x1824)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/app.py:2073 «empty wall: ready» -->
 
@@ -452,7 +452,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 ## 13. La caméra se fige (USB) { #camera_stalls }
 
-![Avant : la ligne de santé orange « camera stalls: 2.0 a minute », l'image figée un instant](img/situations/camera_stalls_avant.png)
+> **Pas de photo de cet écran** (une prise relue ne se fige jamais). L'écran montre : après le deuxième arrêt, orange : `WARN - camera stalls: 2.0 a minute (2 in the last 0.4 min of camera) - at the next break: reseat the camera's USB cable at both ends, then try the other cable`. <!-- application/src/core/ops_monitor.py:1354 «min of camera)» ; application/src/core/ops_monitor.py:1148 «reseat the camera's USB cable at both ends, then try the other cable» -->
 
 **L'écran**
 
@@ -470,7 +470,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte](img/situations/camera_stalls_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/camera_stalls_apres.jpg" width="100%" alt="Après : la ligne de santé verte"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» -->
 
@@ -480,7 +480,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Presque silencieux : la ligne de santé est verte presque tout le temps.*
 
-![Avant : le bilan, la ligne net input « square 1280 … suits yolo_shape 1760x960 », la ligne references « runs yolo11x-pose @ 1280 »](img/situations/wrong_model_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/wrong_model_avant.jpg" width="45%" alt="Avant : le bilan, la ligne net input « square 1280 … suits yolo_shape 1760x960 », la ligne references « runs yolo11x-pose @ 1280 »"><figcaption style="font-size: 0.9em; color: #444;">Avant : le bilan, la ligne net input « square 1280 … suits yolo_shape 1760x960 », la ligne references « runs yolo11x-pose @ 1280 »</figcaption></figure>
 
 **L'écran**
 
@@ -505,7 +505,7 @@ Avec ce modèle, après l'étape `A DANCER, 10 s`, la ligne `dancer size` passe 
 
 **Une fois réglé**
 
-![Après : la ligne references « runs yolo11l-pose @ 1920x1056 », la ligne de santé verte](img/situations/wrong_model_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/wrong_model_apres.jpg" width="45%" alt="Après : le bilan, la ligne net input « 1920x1056 (rectangle) » et la ligne references « runs yolo11l-pose @ 1920x1056 »"><figcaption style="font-size: 0.9em; color: #444;">Après : le bilan, la ligne net input « 1920x1056 (rectangle) » et la ligne references « runs yolo11l-pose @ 1920x1056 »</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; le bilan : `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/core/ops_monitor.py:1661 «runs » -->
 - Après `A DANCER, 10 s` : `dancer size: dancers ~101 px -> ~110 px in YOLO's input at 1920x1056` (vert). <!-- application/src/gui_builder.py:988 «A DANCER, 10 s» ; application/src/core/ops_monitor.py:367 «px in YOLO's input at » -->
@@ -516,7 +516,7 @@ Avec ce modèle, après l'étape `A DANCER, 10 s`, la ligne `dancer size` passe 
 
 *Rouge, mais sans perte mesurée sur la façade.*
 
-![Avant : la ligne de santé rouge « enhancement: OFF, but Calibrate chose gamma 1.21 / CLAHE 2.5 »](img/situations/enhancement_off_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/enhancement_off_avant.jpg" width="100%" alt="Avant : la ligne de santé rouge « enhancement: OFF, but Calibrate chose gamma 1.21 / CLAHE 2.5 »"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé rouge « enhancement: OFF, but Calibrate chose gamma 1.21 / CLAHE 2.5 »</figcaption></figure>
 
 **L'écran**
 
@@ -534,7 +534,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte](img/situations/enhancement_off_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/enhancement_off_apres.jpg" width="100%" alt="Après : la ligne de santé verte"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» -->
 
@@ -542,7 +542,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 ## 16. Un danseur, 10 s, avec deux personnes sur le mur { #dancer_step_two_people }
 
-![Avant : 2 Calibrate, le message « A dancer, 10 s: two people on the wall - nothing set »](img/situations/dancer_step_two_people_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_two_people_avant.jpg" width="100%" alt="Avant : 2 Calibrate, le message « A dancer, 10 s: two people on the wall - nothing set »"><figcaption style="font-size: 0.9em; color: #444;">Avant : 2 Calibrate, le message « A dancer, 10 s: two people on the wall - nothing set »</figcaption></figure>
 
 **L'écran**
 
@@ -558,7 +558,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la carte de l'étape, Set: person height … ; belt glare: fine](img/situations/dancer_step_two_people_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_two_people_apres.jpg" width="60%" alt="Après : la carte de l'étape, Set: person height … ; belt glare: fine"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte de l'étape, Set: person height … ; belt glare: fine</figcaption></figure>
 
 - La carte : `Set: person height 101 px (~110 px at the network, 1920x1056); enhancement ON, gamma 1.07 / CLAHE 2.5; belt glare: fine. …` <!-- application/src/runtime/calibration_flows.py:1072 «px at the network, » ; application/src/core/dancer_step.py:363 «belt glare: fine» -->
 
@@ -566,7 +566,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 ## 17. Un danseur, 10 s, avec personne sur le mur { #dancer_step_nobody }
 
-![Avant : 2 Calibrate, le message « A dancer, 10 s: nobody seen on the wall - nothing set »](img/situations/dancer_step_nobody_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_nobody_avant.jpg" width="100%" alt="Avant : 2 Calibrate, le message « A dancer, 10 s: nobody seen on the wall - nothing set »"><figcaption style="font-size: 0.9em; color: #444;">Avant : 2 Calibrate, le message « A dancer, 10 s: nobody seen on the wall - nothing set »</figcaption></figure>
 
 **L'écran**
 
@@ -582,7 +582,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la carte de l'étape, Set: person height …](img/situations/dancer_step_nobody_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_nobody_apres.jpg" width="60%" alt="Après : la carte de l'étape, Set: person height …"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte de l'étape, Set: person height …</figcaption></figure>
 
 - La carte : `Set: person height 101 px (~110 px at the network, 1920x1056); enhancement ON, gamma 1.07 / CLAHE 2.5; belt glare: fine. …` <!-- application/src/runtime/calibration_flows.py:1072 «px at the network, » ; application/src/core/dancer_step.py:363 «belt glare: fine» -->
 
@@ -590,7 +590,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 ## 18. Un danseur, 10 s, avant CALIBRATE sur le mur vide { #dancer_step_before_calibrate }
 
-![Avant : la carte de l'étape, « (the one running: no clean empty-wall check to go higher) »](img/situations/dancer_step_before_calibrate_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_before_calibrate_avant.jpg" width="60%" alt="Avant : la carte de l'étape, « (the one running: no clean empty-wall check to go higher) »"><figcaption style="font-size: 0.9em; color: #444;">Avant : la carte de l'étape, « (the one running: no clean empty-wall check to go higher) »</figcaption></figure>
 
 **L'écran**
 
@@ -607,7 +607,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la carte de l'étape sans la parenthèse](img/situations/dancer_step_before_calibrate_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/dancer_step_before_calibrate_apres.jpg" width="60%" alt="Après : la carte de l'étape sans la parenthèse"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte de l'étape sans la parenthèse</figcaption></figure>
 
 - La carte, sans la parenthèse : `Set: person height 101 px (~110 px at the network, 1920x1056); enhancement ON, gamma 1.07 / CLAHE 2.5; belt glare: fine. …` <!-- application/src/runtime/calibration_flows.py:1072 «px at the network, » ; application/src/core/dancer_step.py:363 «belt glare: fine» -->
 
@@ -617,7 +617,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Seulement orange.*
 
-![Avant : la ligne de santé orange « empty wall: none », 2 Calibrate : empty wall: none](img/situations/no_plate_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/no_plate_avant.jpg" width="100%" alt="Avant : la ligne de santé orange « empty wall: none », 2 Calibrate : empty wall: none"><figcaption style="font-size: 0.9em; color: #444;">Avant : la ligne de santé orange « empty wall: none », 2 Calibrate : empty wall: none</figcaption></figure>
 
 **L'écran**
 
@@ -636,7 +636,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la ligne de santé verte, empty wall: ready](img/situations/no_plate_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/no_plate_apres.jpg" width="100%" alt="Après : la ligne de santé verte, empty wall: ready"><figcaption style="font-size: 0.9em; color: #444;">Après : la ligne de santé verte, empty wall: ready</figcaption></figure>
 
 - `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)` ; `empty wall: ready (…, 1260x1824)`. <!-- application/src/core/ops_monitor.py:1529 «checks fine (» ; application/src/app.py:2073 «empty wall: ready» -->
 
@@ -646,7 +646,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Silencieux dans la ligne de santé.*
 
-![Avant : la barre du bas FPS: 12.0, le bilan « camera: ids @ 12.0 FPS - below the 15 FPS show floor »](img/situations/fps_under_floor_avant.png)
+> **Pas de photo de cet écran** (au banc, la prise est relue à 20 images par seconde). L'écran montre : en bas : `FPS:` `12.0` ; le bilan, ligne orange : `camera: ids @ 12.0 FPS - below the 15 FPS show floor`. <!-- application/src/gui_builder.py:581 «FPS:» --> <!-- application/src/core/ops_monitor.py:144 «FPS show floor» -->
 
 **L'écran**
 
@@ -667,7 +667,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : le bilan « camera: ids @ 20.0 FPS »](img/situations/fps_under_floor_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/fps_under_floor_apres.jpg" width="45%" alt="Après : le bilan, la ligne camera verte, @ 17.2 FPS (au banc, une prise lue à la place de la caméra, d'où son nom de fichier)"><figcaption style="font-size: 0.9em; color: #444;">Après : le bilan, la ligne camera verte, @ 17.2 FPS (au banc, une prise lue à la place de la caméra, d'où son nom de fichier)</figcaption></figure>
 
 - Le bilan : `camera: ids @ 20.0 FPS` (vert ; sur le portable, vers 17). <!-- application/src/core/ops_monitor.py:136 « FPS» -->
 
@@ -677,7 +677,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Le jour d'arrivée : normal. La ligne de santé reste verte.*
 
-![Avant : le bilan, la ligne references orange « the empty-wall picture is from another day »](img/situations/plate_other_day_same_light_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_other_day_same_light_avant.jpg" width="45%" alt="Avant : le bilan, la ligne references orange « the empty-wall picture is from another day »"><figcaption style="font-size: 0.9em; color: #444;">Avant : le bilan, la ligne references orange « the empty-wall picture is from another day »</figcaption></figure>
 
 **L'écran**
 
@@ -697,7 +697,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : le bilan, la ligne references verte « empty wall taken … (… min ago) »](img/situations/plate_other_day_same_light_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/plate_other_day_same_light_apres.jpg" width="45%" alt="Après : le bilan, la ligne references verte « empty wall taken … (just now) »"><figcaption style="font-size: 0.9em; color: #444;">Après : le bilan, la ligne references verte « empty wall taken … (just now) »</figcaption></figure>
 
 - Le bilan, vert : `references: empty wall taken … (… min ago); Calibrate …; runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1645 «empty wall taken » ; application/src/core/ops_monitor.py:1661 «runs » -->
 
@@ -707,7 +707,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Sans gravité.*
 
-![Avant : ids: D1 live | D2 live | D3 lost](img/situations/max_dancers_high_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/max_dancers_high_avant.jpg" width="100%" alt="Avant : ids: D1 live | D2 live | D3 lost"><figcaption style="font-size: 0.9em; color: #444;">Avant : ids: D1 live | D2 live | D3 lost</figcaption></figure>
 
 **L'écran**
 
@@ -722,7 +722,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : ids: D1 live | D2 live](img/situations/max_dancers_high_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/max_dancers_high_apres.jpg" width="100%" alt="Après : ids: D1 live | D2 live"><figcaption style="font-size: 0.9em; color: #444;">Après : ids: D1 live | D2 live</figcaption></figure>
 
 - `ids: D1 live | D2 live   belt: ready`. <!-- application/src/core/points_report.py:75 «ids: » -->
 
@@ -732,7 +732,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 *Vérifié par un test de l'app, pas sur une prise : il faut relancer l'app pour le voir.*
 
-![Avant : la carte Scene Calibration et son bouton Save to project](img/situations/ctrl_s_forgotten_avant.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/ctrl_s_forgotten_avant.jpg" width="45%" alt="Avant : la carte Scene Calibration et son bouton Save to project"><figcaption style="font-size: 0.9em; color: #444;">Avant : la carte Scene Calibration et son bouton Save to project</figcaption></figure>
 
 **L'écran**
 
@@ -750,7 +750,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 **Une fois réglé**
 
-![Après : la carte, Saved to project.](img/situations/ctrl_s_forgotten_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/ctrl_s_forgotten_apres.jpg" width="45%" alt="Après : la carte, Saved to project."><figcaption style="font-size: 0.9em; color: #444;">Après : la carte, Saved to project.</figcaption></figure>
 
 - `Saved to project.` en vert sur la carte. <!-- application/src/gui.py:2443 «Saved to project.» -->
 
@@ -766,7 +766,7 @@ En `RUN`, quand des danseuses sont sur le mur, l'app essaie de temps en temps, e
 
 Avant que ce deuxième modèle soit chargé (au démarrage, juste après `CALIBRATE`), la même ligne verte dit `the automatic swipe's second model (…) is still to load (…)` : normal aussi. Pour l'avoir avant le spectacle : `3 Live` → `STANDBY`, attendre 10 s, puis `Check readiness`. Sinon il se charge au premier mur vide du spectacle. <!-- application/src/gui_builder.py:890 «CALIBRATE» ; application/src/core/ops_monitor.py:452 «the automatic swipe's second model (» ; application/src/core/ops_monitor.py:452 «) is still to load (» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1147 «STANDBY» ; application/src/gui_builder.py:927 «Check readiness» -->
 
-![La ligne sous Try other settings : « … covers … % of the dancers, …, seen twice: note the time and this line »](img/situations/swipe_suggestion_avant.png)
+> **Pas de photo de cet écran** (au banc, avec le modèle x, les images arrivent trop lentement pour que l'essai en fond regarde : deux essais de cinq minutes, aucune ligne). L'écran montre : sous `Try other settings`, une ligne comme : `x @ 1920 x 1056 covers 97 % of the dancers, l @ 1920 x 1056 88 % (a frame would take about 52 ms against 35; the floor is 15 fps (67 ms)), seen twice: note the time and this line`. <!-- application/src/gui_builder.py:939 «Try other settings» --> <!-- STRINGS.txt (block 15) -->
 
 **Ce qu'on peut voir**
 
@@ -786,7 +786,7 @@ Si un `Apply` traîne encore à l'écran et qu'on clique : `Swipe Apply: nothing
 - Comment : `2 Calibrate` → sous `Try other settings`, la liste `Auto:` → `Auto: off`. Puis `Ctrl+S` (le choix est gardé avec le projet). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:939 «Try other settings» ; application/src/core/swipe_auto.py:65 «Auto: off» ; application/src/gui_builder.py:396 «Ctrl+S» ; application/src/core/swipe_auto.py:65 «Auto:» -->
 - Ne rien fermer d'autre (jamais TouchDesigner), ne rien reconstruire. Le suivi continue avec le modèle en cours.
 
-![Après : la liste Auto: sur Auto: off](img/situations/swipe_suggestion_apres.png)
+<figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/swipe_suggestion_apres.jpg" width="40%" alt="Après : la liste Auto: sur Auto: off"><figcaption style="font-size: 0.9em; color: #444;">Après : la liste Auto: sur Auto: off</figcaption></figure>
 
 Avec `Auto: off`, l'app ne fait plus d'essai en fond et libère le deuxième modèle ; la ligne `auto swipe` quitte le bilan. <!-- application/src/core/swipe_auto.py:65 «Auto: off» ; application/src/core/ops_monitor.py:457 «auto swipe» -->
 
