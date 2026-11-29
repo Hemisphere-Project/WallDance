@@ -1,8 +1,6 @@
 # The documents' website (mkdocs.yml, hub walldance#t-069): built strict from docs/, deployed to
 # GitHub Pages (walldance.hmsphr.com). Needs, once, in the repository's settings: Pages source
 # « GitHub Actions », and these branches allowed in the github-pages environment.
-# PARKED HERE: its home is .github/workflows/pages.yml, where only a person may put it — the loop's
-# token cannot push a workflow. `git mv docs-site/pages.yml .github/workflows/pages.yml`, then push.
 name: Documents website
 
 on:
