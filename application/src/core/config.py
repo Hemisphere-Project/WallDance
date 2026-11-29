@@ -46,7 +46,9 @@ DENOISE_STRENGTH = 0.0              # 0.0 = Off, 0.9 = Strong smoothing
 # =============================================================================
 # YOLO MODEL
 # =============================================================================
-YOLO_MODEL = "yolo11x-pose.pt"      # Options: yolo11n/s/m/l/x-pose.pt
+YOLO_MODEL = "yolo11l-pose.pt"      # Options: yolo11n/s/m/l/x-pose.pt
+                                    # 28/11: l, the façade's best (08/10 takes: l @ 1920 x 1056 saw
+                                    # 90.5-93.5 % of the dancers, x @ 1280 51-57 %).  Was yolo11x:
                                     # Phase 2b corpus benchmark: 11x >= 11m on
                                     # 9/12 scenes (+0.45/+0.51 on small-far/dark,
                                     # 11m's wins are noise); the FPS budget +
@@ -57,8 +59,15 @@ YOLO_CONFIDENCE = 0.15              # Detection confidence threshold (0.1-0.9).
                                     # sensitivity dial anchors on it (dial 50 = 0.15).
                                     # See DETECTION_DEFAULTS below.
 YOLO_IOU_THRESHOLD = 0.45           # NMS IoU threshold
-YOLO_IMGSZ = 1280                   # YOLO input size (640, 800, 960, 1280, 1536, 1920, 2560)
-                                    # D33: x@1280 is the default (was 800).  The
+YOLO_IMGSZ = 1536                   # YOLO input size (640, 800, 960, 1280, 1536, 1920, 2560)
+                                    # 28/11: the façade's best input (1920 x 1056) brought to the square
+                                    # preset of the same scale on its full frame (1260 x 1824: 0.842 / 0.838).
+                                    # On the 08/10 ROI (965 x 1771) she is 0.80 x her size at 1920 x 1056.
+                                    # Replayed there (fit1, 29/11, takes mur2 6/7/8): recall 92.7 / 88.6 /
+                                    # 89.8 % against 93.5 / 90.5 / 91.0 % at 1920 x 1056 (-1.3 pt mean).
+                                    # Not yet timed on the show laptop.  A zone gets its own fitted input
+                                    # (#t-070); this is the size before a zone exists.
+                                    # D33 (08/10): x@1280 was the default (was 800).  The
                                     # 2026-10-07 far-wall replays: YOLO recall at the
                                     # wall 0-14 % at 800 vs 31-67 % at 1280 (the dancer
                                     # is ~123 px in YOLO's input at 1280, ~77 px at 800).
@@ -1135,7 +1144,8 @@ TRACK_WARMUP_INTERMITTENT_ENABLED = True   # The intermittent path is a
 # --- D33 (2026-10-08): detection defaults of a new project ---------------------
 # The validated D27 settings (docs/PLAN_25M_2026-10.md C.13): yolo_first,
 # confidence 0.15 with the sensitivity dial anchored on it (dial 50 = 0.15),
-# intermittent confirm ON, yolo11x-pose at 1280 on TensorRT.  The one source for
+# intermittent confirm ON, on TensorRT; since 28/11 yolo11l-pose at 1536 (D33 had
+# yolo11x-pose at 1280: see YOLO_MODEL / YOLO_IMGSZ).  The one source for
 # the app at startup ("Start blank", then a save = a new project), a project /
 # safe-defaults load whose file LACKS a key (config_schema.fill_detection_defaults),
 # tests/replay.py and the GUI fallbacks.  A key the project file stores keeps its

@@ -2620,8 +2620,8 @@ class WallDanceGUI:
             self._picker_inline_delete(sel)
 
     def _picker_inline_new(self):
-        """'New': name the project; it starts from the default settings (x@1280,
-        D33) and the last project's camera rig, and is saved under that name."""
+        """'New': name the project; it starts from the default settings (l@1536,
+        D33 / 28/11) and the last project's camera rig, and is saved under that name."""
         area = "picker_action_area"
         if not dpg.does_item_exist(area):
             return

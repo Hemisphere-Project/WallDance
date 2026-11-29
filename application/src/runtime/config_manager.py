@@ -509,7 +509,7 @@ class ConfigManager:
 
     def _cb_project_new(self, name: str) -> bool:
         """Picker 'New': a project named by the operator, from the defaults (the
-        D33 detection settings: x@1280, confidence 0.15, intermittent confirm)
+        D33 detection settings: l@1536 since 28/11, confidence 0.15, intermittent confirm)
         plus the last project's camera rig -- the blank start below -- saved at
         once under its name, so the session never works in 'default'."""
         project = sanitize_project_name(name or "")

@@ -53,7 +53,7 @@ MOVED = {
     "exclusion_manual_remove": [[5, 4]], "fg_clip_aware": False, "fg_enabled": False, "fp16": False,
     "gamma": 1.8, "greyscale": True, "identity_slots_enabled": False,
     "input_fps_cap": True, "max_dancers": 3, "max_persons": 4,
-    "model": "yolo11l-pose", "mog2_scale": 0.75, "mog2_var_threshold": 20.0,
+    "model": "yolo11m-pose", "mog2_scale": 0.75, "mog2_var_threshold": 20.0,
     "motion_sensitivity": 0.3, "osc_enabled": False, "osc_send_state": True, "person_height_max_ratio": 3.0, "person_height_min_ratio": 0.4,
     "person_height_px": 260, "preview_enabled": False, "preview_fps_cap": True, "preview_scale": 0.5,
     "roi_enabled": True, "roi_x": 100, "roi_y": 50, "roi_w": 1200, "roi_h": 800,
@@ -241,10 +241,14 @@ def test_a_new_project_starts_from_the_code_defaults_and_carries_only_the_rig(
     assert d.startup["support_line"] is False and d.held["support_line"] is True
     assert app.support_line.enabled is False and d.saved["support_line"] is False
     _venue_carried(d)
-    # the default model, at the default size and intent (D33: x @ 1280 on TensorRT)
-    assert d.saved["model"] == "yolo11x-pose" and d.saved["yolo_imgsz"] == 1280
+    # the default model, at the default size and intent (28/11: l @ 1536 on TensorRT, the
+    # façade's best brought to a square; the previous project ran m @ 960 at 1280 x 736)
+    assert d.held["model"] == "yolo11m-pose" and d.held["yolo_imgsz"] == 960
+    assert d.saved["model"] == "yolo11l-pose" and d.saved["yolo_imgsz"] == 1536
     assert d.saved["use_tensorrt"] is True and d.saved["yolo_shape"] == ""
-    assert app.settings.imgsz == 1280 and app.models.model_manager.shape is None
+    assert app.settings.imgsz == 1536 and app.models.model_manager.shape is None
+    assert app.models.current_model_name == "yolo11l-pose"
+    assert app.models.model_manager.imgsz == 1536          # the size the engine is looked up at
     # the inherited camera opened once, after the model load
     assert d.s.connects[-1] == "ids"
 

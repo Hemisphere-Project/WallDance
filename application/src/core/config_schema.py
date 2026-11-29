@@ -278,6 +278,10 @@ def structure(flat: Dict, profiles: Dict[str, Dict], active: str) -> Dict:
 # The dial keys follow `confidence`: a file that stores a confidence but no seed
 # anchors the dial on its own confidence (app._apply_config_without_model).
 _DIAL_KEYS = ("sensitivity_conf_seed", "sensitivity")
+# The model and its input size are one setting (one engine, one frame time): a file that
+# keeps only one of them (a size validate_flat dropped) takes both from the defaults, never
+# its model at the default's size (28/11: the default is no longer x's 1280).
+_PAIR_KEYS = ("model", "yolo_imgsz")
 
 
 def fill_detection_defaults(flat: Dict) -> Tuple[Dict, List[str]]:
@@ -287,13 +291,17 @@ def fill_detection_defaults(flat: Dict) -> Tuple[Dict, List[str]]:
     Returns (config, filled keys).  A key the file stores is never touched, so a
     saved project keeps its values; only an older file (or a value
     ``validate_flat`` dropped) gets the default instead of whatever the previous
-    project left in memory.  Never apply it to a lighting-profile bundle (a
-    partial apply must leave absent keys alone).
+    project left in memory.  The one exception: ``model`` and ``yolo_imgsz`` are
+    filled together or not at all (``_PAIR_KEYS``).  Never apply it to a
+    lighting-profile bundle (a partial apply must leave absent keys alone).
     """
     from core.config import DETECTION_DEFAULTS
 
     out = dict(flat)
     filled: List[str] = []
+    if sum(key in out for key in _PAIR_KEYS) == 1:     # half a pair: both from the defaults
+        for key in _PAIR_KEYS:
+            out.pop(key, None)
     for key, value in DETECTION_DEFAULTS.items():
         if key in _DIAL_KEYS or key in out:
             continue

@@ -173,7 +173,7 @@ def check_tensorrt(*, trt_requested: bool, trt_active: bool,
                    engine_present: Optional[bool] = None,
                    engine_name: str = "") -> CheckResult:
     """``engine_name``: the engine file the current model/imgsz needs (e.g.
-    ``yolo11x-pose_1280.engine``), named in the detail so the operator knows
+    ``yolo11l-pose_1536.engine``), named in the detail so the operator knows
     which one to build."""
     engine = f" {engine_name}" if engine_name else ""
     if trt_active:
@@ -195,7 +195,7 @@ def check_tensorrt(*, trt_requested: bool, trt_active: bool,
         return CheckResult("tensorrt", "fail",
                            f"requested but running PyTorch ({reason}) — not the "
                            "show path; rebuild/repair the engine.")
-    # PyTorch by choice.  D33: the default x@1280 on PyTorch is 3-7x slower than
+    # PyTorch by choice.  D33: the default on PyTorch is 3-7x slower (x@1280) than
     # the show path -- say so (a warning: the operator unticked TensorRT).
     if engine_present is False:
         return CheckResult("tensorrt", "warn",

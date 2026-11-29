@@ -120,7 +120,7 @@ class ModelController:
     # ------------------------------------------------------------------
     def engine_missing_notice(self, base_name: str) -> str:
         """D33: the engine the model/imgsz about to load needs is missing -- say it
-        LOUDLY in the log (the default x@1280 on PyTorch is 3-7x slower).
+        LOUDLY in the log (on PyTorch the default runs 3-7x slower: measured at x@1280).
         Returns the expected engine path."""
         path = self.model_manager.get_engine_path(base_name)
         bar = "!" * 72
@@ -160,6 +160,11 @@ class ModelController:
                     force_pt_default = True
                     self.keep_trt_intent_after_decline(base_default)
             elif not is_tensorrt_available():
+                # 28/11: never a silent PyTorch at a new project -- the log says it, the red
+                # banner and readiness name why (the switch's own path already says so)
+                print(f"[Model] TensorRT not available: {base_default} @ {self.model_manager.imgsz} "
+                      "runs on PyTorch, 3-7x slower than the show path")
+                self.model_manager.note_tensorrt_fallback("TensorRT not installed on this system")
                 force_pt_default = True
         if not self._load_model_with_progress(YOLO_MODEL, force_pt=force_pt_default):
             return False
