@@ -4076,7 +4076,7 @@ class WallDanceApp:
             return
         self._sync("combo", "imgsz", str(int(back.imgsz)))
         since = end.get("since")
-        saved = self._swipe_save_t is not None and since is not None and self._swipe_save_t >= float(since)
+        saved = self._swipe_save_t is not None and since is not None and self._swipe_save_t > float(since)   # strictly after the press (Windows' clock ticks ~15.6 ms: equal = same tick, before)
         # the project file still holds the slower model after a Save since the Apply: Save again (it writes what runs)
         said = (f"back to {back.label}: {over} - Save the project again (it was saved with {new.label})" if saved else
                 f"back to {back.label}: {over} - nothing to do")

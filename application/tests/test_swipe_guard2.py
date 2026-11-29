@@ -398,7 +398,7 @@ def test_g3_a_save_before_the_press_changes_nothing(real_app):  # noqa: F811
     app, events = real_app
     r = _rig(app)
     app._swipe_saved()
-    time.sleep(0.002)
+    time.sleep(0.05)          # past one tick of Windows' monotonic clock (~15.6 ms)
     _apply_x(app, events, r)
     del events[:]
     _way_back(app, events, r)
