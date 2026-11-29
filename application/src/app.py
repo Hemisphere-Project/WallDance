@@ -836,6 +836,7 @@ class WallDanceApp:
             start_clean=self._cb_project_start_clean,
             camera_not_live=lambda: self.processor.camera_not_live(),   # A2: a failed switch
             set_swipe_auto=self._swipe_new_project,   # P6: a new project starts at the default mode
+            on_saved=lambda: self._swipe_saved(),     # P7 sguard2 (G3): a Save during a slower model's watch
         )
         # CALIBRATE / DANCERS orchestration (DECOMPOSITION_PLAN Phase 2
         # (5)): owns the calibration state machines stepped by the main
@@ -879,8 +880,10 @@ class WallDanceApp:
         # P6 the seamless switch (runtime/seamless_switch.py): Apply loads the winner beside the live model on its
         # worker thread; the main loop swaps it in between two frames (MainLoop._tick_pumps -> drain).
         _engine_path = self._swipe_engine_path
+        # in_run (P7 sguard2, G4): a swap made out of RUN ends the switch there -- Apply and Dismiss work in STANDBY
         self.swipe_switch = SeamlessSwitch(processor=lambda: self.processor, live=self._swipe_live_setting,
-                                           engine_path=_engine_path, port=self.models, notify=self._swipe_notify)
+                                           engine_path=_engine_path, port=self.models, notify=self._swipe_notify,
+                                           in_run=lambda: self.system_state == SystemState.RUN)
         # P6 the autonomous swipe (runtime/swipe_background.py): a looker thread, started with a mode that is not
         # off and ended by off; it switches through the seamless switch.  Its second engine loads and goes only
         # where a pause does not show: out of RUN, or on an empty wall in RUN.  Built off, never at the default:
@@ -897,6 +900,7 @@ class WallDanceApp:
         # kept from what the app publishes to the line (``_swipe_line_drawn``)
         self._swipe_shown = ""
         self._swipe_line_said = ""      # ... and the text of the last state that took it (a fault's red line)
+        self._swipe_save_t: Optional[float] = None   # time.monotonic() of the last Save (P7 sguard2, G3)
         self.bus.subscribe(self._swipe_line_drawn)
         # the automatic swipe turned off: a switch asked before (the operator's seamless Apply, an automatic one)
         # and not yet swapped in does not happen -- the key-off build runs none
@@ -3579,6 +3583,7 @@ class WallDanceApp:
                                            f"holds {winner.label})", 5.0, (255, 200, 100)))
             return
         back_to = None        # a slower model: the setting that runs now, the way back once it has switched
+        pressed = time.monotonic()      # a Save after the press wrote the slower model (P7 sguard2, G3)
         if from_bg:
             # judged on another setting, scene or project than the live one, or too old: it goes, nothing switches
             # (the looker would withdraw it at its next look, up to 5 s later -- after a project switch, too late)
@@ -3604,7 +3609,7 @@ class WallDanceApp:
         if seamless_why is None:
             why = self.swipe_bg.request_switch(
                 winner, f"switching to {winner.label} (Apply)",
-                on_done=lambda ok, text: self._swipe_switch_done(ok, text, winner, conf, from_bg, back_to),
+                on_done=lambda ok, text: self._swipe_switch_done(ok, text, winner, conf, from_bg, back_to, pressed),
                 **({"suggestion": True} if from_bg else {}))     # the suggestion's Apply says so: held back there too
             if why:
                 self.bus.publish(api.Toast(f"Swipe Apply: {why}", 5.0, (255, 200, 100)))
@@ -3672,10 +3677,13 @@ class WallDanceApp:
         say(f"[Swipe] applying {winner.label}")
         self.bus.publish(api.SettingsSwipeProgress("applying", f"switching to {winner.label}...", 0.0))
 
-    def _swipe_switch_done(self, ok: bool, text: str, winner, conf, from_bg: bool, back_to=None) -> None:
-        """A seamless Apply ran (loop thread): its first frames went well, or it failed and the old model runs.
+    def _swipe_switch_done(self, ok: bool, text: str, winner, conf, from_bg: bool, back_to=None,
+                           pressed: Optional[float] = None) -> None:
+        """A seamless Apply ran (loop thread): its first frames went well -- or, pressed in STANDBY, it was swapped
+        in there (P7 sguard2, G4: its first frames run at RUN) --, or it failed and the old model runs.
         ``back_to``: the suggestion's winner was measured slower than the setting that ran (``back_to``): its frames
-        are watched now (``BackgroundSwipe.watch_start``), and its line says to Save only after the watch."""
+        are watched now (``BackgroundSwipe.watch_start``: from the first RUN frame), and its line says to Save only
+        after the watch; ``pressed``: when the Apply was pressed (a Save after it wrote the slower model)."""
         if not ok:
             self._sync("combo", "imgsz", str(int(self.settings.imgsz)))
             if self.swipe_switch.fault is None:           # abandoned (the setting changed meanwhile): not a fault
@@ -3698,10 +3706,8 @@ class WallDanceApp:
             # a slower model: its frames are watched for 10 s of RUN, the setting that ran kept loaded beside it --
             # Save only after that (a way back restores what ran; the project is never written by the app)
             from core.config import SWIPE_WATCH_S
-            self.swipe_bg.watch_start(back_to, winner, self._swipe_model_id())
-            self.bus.publish(api.SettingsSwipeProgress(
-                "applied", f"running {winner.label}, the swipe's pick - its frames are checked for "
-                           f"{SWIPE_WATCH_S:.0f} s of RUN, then Save the project to keep it", 1.0))
+            self.swipe_bg.watch_start(back_to, winner, self._swipe_model_id(), since=pressed)
+            self.bus.publish(api.SettingsSwipeProgress("applied", self._swipe_watched_line(winner), 1.0))
             self.bus.publish(api.Toast(f"Running {winner.label} (the swipe's pick) - its frames are checked for "
                                        f"{SWIPE_WATCH_S:.0f} s of RUN, then Save the project to keep it",
                                        6.0, (120, 220, 140)))
@@ -3795,12 +3801,16 @@ class WallDanceApp:
                                        "line", 5.0, (255, 200, 100)))
             return
         self.swipe.dismiss()
+        # P7 sguard2 (G3): during the watch after a slower model's Apply its line stays -- not yet Save
+        watch = getattr(self.swipe_bg, "watch", None)
+        cleared =(api.SettingsSwipeProgress("applied", self._swipe_watched_line(watch.new), 1.0) if watch is not None
+                   else api.SettingsSwipeProgress("dismissed", "dismissed", 0.0))
         if self.swipe_bg.dismiss(not_now=self._swipe_shown == "background", behind=True):
-            self.bus.publish(api.SettingsSwipeProgress("dismissed", "dismissed", 0.0))
+            self.bus.publish(cleared)
             self.bus.publish(api.SettingsSwipeHold(bool(self.swipe_switch.fault) or self.swipe_bg.held()))
             return
         self.swipe_switch.dismiss()
-        self.bus.publish(api.SettingsSwipeProgress("dismissed", "dismissed", 0.0))
+        self.bus.publish(cleared)
         self.bus.publish(api.SettingsSwipeHold(False))       # nothing waits for Dismiss any more
 
     # -- P6 the autonomous swipe ------------------------------------------------------------------------------
@@ -3874,7 +3884,10 @@ class WallDanceApp:
     def _swipe_switch_held(self, req) -> Optional[str]:
         """Why a seamless switch asked earlier must not go on now (``SeamlessSwitch.why_not``: asked before its
         load, before its warm-up, and on the loop thread right before the swap), or None.  The automatic swipe
-        off: Apply is P5's again, and nothing of P6 runs."""
+        off: Apply is P5's again, and nothing of P6 runs -- but the way back after a slower model's frames crossed
+        the floor (P7 sguard2, G2: it returns to what ran; Auto off keeps that model loaded until the watch ends)."""
+        if req is not None and req.get("way_back"):
+            return None
         return "the automatic swipe is off" if self.swipe_bg.mode == "off" else None
 
     def _swipe_bg_busy(self) -> Optional[str]:
@@ -4003,34 +4016,73 @@ class WallDanceApp:
             self.bus.publish(api.SettingsSwipeProgress(
                 "applied", f"running {new.label}, the swipe's pick - Save the project to keep it", 1.0))
 
-    def _swipe_way_back(self, end) -> None:
+    @staticmethod
+    def _swipe_over(end) -> str:
+        """« with x @ 1280 the frames ran over the 15 fps floor (<why>) »: the watch's end in the way back's words."""
+        return (f"with {end['new_c'].label} the frames ran over the {1000.0 / end['floor_ms']:.0f} fps floor "
+                f"({end['why']})")
+
+    def _swipe_watched_line(self, new) -> str:
+        """The line while a slower model's frames are watched: what runs, and not to Save before the watch's end."""
+        from core.config import SWIPE_WATCH_S
+        return (f"running {new.label}, the swipe's pick - its frames are checked for "
+                f"{SWIPE_WATCH_S:.0f} s of RUN, then Save the project to keep it")
+
+    def _swipe_saved(self) -> None:
+        """A Save of the project went (``ConfigManager.on_saved``): when (P7 sguard2, G3 -- a Save between a slower
+        model's Apply and its way back wrote that model: the way back then says to Save again)."""
+        self._swipe_save_t = time.monotonic()
+
+    def _swipe_way_back(self, end, retried: bool = False) -> None:
         """The watched model's frames crossed the floor: back to the model that was running -- held beside it as
         the automatic swipe's second model, so the seamless switch without a load.  A return to what ran, never a
         new choice: no confidence, nothing saved (a Save after it writes what runs).  When it cannot go (that model
-        is no longer loaded beside it, a switch under way): THE swipe fault says so, and what to do."""
+        is no longer loaded beside it, a switch under way): THE swipe fault says so, and what to do.  Never silent
+        (P7 sguard2, G2): Auto set off does not hold it back (``_swipe_switch_held``), and one abandoned by the
+        switch is asked once more (``retried``), then said as a fault (``_swipe_way_back_done``)."""
         new, back = end["new_c"], end["back_to_c"]
-        over = (f"with {new.label} the frames ran over the {1000.0 / end['floor_ms']:.0f} fps floor "
-                f"({end['why']})")
-        say(f"[SwipeAuto] {over}: going back to {back.label}")
+        over = self._swipe_over(end)
+        say(f"[SwipeAuto] {over}: going back to {back.label}" + (" (asked again)" if retried else ""))
         why = (None if self.swipe_bg.holds(back) else f"{back.label} is no longer loaded beside it") or \
             self.swipe_switch.busy()
         if why is None:
             why = self.swipe_bg.request_switch(
-                back, f"back to {back.label} ({over})", todo=WAY_BACK_TODO,
-                on_done=lambda ok, text: self._swipe_way_back_done(ok, text, back, new, over))
+                back, f"back to {back.label} ({over})", todo=WAY_BACK_TODO, way_back=True,
+                on_done=lambda ok, text: self._swipe_way_back_done(ok, text, end, retried))
         if why:
             self.swipe_switch.fail(f"{over} and going back to {back.label} failed before it began ({why}): "
                                    f"{new.label} still runs - {WAY_BACK_TODO}")
 
-    def _swipe_way_back_done(self, ok: bool, text: str, back, new, over: str) -> None:
-        """The way back ran (loop thread).  Failed: the switch's fault says it, with the way back's instruction
-        (``WAY_BACK_TODO``); overtaken by a load: nothing to say (another setting runs)."""
+    def _swipe_way_back_done(self, ok: bool, text: str, end, retried: bool = False) -> None:
+        """The way back ran (the loop thread; its abandon before the swap: the switch's worker).  Failed: the
+        switch's fault says it, with the way back's instruction (``WAY_BACK_TODO``); overtaken by a load: nothing
+        to say (another setting runs).  P7 sguard2 (G2): abandoned by the switch without a fault -- the live setting
+        moved between its request and the swap (a cell excluded, the ROI, an enhancement dial, a stale plate) --
+        while the slower model still runs: asked once more, and if that one does not happen either, THE swipe fault
+        says so (never a silent « then Save » line over a model that runs over the floor).  Done: the line and a
+        toast say so -- « Save the project again » when a Save since the Apply wrote the slower model (G3)."""
+        new, back = end["new_c"], end["back_to_c"]
+        over = self._swipe_over(end)
         if not ok:
+            if self.swipe_switch.fault is not None or self._swipe_model_id() != end.get("model_id"):
+                return
+            why = text.split(": ", 1)[1] if text.startswith("not switched to ") and ": " in text else text
+            if not retried:
+                say(f"[SwipeAuto] the way back to {back.label} did not happen ({why}): asked once more")
+                self._swipe_way_back(end, retried=True)
+                return
+            self.swipe_switch.fail(f"{over} and going back to {back.label} failed before it began ({why}): "
+                                   f"{new.label} still runs - {WAY_BACK_TODO}")
             return
         self._sync("combo", "imgsz", str(int(back.imgsz)))
-        say(f"[Swipe] back to {back.label}: {over}")
-        self.bus.publish(api.SettingsSwipeProgress("applied", f"back to {back.label}: {over} - nothing to do", 1.0))
-        self.bus.publish(api.Toast(f"back to {back.label}: {over} - nothing to do", 8.0, (255, 200, 100)))
+        since = end.get("since")
+        saved = self._swipe_save_t is not None and since is not None and self._swipe_save_t >= float(since)
+        # the project file still holds the slower model after a Save since the Apply: Save again (it writes what runs)
+        said = (f"back to {back.label}: {over} - Save the project again (it was saved with {new.label})" if saved else
+                f"back to {back.label}: {over} - nothing to do")
+        say(f"[Swipe] {said}")
+        self.bus.publish(api.SettingsSwipeProgress("applied", said, 1.0))
+        self.bus.publish(api.Toast(said, 8.0, (255, 200, 100)))
 
     def _swipe_set_confidence(self, conf: float) -> None:
         """The recommended confidence is the winner model's own calibrated seed: it becomes the Drops/Ghosts

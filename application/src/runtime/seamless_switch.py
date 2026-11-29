@@ -341,8 +341,13 @@ class SeamlessSwitch:
                  notify: Callable[[str, Dict[str, Any]], None] = lambda kind, payload: None,
                  runner_factory: Callable[[Any], Any] = _runner_factory,
                  engine_exists: Callable[[str], bool] = os.path.exists, engine_lock=None,
-                 period_s: float = 1.0, probation_frames: int = 3, size_change: bool = SIZE_CHANGE_SEAMLESS):
+                 period_s: float = 1.0, probation_frames: int = 3, size_change: bool = SIZE_CHANGE_SEAMLESS,
+                 in_run: Optional[Callable[[], bool]] = None):
         self.processor = processor
+        # P7 sguard2 (G4): the show runs frames now (the app: RUN).  A swap made out of RUN (STANDBY runs no network
+        # pass) ends the switch at once (``_park``) -- its first live frames, at RUN, still put the old model back
+        # if they fail.  None: never parked (every swap waits for its first frames, as before)
+        self.in_run = in_run
         self.size_change = bool(size_change)     # another input size switched between two frames (gate a: off)
         self.live = live
         self.engine_path = engine_path
@@ -384,6 +389,9 @@ class SeamlessSwitch:
         self._want: Optional[Dict[str, Any]] = None       # asked, for the worker
         self._request: Optional[Dict[str, Any]] = None    # prepared, for the loop
         self._probation: Optional[Dict[str, Any]] = None  # swapped in, its first frames not yet run
+        # swapped in out of RUN and ended there (``_park``): its first live frames are still to run at RUN, the
+        # processor's own probation in place -- nothing is freed meanwhile (the old model may come back)
+        self._parked: Optional[Dict[str, Any]] = None
         self._drop: List[Tuple[Any, Any]] = []            # models to free on the worker, after a live frame
         self._model_seen: Optional[Tuple[int, float]] = None
         self._stop = threading.Event()
@@ -498,7 +506,7 @@ class SeamlessSwitch:
             return False
         proc = self.processor()
         if self.live() is None or self._request is not None or self._probation is not None \
-                or not self.ran_a_frame(proc):
+                or self._parked is not None or not self.ran_a_frame(proc):
             return False
         with self.engine_lock:
             # right after the END of the loop's next live frame, its OSC out (a TensorRT destructor holds the GIL
@@ -606,12 +614,13 @@ class SeamlessSwitch:
 
     def request(self, winner: Candidate, text: str, on_done: Optional[Callable[[bool, str], None]] = None, *,
                 prepared: Optional[Prepared] = None, auto: bool = False,
-                todo: Optional[str] = None) -> Optional[str]:
+                todo: Optional[str] = None, way_back: bool = False) -> Optional[str]:
         """Ask for the switch (the operator's Apply on the loop thread, the automatic swipe on its own; nothing
         here waits).  ``on_done(ok, text)`` runs on the loop thread once the switched-in model has run its first
         frames, or once the switch failed or was abandoned.  None when under way, else why not.  ``todo``: the one
         thing to do its failure says, when it is not the Apply's « keep the current setting » (the way back after
-        a slower model ran over the floor: the current setting is the one to leave)."""
+        a slower model ran over the floor: the current setting is the one to leave); ``way_back``: that way back
+        itself, for ``why_not`` (P7 sguard2: Auto set off does not hold it back -- it returns to what ran)."""
         with self._ask_lock:
             live = self.live()
             why = (self.can_switch(winner) if prepared is None else
@@ -620,7 +629,7 @@ class SeamlessSwitch:
                 return why
             self._underway = self._want = {"winner": winner, "text": text, "live_key": live.key,
                                            "on_done": on_done, "prepared": prepared, "auto": bool(auto),
-                                           "todo": todo, "ticket": object()}
+                                           "todo": todo, "way_back": bool(way_back), "ticket": object()}
             self.state = "loading"
         self.start()
         self._wake.set()
@@ -632,6 +641,8 @@ class SeamlessSwitch:
         First, a probation that a model load overtook ends here (``_superseded``)."""
         if self._probation is not None:
             self._superseded()
+        if self._parked is not None:
+            self._parked_check()
         req = self._request
         if req is None:
             return False
@@ -659,7 +670,10 @@ class SeamlessSwitch:
                 self._swap_failed(req, exc, failed_pair)
 
             def ok() -> None:
-                self._swap_ok(req)
+                if req.get("parked"):
+                    self._parked_ran(req)       # ended at the swap (out of RUN): its first frames ran well now
+                else:
+                    self._swap_ok(req)
             try:
                 old_pair = tuple(self.port.swap_live(prep.model, prep.runner, new_cand, on_fail=failed, on_ok=ok))
             except Exception as exc:  # noqa: BLE001 - the port put the old model back
@@ -683,9 +697,64 @@ class SeamlessSwitch:
                                             size_change=(int(old_cand.imgsz), old_cand.shape)
                                             != (int(new_cand.imgsz), new_cand.shape))
             say(f"[Switch] {old_cand.label} -> {new_cand.label} at {take_t:.1f} s ({req['text']})")
+            if not self._runs_frames():
+                self._park(req)
             return True
         finally:
             self.guard.release()
+
+    # ------------------------------------------------------------------ a swap out of RUN (P7 sguard2, G4)
+    def _runs_frames(self) -> bool:
+        """The show runs frames now (``in_run``; none given, or it raises: yes -- the switch waits for them)."""
+        if self.in_run is None:
+            return True
+        try:
+            return bool(self.in_run())
+        except Exception:  # noqa: BLE001
+            return True
+
+    def _park(self, req: Dict[str, Any]) -> None:
+        """On the loop thread, right after a swap made out of RUN: no frame runs there (STANDBY), so its first frames
+        would wait for RUN, the switch busy meanwhile -- refusing every Apply and Dismiss in STANDBY.  The switch
+        ends here as if its first frames had run (``_swap_ok``: its outcome said, another switch may be asked); the
+        warm-up already ran it once at that input.  The processor's own probation stays: at RUN a failing first
+        frame still puts the old model back (``_swap_failed``: THE swipe fault says it); nothing the switch holds is
+        freed before those frames ran (``_parked``)."""
+        req["parked"] = True
+        self._parked = req
+        if self.last_switch is not None:
+            self.last_switch["parked"] = True
+        self._record("parked", new=req["new"].label)
+        say(f"[Switch] {req['new'].label} swapped in out of RUN: the switch ends now, its first live frames run at "
+            f"RUN ({req['old'].label} back if they fail)")
+        self._swap_ok(req)
+
+    def _parked_ran(self, req: Dict[str, Any]) -> None:
+        """The first live frames of a switch ended out of RUN ran well (at RUN): what it held may be freed now."""
+        if self._parked is req:
+            self._parked = None
+        if self.last_switch is not None and self.last_switch.get("new") == req["new"].label:
+            self.last_switch["ran"] = True
+        self._record("ran", new=req["new"].label)
+        say(f"[Switch] {req['new'].label} ran its first live frames")
+        self._wake.set()
+
+    def _parked_check(self) -> None:
+        """On the loop thread, each tick: is the model a switch ended out of RUN still the processor's?  A model load
+        or another switch may replace it before its first frames ran: the processor forgets that probation (in
+        STANDBY no frame comes to drop it -- it holds the old model), the switched-in model joins the models to free
+        (where it is safe; a later switch may hold it too: a reference less), and what the switch held may go."""
+        req = self._parked
+        prep = req["prepared"]
+        proc = self.processor()
+        if getattr(proc, "model", None) is prep.model:
+            return                             # still live: its first RUN frames decide
+        forget = getattr(proc, "end_probation", None)
+        if forget is not None:
+            forget(prep.model)
+        self.release((prep.model, prep.runner))        # freed where it is safe, as a superseded probation's
+        self._parked = None
+        self._record("parked-over", new=req["new"].label)
 
     def _superseded(self) -> None:
         """On the loop thread: is the model on probation still the processor's?  A model load (the operator changed
@@ -740,8 +809,12 @@ class SeamlessSwitch:
 
     def _swap_failed(self, req: Dict[str, Any], exc: BaseException, failed_pair=None) -> None:
         """On the loop thread, from the processor: the old model (and input) already took the frame back.  The old
-        live model -- queued to be freed, or kept by the caller -- is live again: it leaves both."""
-        self._probation = None
+        live model -- queued to be freed, or kept by the caller -- is live again: it leaves both.  A switch ended out
+        of RUN (``_park``) fails here too, at its first RUN frames."""
+        if self._probation is req:
+            self._probation = None
+        if self._parked is req:
+            self._parked = None
         old_pair = req.get("old_pair")
         try:
             self.port.restore_live(req["old"])
@@ -878,4 +951,5 @@ class SeamlessSwitch:
         return {"state": self.state, "fault": None if self.fault is None else str(self.fault),
                 "fault_detail": getattr(self.fault, "detail", None), "last_fault": self.last_fault,
                 "last_switch": self.last_switch,
-                "waiting_to_free": len(self._drop)}
+                "waiting_to_free": len(self._drop),
+                "first_frames_at_run": self._parked["new"].label if self._parked is not None else None}

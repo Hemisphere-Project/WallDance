@@ -88,6 +88,7 @@ class ConfigManager:
         start_clean: Optional[Callable[[], None]] = None,
         camera_not_live: Optional[Callable[[], None]] = None,
         set_swipe_auto: Optional[Callable[[str], None]] = None,
+        on_saved: Optional[Callable[[], None]] = None,
     ) -> None:
         self.models = models
         self.cameras = cameras
@@ -108,6 +109,8 @@ class ConfigManager:
         self.camera_not_live = camera_not_live
         # P6: the app's door to the automatic swipe's mode, for a new project (_cb_project_blank)
         self.set_swipe_auto = set_swipe_auto
+        # P7 sguard2: the app told of each Save of the project (a Save during a slower model's watch wrote it)
+        self.on_saved = on_saved
 
         self.config_store = ConfigStore()
         self._current_project = "default"
@@ -428,6 +431,11 @@ class ConfigManager:
             return
         if filepath:
             self.current_config_path = filepath
+        if self.on_saved is not None:
+            try:
+                self.on_saved()
+            except Exception as e:  # noqa: BLE001 - the save itself went
+                print(f"[Config] save hook failed: {type(e).__name__}: {e}")
         new_project = sanitize_project_name(project_name)
         # Only switch recorder project if the name actually changed
         # (avoids stopping playback when saving to the same project)
