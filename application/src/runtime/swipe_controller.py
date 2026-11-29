@@ -317,8 +317,10 @@ class SwipeController:
                  rerun_live: bool = False, referee: Optional[RefereeReport] = None,
                  poll_s: float = 0.25,
                  engine_exists: Callable[[str], bool] = os.path.exists,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 fitted: Callable[[], Optional[Dict[str, Tuple[int, int]]]] = lambda: None):
         self.processor = processor
+        self.fitted = fitted        # #t-070 F2c: model -> the input fitted to the zone (read at start, main thread)
         self.live = live
         self.engine_path = engine_path
         self.plate_ready = plate_ready
@@ -397,7 +399,12 @@ class SwipeController:
             self.outcome, self.outcome_live, self.applied = None, live, None
             self.fault, self.dismissed, self.fault_recovered = None, False, False
             self.state, self.text, self.progress = COLLECTING, "collecting frames", 0.0
-            self._thread = threading.Thread(target=self._work, args=(live,), name="SettingsSwipe",
+            try:
+                fitted = dict(self.fitted() or {})
+            except Exception as exc:  # noqa: BLE001 - no fitted input: the planner's own rule
+                say(f"[Swipe] no fitted input ({type(exc).__name__}: {exc})")
+                fitted = {}
+            self._thread = threading.Thread(target=self._work, args=(live, fitted), name="SettingsSwipe",
                                             daemon=True)
             self._thread.start()
             return None
@@ -437,7 +444,7 @@ class SwipeController:
             return None
         return make_pacer(proc, self.pace_s, self._cancel)
 
-    def _work(self, live0: LiveSetting) -> None:
+    def _work(self, live0: LiveSetting, fitted: Optional[Dict[str, Tuple[int, int]]] = None) -> None:
         try:
             install_capture_guards()
             proc = self.processor()
@@ -487,7 +494,8 @@ class SwipeController:
                 exclusion = None
             plan = plan_candidates(live0.candidate, roi_w, roi_h,
                                    lambda c: self.engine_exists(self.engine_path(c)),
-                                   models=self.models, dancer_net_px=self._dancer_net_px(proc))
+                                   models=self.models, dancer_net_px=self._dancer_net_px(proc),
+                                   fitted=fitted or None)
             if live0.candidate not in plan.candidates:
                 return self._end(ERROR, f"the live setting's engine {live0.candidate.engine_file} is missing")
             runner = self.runner_factory(inp, proc)

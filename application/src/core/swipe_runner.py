@@ -45,7 +45,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass, field, fields, is_dataclass
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -96,7 +96,7 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
                     engine_exists: Callable[[Candidate], bool], *,
                     models: Sequence[str] = SWIPE_MODELS, rects: Sequence[Shape] = RECT_PRESETS,
                     dancer_net_px: Optional[float] = None, only: Optional[Iterable[Candidate]] = None,
-                    all_sizes: bool = False) -> CandidatePlan:
+                    all_sizes: bool = False, fitted: Optional[Mapping[str, Shape]] = None) -> CandidatePlan:
     """The swipe chooses the MODEL; the dancer's height in the network chooses the input size (26/11: the
     height picks the size, the scene the model).  ``dancer_net_px`` = her height at the live input (the
     « dancer size » readiness row's figure); unknown counts as small.
@@ -111,13 +111,24 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
 
     The live setting is first and always run.  A missing engine is never built: the next smaller input of
     that model is taken, and the result says so.  ``only`` (the driver's --candidates) and ``all_sizes``
-    (every model x every suitable size, for diagnostics) bypass the rule."""
+    (every model x every suitable size, for diagnostics) bypass the rule.
+
+    #t-070 F2c: ``fitted`` = model -> the input fitted to the zone on this machine ((height, width),
+    ``core.fit_input``): under 200 px, a model whose fitted input has an engine (``engine_exists``: the static
+    engine, else the dynamic one) is tried there instead of at its largest input -- the height picks the size,
+    the machine caps it; a model whose fitted input has none keeps the rule above."""
     sizes: List[Tuple[int, Optional[Shape]]] = [(int(current.imgsz), None)]
     if roi_w > 0 and roi_h > 0:
         for r in rects:
             if pick_shape(roi_w, roi_h, [tuple(r)]) is not None:
                 sizes.append((int(current.imgsz), (int(r[0]), int(r[1]))))
     every = [Candidate(m, sz, sh) for m in models for sz, sh in sizes]
+    fit_c: Dict[str, Candidate] = {}
+    for m, sh in (fitted or {}).items():
+        if m in models and sh:
+            fit_c[m] = Candidate(m, int(current.imgsz), (int(sh[0]), int(sh[1])))
+            if fit_c[m] not in every:
+                every.append(fit_c[m])
     cur_scale = candidate_scale(current, roi_w, roi_h)
     h = float(dancer_net_px) if dancer_net_px else None
 
@@ -150,8 +161,16 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
                                   "the input size no longer matters")
         else:
             wanted = []
+            fit_tried: Dict[str, Candidate] = {}
             for m in models:
-                by_size = sorted((c for c in every if c.model == m),
+                fc = fit_c.get(m)
+                if fc is not None:
+                    if fc == current or engine_exists(fc):
+                        wanted.append(fc)
+                        fit_tried[m] = fc
+                        continue
+                    reasons[fc] = "no engine on this machine for the input fitted to the zone"
+                by_size = sorted((c for c in every if c.model == m and c != fc),
                                  key=lambda c: -candidate_scale(c, roi_w, roi_h))
                 for c in by_size:
                     if c == current or engine_exists(c):
@@ -161,7 +180,10 @@ def plan_candidates(current: Candidate, roi_w: int, roi_h: int,
             for c in every + others:
                 if c != current and c not in wanted and c not in reasons:
                     hc = h_at(c)
-                    if hc is None:
+                    if c.model in fit_tried:
+                        fs = fit_tried[c.model].shape
+                        reasons[c] = f"the input fitted to the zone ({fs[0]} x {fs[1]}) is tried"
+                    elif hc is None:
                         reasons[c] = "the dancer's height is not measured: only the largest inputs are tried"
                     elif (c.imgsz, c.shape) == (current.imgsz, current.shape):
                         reasons[c] = (f"the dancer is only {hc:.0f} px tall there" if hc < SMALL_NET_PX else
