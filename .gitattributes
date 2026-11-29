@@ -1,0 +1,3 @@
+# cmd.exe looks for goto / call labels by scanning the file: with LF-only line endings that search can miss a label
+# (#t-070 fitfix). Every checkout and git archive writes batch files with CRLF; the repository keeps them normalised.
+*.bat text eol=crlf

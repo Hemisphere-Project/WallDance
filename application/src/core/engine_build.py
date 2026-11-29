@@ -288,6 +288,10 @@ def build_dynamic_engine(model: str, models_dir: str, *, profile: Profile = DEFA
     import ultralytics
     from ultralytics import YOLO
     major = int(trt.__version__.split(".", 1)[0])
+    if major >= 11:
+        # #t-070 fitfix: TensorRT 11's FP16 route needs ModelOpt AutoCast and, at its import, onnxruntime (the laptop's
+        # venv: nvidia-modelopt 0.44.0 [onnx]) -- fail here, before minutes of ONNX export, not after
+        from modelopt.onnx import autocast  # noqa: F401
     engine_path = os.path.join(out_dir, dyn_engine_name(base))
     sidecar_path = os.path.join(out_dir, dyn_sidecar_name(base))
     t0 = time.time()
