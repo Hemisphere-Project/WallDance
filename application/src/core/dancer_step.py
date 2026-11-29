@@ -644,7 +644,11 @@ class DancerBand:
                  if b is not None or (g is not None and body_sized(g * k, ref))]
         return float(statistics.median(v)) if v else None
 
-    def state(self, now: Optional[float] = None, where: str = "", larger: str = "") -> BandState:
+    def state(self, now: Optional[float] = None, where: str = "", larger: str = "",
+              fitted: Optional[str] = None, fitted_smaller: str = "") -> BandState:
+        """``larger``: the larger built input (``larger_input``), named when ``fitted`` is None.  #t-070 F2b:
+        ``fitted`` is the input fitted to the zone, worded (``core.fit_input.fitted_tip``) -- "" when it shows her
+        no larger: the band then names nothing but the ROI; ``fitted_smaller`` the same for the « large » note."""
         if now is not None:
             while self._s and now - self._s[0][0] > self.window_s:
                 self._s.popleft()
@@ -656,10 +660,14 @@ class DancerBand:
         at = f" at {where}" if where else ""
         self._warn = h < self.warn_px - self.hyst_px or (self._warn and h < self.warn_px)
         if self._warn:
-            tip = f"use the larger one ({larger})" if larger else "narrow the ROI to the dancers' area"
+            if fitted is not None:
+                tip = fitted or "narrow the ROI to the dancers' area"
+            else:
+                tip = f"use the larger one ({larger})" if larger else "narrow the ROI to the dancers' area"
             return BandState("warn", h, n, f"dancer ~{h:.0f} px{at}: too small for this input - {tip}")
         if h > self.note_px:
-            return BandState("note", h, n, f"dancer ~{h:.0f} px{at}: large - a smaller input would do")
+            return BandState("note", h, n, f"dancer ~{h:.0f} px{at}: large - "
+                                           + (fitted_smaller or "a smaller input would do"))
         return BandState("ok", h, n, f"dancer ~{h:.0f} px{at}")
 
 

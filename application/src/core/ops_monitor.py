@@ -345,7 +345,7 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
                       target_px: float = 100.0, sizes: Tuple[int, ...] = (960, 1280, 1536),
                       now: Optional[float] = None, max_age_s: float = 1800.0,
                       shape: Optional[Tuple[int, int]] = None, roi_w: int = 0, roi_h: int = 0,
-                      not_measured: Optional[str] = None) -> CheckResult:
+                      not_measured: Optional[str] = None, fitted: Optional[str] = None) -> CheckResult:
     """The dancers' height in YOLO's input (D29; Calib2's image-size rule without the dancers pass).
 
     ``measured`` = FrameProcessor.dancer_height (median px of the confident full skeletons, samples, wall
@@ -354,7 +354,11 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
     size, and the smallest image size that would (1920 is too slow on the show laptop).
 
     P4 (Plan Cordée rev 2): ``shape`` is the rectangle the network runs (P1), None for the square; with the
-    ROI's size, a square that leaves the dancer small names the rectangle that would bring her up first."""
+    ROI's size, a square that leaves the dancer small names the rectangle that would bring her up first.
+
+    #t-070 F2b: ``fitted`` is the input fitted to the zone, worded (``core.fit_input.fitted_tip``): given, it is the
+    one input named (no built rectangle, no larger square) -- "" when it shows her no larger, and the row then names
+    the ROI alone.  None: no proposal (no zone), the rule above."""
     import time as _time
     from core.input_shape import letterbox_scale, pick_shape, shape_str
     now = _time.time() if now is None else now
@@ -367,6 +371,12 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
     detail = f"dancers ~{h:.0f} px -> ~{net:.0f} px in YOLO's input at {where}"
     if net >= target_px:
         return CheckResult("dancer size", "ok", detail)
+    if fitted is not None:
+        tips = [fitted] if fitted else []
+        tips.append(f"{'or ' if tips else ''}narrow the ROI to the dancers' area"
+                    + (f" ({roi_w}x{roi_h} now)" if roi_w > 0 and roi_h > 0 else ""))
+        return CheckResult("dancer size", "warn", f"{detail}, below the ~{target_px:.0f} px YOLO needs: "
+                           + "; ".join(tips))
     tips = []
     if not shape and roi_w > 0 and roi_h > 0:
         rect = pick_shape(roi_w, roi_h)
