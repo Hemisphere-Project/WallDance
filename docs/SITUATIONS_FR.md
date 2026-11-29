@@ -127,7 +127,7 @@ Un soir normal, la ligne `references` du bilan finit par `runs yolo11l-pose @ 19
 2. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 3. Personne sur le mur.
 4. `2 Calibrate` → `CALIBRATE`. Attendre 20 à 30 s, mur vide. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-5. La carte `Scene Calibration` : `Save to project`. <!-- application/src/gui.py:3142 «Scene Calibration» ; application/src/gui.py:3162 «Save to project» -->
+5. La carte `Scene Calibration` : `Save to project`. <!-- application/src/gui.py:3144 «Scene Calibration» ; application/src/gui.py:3164 «Save to project» -->
 6. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire les étapes à la pause. (Le guide, partie « Entre deux pièces », dit aussi comment faire avec la prise de 15 s du mur vide de cet éclairage.)
@@ -221,7 +221,7 @@ Pendant une pièce, le mur n'est jamais vide : noter l'heure, continuer, faire l
 
 Pendant une pièce : noter l'heure, continuer, le faire à la pause.
 
-**Le même piège à `CALIBRATE`.** Une personne debout dans des cases masquées n'arrête pas `CALIBRATE` : il règle tout avec elle dans l'image (au banc : `Kept gamma 0.80 / CLAHE 1.5`, `Person height: 57 px  (measured from 31 detections)`, mesuré sur elle). Après avoir corrigé le masque : mur vide, `CALIBRATE` à nouveau, `Save to project`. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/empty_wall.py:228 «Kept gamma » ; application/src/core/calibration.py:750 «Person height:» ; application/src/gui.py:3162 «Save to project» -->
+**Le même piège à `CALIBRATE`.** Une personne debout dans des cases masquées n'arrête pas `CALIBRATE` : il règle tout avec elle dans l'image (au banc : `Kept gamma 0.80 / CLAHE 1.5`, `Person height: 57 px  (measured from 31 detections)`, mesuré sur elle). Après avoir corrigé le masque : mur vide, `CALIBRATE` à nouveau, `Save to project`. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/empty_wall.py:228 «Kept gamma » ; application/src/core/calibration.py:750 «Person height:» ; application/src/gui.py:3164 «Save to project» -->
 
 **Une fois réglé**
 
@@ -252,7 +252,7 @@ Si on ne fait rien : une danseuse sans point toute la pièce (sur deux danseuses
 
 1. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 2. `1 Rig` → `Region of Interest` : double-cliquer l'image, tirer un rectangle autour de tout le mur dansé, avec une marge ; double-cliquer à nouveau. <!-- application/src/gui_builder.py:643 «1 Rig» ; application/src/gui_builder.py:2089 «Region of Interest» -->
-3. Personne sur le mur : `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
+3. Personne sur le mur : `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
 4. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 Pendant une pièce : noter l'heure, continuer, le faire à la pause.
@@ -332,7 +332,7 @@ Si on ne fait rien : une danseuse sans point (50 % du temps avec un point, sur d
 **Faire** — avant le spectacle seulement :
 
 1. Si on peut : reculer le projecteur IR du mur, ou ouvrir son faisceau.
-2. Puis, mur vide : `2 Calibrate` → `CALIBRATE`, `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
+2. Puis, mur vide : `2 Calibrate` → `CALIBRATE`, `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
 3. Si le projecteur ne peut pas bouger : **continuer**, tant que la ligne de santé est verte et que `Dancers:` compte juste. <!-- application/src/gui_builder.py:567 «Dancers:» -->
 
 Pendant une pièce : ne rien faire.
@@ -360,7 +360,7 @@ Pendant une pièce : ne rien faire.
 
 1. Faire sortir tout le monde du mur.
 2. `2 Calibrate` → `CALIBRATE` à nouveau (20 à 30 s). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-3. La carte `Scene Calibration` : `Save to project`. <!-- application/src/gui.py:3142 «Scene Calibration» ; application/src/gui.py:3162 «Save to project» -->
+3. La carte `Scene Calibration` : `Save to project`. <!-- application/src/gui.py:3144 «Scene Calibration» ; application/src/gui.py:3164 «Save to project» -->
 
 **Une fois réglé**
 
@@ -384,7 +384,7 @@ Pendant une pièce : ne rien faire.
 
 1. Si on peut : enlever l'objet. Sinon : `1 Rig` → `Exclusion Mask` → `Edit`, cliquer **seulement** les cases de l'objet (elles deviennent rouges), `Edit` à nouveau. <!-- application/src/gui_builder.py:643 «1 Rig» ; application/src/gui_builder.py:2043 «Exclusion Mask» ; application/src/gui_builder.py:2050 «Edit» -->
 2. `Ctrl+S`. <!-- application/src/gui_builder.py:396 «Ctrl+S» -->
-3. `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
+3. `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
 
 Attention : une danseuse qui danse plus tard sur ces cases n'aura pas de point (n° 4). Masquer le moins possible.
 
@@ -392,7 +392,7 @@ Attention : une danseuse qui danse plus tard sur ces cases n'aura pas de point (
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/calibrate_with_dancer_apres.jpg" width="45%" alt="Après : la carte Scene Calibration (celle du n° 9 : ses chiffres changent d'un mur à l'autre)"><figcaption style="font-size: 0.9em; color: #444;">Après : la carte Scene Calibration (celle du n° 9 : ses chiffres changent d'un mur à l'autre)</figcaption></figure>
 
-- La carte `Scene Calibration`, avec par exemple `Kept gamma 1.42 / CLAHE 2.5`. <!-- application/src/gui.py:3142 «Scene Calibration» ; application/src/core/empty_wall.py:228 «Kept gamma » -->
+- La carte `Scene Calibration`, avec par exemple `Kept gamma 1.42 / CLAHE 2.5`. <!-- application/src/gui.py:3144 «Scene Calibration» ; application/src/core/empty_wall.py:228 «Kept gamma » -->
 
 <div style="break-before: page"></div>
 
@@ -415,7 +415,7 @@ Attention : une danseuse qui danse plus tard sur ces cases n'aura pas de point (
 1. Si quelqu'un tient les visuels, le prévenir : les points s'arrêtent 30 s.
 2. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 3. Personne sur le mur : `2 Calibrate` → `CALIBRATE` (20 à 30 s). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-4. `Save to project`. <!-- application/src/gui.py:3162 «Save to project» -->
+4. `Save to project`. <!-- application/src/gui.py:3164 «Save to project» -->
 5. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 Pendant une pièce : noter l'heure, continuer.
@@ -445,7 +445,7 @@ Pendant une pièce : noter l'heure, continuer.
 1. Si quelqu'un tient les visuels, le prévenir : les points s'arrêtent 30 s.
 2. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 3. Personne sur le mur : `2 Calibrate` → `CALIBRATE` (20 à 30 s). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-4. `Save to project`. <!-- application/src/gui.py:3162 «Save to project» -->
+4. `Save to project`. <!-- application/src/gui.py:3164 «Save to project» -->
 5. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 Pendant une pièce : noter l'heure, continuer.
@@ -501,11 +501,11 @@ Pendant une pièce : noter l'heure, continuer.
 **Faire** — à l'échauffement :
 
 1. Danseuses sur le mur depuis 2 min 30, en `RUN` : `2 Calibrate` → `Try other settings`. Le spectacle continue. <!-- application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:941 «Try other settings» -->
-2. Depuis « x » à 1280, sur la zone haute de la façade, l'essai compare aussi les entrées 1920 x 1056 des deux modèles (leurs moteurs sont sur le portable). Il propose un autre réglage, par exemple `l @ 1920 x 1056 covers … % of the dancers, …` (ou le modèle « x » à 1920 x 1056 : les mêmes gestes), avec le bouton `Apply l @ 1920 x 1056 (STANDBY: a few seconds without tracking)` : une autre taille d'entrée, l'app doit recharger le modèle, quelques secondes sans suivi. En `RUN`, elle refuse et rien ne change : `Apply: stop the show first - this Apply reloads the model (another input size), a few seconds without tracking`. Donc : `3 Live` → `STANDBY`, cliquer ce bouton, attendre `Running l @ 1920 x 1056 (the swipe's pick) - Save the project to keep it`, puis `RUN`. Enfin `Ctrl+S`. <!-- application/src/core/swipe.py:512 « covers » ; application/src/core/swipe.py:512 « % of the dancers, » ; application/src/app.py:3501 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3581 «Apply: stop the show first - this Apply reloads the model » ; application/src/runtime/seamless_switch.py:604 «another input size» ; application/src/app.py:3582 «), a few seconds without tracking» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3694 «(the swipe's pick) - Save the project to keep it» ; application/src/gui_builder.py:396 «Ctrl+S» -->
-3. Un bouton sans `(STANDBY …)`, `Apply …` (la même taille d'entrée, l'autre modèle) : le cliquer en `RUN`. L'app change de modèle entre deux images, **le spectacle continue**. Puis `Ctrl+S`. <!-- application/src/app.py:3501 «(STANDBY» ; application/src/app.py:3497 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+2. Depuis « x » à 1280, sur la zone haute de la façade, l'essai compare aussi les entrées 1920 x 1056 des deux modèles (leurs moteurs sont sur le portable). Il propose un autre réglage, par exemple `l @ 1920 x 1056 covers … % of the dancers, …` (ou le modèle « x » à 1920 x 1056 : les mêmes gestes), avec le bouton `Apply l @ 1920 x 1056 (STANDBY: a few seconds without tracking)` : une autre taille d'entrée, l'app doit recharger le modèle, quelques secondes sans suivi. En `RUN`, elle refuse et rien ne change : `Apply: stop the show first - this Apply reloads the model (another input size), a few seconds without tracking`. Donc : `3 Live` → `STANDBY`, cliquer ce bouton, attendre `Running l @ 1920 x 1056 (the swipe's pick) - Save the project to keep it`, puis `RUN`. Enfin `Ctrl+S`. <!-- application/src/core/swipe.py:512 « covers » ; application/src/core/swipe.py:512 « % of the dancers, » ; application/src/app.py:3502 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3617 «Apply: stop the show first - this Apply reloads the model » ; application/src/runtime/seamless_switch.py:604 «another input size» ; application/src/app.py:3618 «), a few seconds without tracking» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3711 «(the swipe's pick) - Save the project to keep it» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+3. Un bouton sans `(STANDBY …)`, `Apply …` (la même taille d'entrée, l'autre modèle) : le cliquer en `RUN`. L'app change de modèle entre deux images, **le spectacle continue**. Puis `Ctrl+S`. <!-- application/src/app.py:3502 «(STANDBY» ; application/src/app.py:3498 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:396 «Ctrl+S» -->
 4. Il dit `keep …`, ou on n'a pas le temps : noter l'heure et la ligne `references`, continuer. L'app suit quand même, moins bien. <!-- application/src/core/swipe.py:493 «keep » ; application/src/core/ops_monitor.py:1684 «references» -->
 
-Pendant une pièce : noter l'heure, continuer. À la pause, le verdict vaut encore 30 min : les mêmes gestes ; plus vieux, l'app répond `Swipe Apply: the swipe is … min old: run it again` : noter l'heure, continuer, refaire l'essai au prochain échauffement. <!-- application/src/app.py:3588 «Swipe Apply: » ; application/src/runtime/swipe_controller.py:610 «the swipe is » ; application/src/runtime/swipe_controller.py:610 « min old: run it again» -->
+Pendant une pièce : noter l'heure, continuer. À la pause, le verdict vaut encore 30 min : les mêmes gestes ; plus vieux, l'app répond `Swipe Apply: the swipe is … min old: run it again` : noter l'heure, continuer, refaire l'essai au prochain échauffement. <!-- application/src/app.py:3592 «Swipe Apply: » ; application/src/runtime/swipe_controller.py:614 «the swipe is » ; application/src/runtime/swipe_controller.py:614 « min old: run it again» -->
 
 ### La taille du danseur { #dancer_too_small }
 
@@ -562,7 +562,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 1. Une seule danseuse sur le mur, tout le corps éclairé, immobile, au plus loin de la caméra.
 2. `2 Calibrate` → `A DANCER, 10 s` à nouveau. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:990 «A DANCER, 10 s» -->
-3. Sur sa carte : `Keep and save`. <!-- application/src/gui.py:991 «Keep and save» -->
+3. Sur sa carte : `Keep and save`. <!-- application/src/gui.py:993 «Keep and save» -->
 
 **Une fois réglé**
 
@@ -586,7 +586,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 1. Une danseuse debout sur le mur, seule.
 2. `2 Calibrate` → `A DANCER, 10 s` à nouveau. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:990 «A DANCER, 10 s» -->
-3. Sur sa carte : `Keep and save`. <!-- application/src/gui.py:991 «Keep and save» -->
+3. Sur sa carte : `Keep and save`. <!-- application/src/gui.py:993 «Keep and save» -->
 
 **Une fois réglé**
 
@@ -609,8 +609,8 @@ Pendant une pièce : noter l'heure, continuer.
 **Faire** — avant le spectacle ou à la pause (40 s environ) :
 
 1. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
-2. Mur vide : `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
-3. Puis une danseuse seule : `A DANCER, 10 s`, et sur sa carte `Keep and save`. <!-- application/src/gui_builder.py:990 «A DANCER, 10 s» ; application/src/gui.py:991 «Keep and save» -->
+2. Mur vide : `2 Calibrate` → `CALIBRATE`, puis `Save to project`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
+3. Puis une danseuse seule : `A DANCER, 10 s`, et sur sa carte `Keep and save`. <!-- application/src/gui_builder.py:990 «A DANCER, 10 s» ; application/src/gui.py:993 «Keep and save» -->
 4. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 **Une fois réglé**
@@ -639,7 +639,7 @@ Pendant une pièce : noter l'heure, continuer.
 1. Si quelqu'un tient les visuels, le prévenir : les points s'arrêtent 30 s.
 2. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 3. Personne sur le mur : `2 Calibrate` → `CALIBRATE` (20 à 30 s). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-4. `Save to project`. <!-- application/src/gui.py:3162 «Save to project» -->
+4. `Save to project`. <!-- application/src/gui.py:3164 «Save to project» -->
 5. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 **Une fois réglé**
@@ -668,7 +668,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 1. Le portable sur secteur ; fermer tout sauf WallDance et TouchDesigner.
 2. Vérifier le câble USB3 de la caméra (enfoncé aux deux bouts).
-3. `3 Live` → `STANDBY` ; mur vide : `2 Calibrate` → `CALIBRATE` (il choisit à nouveau l'exposition), `Save to project`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
+3. `3 Live` → `STANDBY` ; mur vide : `2 Calibrate` → `CALIBRATE` (il choisit à nouveau l'exposition), `Save to project`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
 4. `Check readiness` : lire la ligne `camera`. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:929 «Check readiness» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» ; application/src/core/ops_monitor.py:143 «camera» -->
 
 Pendant une pièce : noter l'heure, continuer.
@@ -698,7 +698,7 @@ Pendant une pièce : noter l'heure, continuer.
 
 1. `3 Live` → `STANDBY`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» -->
 2. Personne sur le mur : `2 Calibrate` → `CALIBRATE` (20 à 30 s). <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:892 «CALIBRATE» -->
-3. `Save to project`. <!-- application/src/gui.py:3162 «Save to project» -->
+3. `Save to project`. <!-- application/src/gui.py:3164 «Save to project» -->
 4. `3 Live` → `RUN`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1160 «RUN» -->
 
 Pendant une pièce : noter l'heure, continuer.
@@ -744,23 +744,23 @@ Pendant une pièce : noter l'heure, continuer.
 
 **L'écran**
 
-- Après `CALIBRATE`, la carte `Scene Calibration` a un bouton `Save to project`. Sans ce clic (ou `Ctrl+S`), le réglage ne vaut que jusqu'à la fermeture de l'app. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3142 «Scene Calibration» ; application/src/gui.py:3162 «Save to project» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+- Après `CALIBRATE`, la carte `Scene Calibration` a un bouton `Save to project`. Sans ce clic (ou `Ctrl+S`), le réglage ne vaut que jusqu'à la fermeture de l'app. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3144 «Scene Calibration» ; application/src/gui.py:3164 «Save to project» ; application/src/gui_builder.py:396 «Ctrl+S» -->
 - Après une relance, on le voit : le bilan, ligne `references`, donne l'heure de l'ancienne photo. <!-- application/src/core/ops_monitor.py:1684 «references» -->
 
 **Ce que ça veut dire.** Le nouveau réglage n'a pas été enregistré dans le projet. Une relance reprend l'ancien.
 
 **Faire** — chaque fois :
 
-1. Sur la carte : `Save to project` → `Saved to project.` → `Close`. Jamais `Keep this session only` (pour cette séance seulement). <!-- application/src/gui.py:3162 «Save to project» ; application/src/gui.py:2458 «Saved to project.» ; application/src/gui.py:2460 «Close» ; application/src/gui.py:3168 «Keep this session only» -->
+1. Sur la carte : `Save to project` → `Saved to project.` → `Close`. Jamais `Keep this session only` (pour cette séance seulement). <!-- application/src/gui.py:3164 «Save to project» ; application/src/gui.py:2460 «Saved to project.» ; application/src/gui.py:2462 «Close» ; application/src/gui.py:3170 «Keep this session only» -->
 2. Après tout autre changement : `Ctrl+S`. <!-- application/src/gui_builder.py:396 «Ctrl+S» -->
-3. Oublié, et l'app relancée : refaire `CALIBRATE` sur le mur vide (n° 21), puis `Save to project`. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3162 «Save to project» -->
+3. Oublié, et l'app relancée : refaire `CALIBRATE` sur le mur vide (n° 21), puis `Save to project`. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
 4. `Save FAILED: …` : refaire `Ctrl+S` ; sinon noter l'heure (le réglage reste actif jusqu'à la fermeture). <!-- application/src/runtime/config_manager.py:426 «Save FAILED: » ; application/src/gui_builder.py:396 «Ctrl+S» -->
 
 **Une fois réglé**
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/ctrl_s_forgotten_apres.jpg" width="45%" alt="Après : la carte, Saved to project."><figcaption style="font-size: 0.9em; color: #444;">Après : la carte, Saved to project.</figcaption></figure>
 
-- `Saved to project.` en vert sur la carte. <!-- application/src/gui.py:2458 «Saved to project.» -->
+- `Saved to project.` en vert sur la carte. <!-- application/src/gui.py:2460 «Saved to project.» -->
 
 <div style="break-before: page"></div>
 
@@ -774,26 +774,31 @@ En `RUN`, quand des danseuses sont sur le mur, l'app essaie de temps en temps, e
 
 Avant que ce deuxième modèle soit chargé (au démarrage, juste après `CALIBRATE`), la même ligne verte dit `the automatic swipe's second model (…) is still to load (…)` : normal aussi. Pour l'avoir avant le spectacle : `3 Live` → `STANDBY`, attendre 10 s, puis `Check readiness`. Sinon il se charge au premier mur vide du spectacle. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:467 «the automatic swipe's second model (» ; application/src/core/ops_monitor.py:467 «) is still to load (» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/gui_builder.py:929 «Check readiness» -->
 
-> **Pas de photo de cet écran** (au banc, avec le modèle x, les images arrivent trop lentement pour que l'essai en fond regarde : deux essais de cinq minutes, aucune ligne). L'écran montre : sous `Try other settings`, une ligne comme : `x @ 1920 x 1056 covers 97 % of the dancers, l @ 1920 x 1056 88 % (a frame would take about 52 ms against 35; the floor is 15 fps (67 ms)), seen twice: note the time and this line`, et dessous deux boutons, `Apply x @ 1920 x 1056` et `Dismiss`. <!-- application/src/gui_builder.py:941 «Try other settings» ; application/src/app.py:3497 «Apply » ; application/src/gui_builder.py:977 «Dismiss» --> <!-- STRINGS.txt (block 15) -->
+> **Pas de photo de cet écran** (au banc, avec le modèle x, les images arrivent trop lentement pour que l'essai en fond regarde : deux essais de cinq minutes, aucune ligne). L'écran montre : sous `Try other settings`, une ligne comme : `x @ 1920 x 1056 covers 97 % of the dancers, l @ 1920 x 1056 88 % (a frame would take about 52 ms against 35; the floor is 15 fps (67 ms)), seen twice: note the time and this line`, et dessous deux boutons, `Apply x @ 1920 x 1056` et `Dismiss`. <!-- application/src/gui_builder.py:941 «Try other settings» ; application/src/app.py:3498 «Apply » ; application/src/gui_builder.py:977 «Dismiss» --> <!-- STRINGS.txt (block 15) -->
 
 **Ce qu'on peut voir**
 
 - Une fois, un message : `A better model may be available - see 'Try other settings' (note the time and the line)` <!-- STRINGS.txt (block 17) -->
 - Sous `Try other settings`, une ligne comme : `x @ 1920 x 1056 covers 97 % of the dancers, l @ 1920 x 1056 88 % (a frame would take about 52 ms against 35; the floor is 15 fps (67 ms)), seen twice: note the time and this line` <!-- application/src/gui_builder.py:941 «Try other settings» --> <!-- STRINGS.txt (block 15) -->
-- Sous la ligne, le bouton `Apply x @ 1920 x 1056` (ou `Apply … (STANDBY: a few seconds without tracking)`) et le bouton `Dismiss`. <!-- application/src/app.py:3497 «Apply » ; application/src/app.py:3501 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:977 «Dismiss» -->
-- Plus tard, la même ligne avec `seen 3 times: note the time and this line`, ou avec `- not confirmed at the last look (…)` (sans bouton `Apply`), ou `suggestion withdrawn: …` (le conseil n'est plus confirmé, ou il est retiré). <!-- application/src/core/swipe_auto.py:283 «not confirmed at the last look (» ; application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:1446 «suggestion withdrawn: » --> <!-- STRINGS.txt (blocks 16, 21) -->
+- Sous la ligne, le bouton `Apply x @ 1920 x 1056` (ou `Apply … (STANDBY: a few seconds without tracking)`) et le bouton `Dismiss`. <!-- application/src/app.py:3498 «Apply » ; application/src/app.py:3502 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:977 «Dismiss» -->
+- Plus tard, la même ligne avec `seen 3 times: note the time and this line`, ou avec `- not confirmed at the last look (…)` (sans bouton `Apply`), ou `suggestion withdrawn: …` (le conseil n'est plus confirmé, ou il est retiré). <!-- application/src/core/swipe_auto.py:283 «not confirmed at the last look (» ; application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:1579 «suggestion withdrawn: » --> <!-- STRINGS.txt (blocks 16, 21) -->
+- Un essai qui n'a pas pu se faire enlève aussi le bouton `Apply` : `…: the live frames run late (…)` (les images du direct en retard) ou `…: the automatic swipe waits for an empty wall to load …`. Toucher au curseur `Drops <-> Ghosts` retire la proposition : `suggestion withdrawn: the confidence changed since the suggestion`. Rien à faire. <!-- application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:122 «the live frames run late (» ; application/src/runtime/swipe_background.py:97 «the automatic swipe waits for an empty wall to load » ; application/src/gui_builder.py:1173 «Drops <-> Ghosts» ; application/src/runtime/swipe_background.py:131 «the confidence changed since the suggestion» -->
 
-**Ce que ça veut dire.** L'autre modèle aurait vu plus de danseuses, deux fois de suite. La ligne dit ce qu'il propose (le modèle et sa taille d'entrée, en premier), ce qu'on y gagne (les deux pourcentages : le premier est le sien, le second celui du modèle en cours) et ce que ça coûte (le temps d'une image ; le plancher est de 15 images par seconde). C'est un conseil : rien ne change sans un clic sur `Apply …`. <!-- application/src/app.py:3497 «Apply » -->
+**Ce que ça veut dire.** L'autre modèle aurait vu plus de danseuses, deux fois de suite. La ligne dit ce qu'il propose (le modèle et sa taille d'entrée, en premier), ce qu'on y gagne (les deux pourcentages : le premier est le sien, le second celui du modèle en cours) et ce que ça coûte (le temps d'une image ; le plancher est de 15 images par seconde). C'est un conseil : rien ne change sans un clic sur `Apply …`. <!-- application/src/app.py:3498 «Apply » -->
 
 **Faire, toujours :** noter l'heure et la ligne (les deux pourcentages et le temps suffisent). Le spectacle continue avec le modèle en cours. Pas besoin de `Dismiss`. <!-- application/src/gui_builder.py:977 «Dismiss» -->
 
 **Appliquer, si on le choisit** — seulement quand la ligne dit `seen twice` (ou plus), et **entre deux pièces ou à l'échauffement, jamais au milieu d'une pièce** (pendant une pièce : noter, attendre la fin). Pas sûr : ne pas appliquer, le spectacle se fait aussi bien. <!-- STRINGS.txt (block 15) -->
 
-1. `Apply x @ 1920 x 1056` (rien après le nom : la même taille d'entrée) : cliquer, même en `RUN`. L'app passe à l'autre modèle **entre deux images** : pas de pause, le spectacle continue. Sous le bouton : `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- application/src/app.py:3497 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3578 «between two frames...» ; application/src/app.py:3648 «(the swipe's pick) - Save the project to keep it» -->
-2. `Apply … (STANDBY: a few seconds without tracking)` (une autre taille d'entrée) : il recharge le modèle, quelques secondes sans suivi ni envoi aux visuels. En `RUN`, l'app refuse et rien ne change : `Apply: stop the show first - this Apply reloads the model (…), a few seconds without tracking`. Entre deux pièces ou à l'échauffement seulement : `3 Live` → `STANDBY`, cliquer le bouton, attendre `Running …`, puis `RUN`. <!-- application/src/app.py:3501 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3581 «Apply: stop the show first - this Apply reloads the model » ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3648 «Running » -->
-3. Ensuite, **une minute** : regarder la ligne de santé et l'image de TouchDesigner. Tout reste vert et fluide : `Ctrl+S` (le projet garde le nouveau modèle ; sans `Ctrl+S`, la prochaine relance revient à l'ancien). <!-- application/src/gui_builder.py:396 «Ctrl+S» -->
+1. `Apply x @ 1920 x 1056` (rien après le nom : la même taille d'entrée) : cliquer, même en `RUN`. L'app passe à l'autre modèle **entre deux images** : pas de pause, le spectacle continue. Sous le bouton : `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- application/src/app.py:3498 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3614 «between two frames...» ; application/src/app.py:3711 «(the swipe's pick) - Save the project to keep it» -->
+   - **Un modèle plus lent** (la ligne dit `a frame would take about …`) : au clic, l'app refait son calcul avec les images des dernières secondes du direct (en `STANDBY` : les dernières de `RUN`). Si une image passerait au-dessus du plancher, **rien ne change** : `Apply refused: with … a frame would take about … ms, over the 15 fps floor (… ms) - keep the current setting` (ou `Apply refused: no recent frames to check … against the 15 fps floor (… ms) - keep the current setting`). Garder le réglage en cours, noter l'heure et la ligne. <!-- application/src/core/swipe_auto.py:254 «a frame would take about » ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/gui_builder.py:1160 «RUN» ; application/src/runtime/swipe_background.py:138 «Apply refused: » ; application/src/runtime/swipe_background.py:137 «no recent frames to check » -->
+   - S'il passe, la ligne verte dit `running …, the swipe's pick - its frames are checked for 10 s of RUN, then Save the project to keep it` : l'app regarde ses images pendant 10 s de `RUN`, l'ancien modèle chargé à côté. Si elles passent au-dessus du plancher, elle **revient d'elle-même** au modèle d'avant, entre deux images : `back to …: with … the frames ran over the 15 fps floor (…) - nothing to do`. Rien à faire ; noter l'heure et la ligne. Sinon, la ligne redevient `running …, the swipe's pick - Save the project to keep it` : passer à l'étape 3. <!-- application/src/app.py:3703 «, the swipe's pick - its frames are checked for » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:4012 «the frames ran over the » ; application/src/app.py:3710 «, the swipe's pick - Save the project to keep it» -->
+2. `Apply … (STANDBY: a few seconds without tracking)` (une autre taille d'entrée) : il recharge le modèle, quelques secondes sans suivi ni envoi aux visuels. En `RUN`, l'app refuse et rien ne change : `Apply: stop the show first - this Apply reloads the model (…), a few seconds without tracking`. Entre deux pièces ou à l'échauffement seulement : `3 Live` → `STANDBY`, cliquer le bouton, attendre `Running …`, puis `RUN`. <!-- application/src/app.py:3502 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3617 «Apply: stop the show first - this Apply reloads the model » ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3705 «Running » -->
+3. Ensuite, **une minute** (après un modèle plus lent : une fois les 10 s passées) : regarder la ligne de santé et l'image de TouchDesigner. Tout reste vert et fluide : `Ctrl+S` (le projet garde le nouveau modèle ; sans `Ctrl+S`, la prochaine relance revient à l'ancien). <!-- application/src/gui_builder.py:396 «Ctrl+S» -->
 4. La ligne de santé passe à l'orange ou au rouge (par exemple `FPS:` en rouge), ou TouchDesigner saccade : revenir en arrière. **Pas de `Ctrl+S`** ; entre deux pièces, fermer l'app et la relancer (icône « WallDance (répétition) ») : le réglage enregistré revient. Si le suivi ne revient pas : la version de secours (fiche technicien, partie « Secours »). Noter l'heure. <!-- application/src/gui_builder.py:453 «FPS:» ; application/src/gui_builder.py:396 «Ctrl+S» -->
-5. Un `Apply` qui échoue ne coupe rien : la ligne rouge le dit (`the switch to … failed (…): … still runs - keep the current setting`, ou `Apply of … failed: …; … still runs, as before - press Dismiss (…)`) et l'ancien modèle tourne toujours. Garder le réglage en cours, `Dismiss`, noter l'heure et la ligne. <!-- application/src/runtime/seamless_switch.py:810 «the switch to » ; application/src/runtime/seamless_switch.py:148 «keep the current setting» ; application/src/app.py:3679 «Apply of » ; application/src/app.py:3679 «still runs, as before - » ; application/src/app.py:3680 «press Dismiss» ; application/src/gui_builder.py:977 «Dismiss» ; application/src/gui_builder.py:968 «Apply» -->
+5. Un `Apply` qui échoue ne coupe rien : la ligne rouge le dit (`the switch to … failed (…): … still runs - keep the current setting`, ou `Apply of … failed: …; … still runs, as before - press Dismiss (…)`) et l'ancien modèle tourne toujours. Garder le réglage en cours, `Dismiss`, noter l'heure et la ligne. <!-- application/src/runtime/seamless_switch.py:813 «the switch to » ; application/src/runtime/seamless_switch.py:148 «keep the current setting» ; application/src/app.py:3733 «Apply of » ; application/src/app.py:3742 «still runs, as before - » ; application/src/app.py:3738 «press Dismiss» ; application/src/gui_builder.py:977 «Dismiss» ; application/src/gui_builder.py:968 «Apply» -->
+   Si le retour au modèle d'avant ne peut pas se faire, l'alerte rouge le dit : `… and going back to … failed before it began (…): … still runs - relaunch the app between two pieces, without Save`. Entre deux pièces, relancer l'app **sans `Ctrl+S`** : le réglage enregistré revient. <!-- application/src/app.py:3771 « and going back to » ; application/src/runtime/swipe_background.py:146 «relaunch the app between two pieces, without Save» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+6. Un deuxième clic, ou `Dismiss` juste après `Apply`, n'arrête rien : `Swipe Apply: nothing switched - a switch or a model load is under way - wait for its line`, `Dismiss does not stop a switch already started: it goes on - wait for its line`. Attendre la ligne. Et `Swipe Apply: nothing switched - that suggestion changed - read the line again` : une autre proposition a pris la ligne juste avant le clic ; rien n'a changé : relire, décider de nouveau. <!-- application/src/gui_builder.py:977 «Dismiss» ; application/src/gui_builder.py:968 «Apply» ; application/src/app.py:3559 «Swipe Apply: nothing switched - a switch or a model load is under way - » ; application/src/app.py:3794 «Dismiss does not stop a switch already started: it goes on - » ; application/src/app.py:3575 «Swipe Apply: nothing switched - that suggestion changed - read the line » -->
 
 **Mettre `Auto: off`** — à tout moment, même en `RUN` : <!-- application/src/core/swipe_auto.py:66 «Auto: off» ; application/src/gui_builder.py:1160 «RUN» -->
 
