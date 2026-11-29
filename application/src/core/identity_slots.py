@@ -358,8 +358,15 @@ class SlotParams:
     fg_gate_h: float = 0.75
     fg_gate_growth_h_per_s: float = 2.0
     fg_gate_max_h: float = 2.0
-    fg_max_s: float = 30.0       # foreground-only hold cap since the last live / belt measurement, for a
-                                 # slot with reputation (as smart hold); hold_min_s for any other slot
+    fg_max_s: float = 30.0       # foreground-only hold cap for a slot with reputation (as smart hold), since
+                                 # its last fresh skeleton / belt frame (fg_cap_from_skeleton); hold_min_s since
+                                 # the last live / belt measurement for any other slot
+    fg_cap_from_skeleton: bool = True  # F4d (#t-056, on since 28/11): a reputed slot's fg_max_s counts from its
+                                 # last live frame with a FRESH skeleton (fss 0) or belt frame, so a skeleton-less
+                                 # live frame (synthetic / bridge / coast track) no longer restarts it -- and it
+                                 # still gets at least hold_min_s since its last live / belt frame, as an
+                                 # unreputed slot does; False = fg_max_s from any live / belt frame (F4's
+                                 # behaviour, the A/B switch of the F4c gate)
     fg_min_area_h2: float = 0.02 # a blob smaller than this x h^2 is not a body
     fg_dup_h: float = 0.5        # a blob this close (x h) to another emitting slot is that dancer's
     fg_learn_h: float = 0.6      # while live, the blob within this x h teaches the blob->centroid offset
@@ -427,6 +434,7 @@ class _Slot:
     static_since: Optional[float] = None    # first time the slot was found static (this binding)
     strong_t: float = -1e9                  # last LIVE / belt measurement (weak-hold cap)
     rep_t: float = 0.0                      # seconds of skeleton-backed live tracking (smart hold)
+    fresh_t: float = -1e9                   # last live frame with a fresh skeleton, or belt frame (F4c)
     travel: float = 0.0                     # max distance (px, 5-sample median) from the entry point
     recent5: List[np.ndarray] = field(default_factory=list)
     hold_s: Optional[float] = None          # the hold granted when the slot started coasting
@@ -1045,6 +1053,7 @@ class IdentitySlots:
                 s.hold_s = None
                 if c.fss is not None and int(c.fss) == 0:
                     s.rep_t = min(p.hold_rep_s, s.rep_t + dt_live)
+                    s.fresh_t = t
                 s.fss = c.fss
                 s.payload = c.payload
                 s.belt_since = None
@@ -1060,6 +1069,7 @@ class IdentitySlots:
                     s.belt_since = t          # first belt frame, or backed this frame: the cap restarts
                 self._measure(s, got, None, t, dt, STATE_BELT)
                 s.strong_t = t
+                s.fresh_t = t
                 s.fss = None
                 self.counters["belt_frames"] += 1
                 continue
@@ -1343,16 +1353,28 @@ class IdentitySlots:
         h = max(1.0, float(s.wh[1]) if s.wh is not None else 1.0)
         return s.rep_t >= p.hold_rep_s - 1e-9 and s.travel >= p.hold_rep_travel_h * h
 
+    def _fg_within_cap(self, s: _Slot, t: float) -> bool:
+        """The foreground hold's cap.  A reputed slot: ``fg_max_s`` since its last live frame with a fresh
+        skeleton or belt frame (``fg_cap_from_skeleton``, the default: a skeleton-less live frame does not restart
+        it), and never less than an unreputed slot gets; switched off, ``fg_max_s`` since its last live / belt
+        measurement (F4).  Any other slot: ``hold_min_s`` since its last live / belt measurement."""
+        p = self.p
+        if self._reputed(s):
+            if p.fg_cap_from_skeleton:
+                return t - s.fresh_t <= p.fg_max_s or t - s.strong_t <= p.hold_min_s
+            return t - s.strong_t <= p.fg_max_s
+        return t - s.strong_t <= p.hold_min_s
+
     def _fg_round(self, measured, belt_res, weak_res, pred, t) -> Dict[int, np.ndarray]:
         """Slots that would coast follow a foreground blob near their prediction (one
         blob per slot, Hungarian, gate growing with the time since the last measurement),
-        never a blob next to another emitting slot; capped at ``fg_max_s`` since the
-        slot's last live / belt measurement."""
+        never a blob next to another emitting slot; capped by ``_fg_within_cap`` (a reputed
+        slot: ``fg_max_s`` since its last fresh skeleton / belt frame)."""
         p, fg = self.p, self._fg
         seekers = [s for s in self._slots
                    if s.state != STATE_LOST and s.sid not in measured and s.sid not in belt_res
                    and s.sid not in weak_res and s.sid in pred and s.wh is not None
-                   and t - s.strong_t <= (p.fg_max_s if self._reputed(s) else p.hold_min_s)]
+                   and self._fg_within_cap(s, t)]
         if not seekers or not fg.blobs:
             return {}
         others = []
