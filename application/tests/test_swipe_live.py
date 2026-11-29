@@ -1496,7 +1496,8 @@ def _apply_fixture(trt=True, mode="off"):
         _sync=lambda kind, name, value: calls.append((kind, name, value)),
         _swipe_set_confidence=lambda v: calls.append(("conf", v)),
         bus=SimpleNamespace(publish=lambda e: calls.append(e)),
-        _swipe_apply_under_way=lambda: False)                 # P7 sguard: no switch or load under way
+        _swipe_apply_under_way=lambda: False,                 # P7 sguard: no switch or load under way
+        _swipe_save_n=0)                                      # P7 G3: the Saves so far (a press notes it)
     fake._swipe_reload_pending = lambda: appmod.WallDanceApp._swipe_reload_pending(fake)
     fake.swipe_bg.applied = lambda *a, **k: None              # (a ban on the applied setting goes: none here)
     fake._swipe_apply_done = lambda ok: appmod.WallDanceApp._swipe_apply_done(fake, ok)
@@ -1591,7 +1592,8 @@ def _run_apply_fake(seamless_why, mode="suggest"):
         swipe_bg=SimpleNamespace(suggestion=None, mode=mode,
                                  request_switch=lambda w, text, on_done=None: asked.append((w, text)) or None),
         models=SimpleNamespace(request_setting=lambda *a, **k: pytest.fail("no reload during a show")),
-        _swipe_apply_under_way=lambda: False)                 # P7 sguard: no switch or load under way
+        _swipe_apply_under_way=lambda: False,                 # P7 sguard: no switch or load under way
+        _swipe_save_n=0)                                      # P7 G3: the Saves so far (a press notes it)
     appmod.WallDanceApp._cb_apply_settings_swipe(fake)
     return events, asked, winner
 
