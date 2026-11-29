@@ -9,12 +9,17 @@ the app's own code from the zone to the engine and back, on real TensorRT engine
 * Like for like: the dynamic engine at 1920 x 1056 finds the people the static engine finds, boxes within 6 px.
 * A dynamic engine that cannot load (a truncated copy): « Use it » leaves the static engine that ran running -- the
   same model object, on TensorRT, at 1920 x 1056 -- and says so; nothing is left for Save to retry.
+* #t-070 loadfix (the second read, gates/fitrecheck GPU 2): a dynamic engine that deserializes, then fails its first
+  inference in an ordinary load, is let go before the static square is built: the process's GPU memory at the static
+  engine's constructor is no higher than before the failed load (it was +508 MiB: the except held the failed engine).
 
 Needs CUDA, TensorRT, yolo11l-pose's weights, its static 1920x1056 engine and its dynamic engine built with this
 TensorRT (WD_ENGINE_DIR first, then the models folder; skipped otherwise).  One hold of well under a minute on
 mgr-ran; runs under the GPU lock with the GPU suite (bin/r2-suite-gpu.sh).
 """
+import json
 import os
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -204,3 +209,72 @@ def test_a_dynamic_engine_that_cannot_load_leaves_the_static_one_running(engines
     assert _line(a).text == "The fitted input 1920 x 992 could not load on this laptop: the app keeps 1920 x 1056"
     xyxy, binding = _people(mc.model, (1920, 1056))          # and it still runs
     assert binding == (1920, 1056) and len(xyxy) >= 3
+
+
+def _process_mib(pynvml):
+    """This process's GPU memory (NVML: the engines' own allocations and PyTorch's cache), MiB; None if unknown."""
+    torch.cuda.synchronize()
+    pid, used, seen = os.getpid(), 0, False
+    for i in range(pynvml.nvmlDeviceGetCount()):
+        for p in pynvml.nvmlDeviceGetComputeRunningProcesses(pynvml.nvmlDeviceGetHandleByIndex(i)):
+            if p.pid == pid and p.usedGpuMemory is not None:
+                used, seen = used + p.usedGpuMemory, True
+    return used / 2**20 if seen else None
+
+
+def test_a_dynamic_engine_that_fails_after_loading_is_let_go_before_the_static_square(engines, tmp_path, monkeypatch):
+    """#t-070 loadfix: the dynamic engine's sidecar copy claims a wider profile (to 2560 x 2560) than the engine holds,
+    so a project at 1408 x 2560 is served by it: the engine deserializes, its context is made, its first inference
+    fails -- what « no room beside TouchDesigner » or a bad build looks like after the load.  The project's static
+    square loads, and when its constructor runs the failed engine is gone and this process holds no more GPU memory
+    than before the failed load (within 50 MiB; fitrecheck measured +508 MiB there, the failed engine still held)."""
+    pynvml = pytest.importorskip("pynvml")
+    d, dyn = engines
+    square = next((x / f"{L}_1280.engine" for x in (dyn, MODELS) if (x / f"{L}_1280.engine").exists()), None)
+    if square is None:
+        pytest.skip(f"needs {L}_1280.engine beside {dyn_engine_name(L)} or in {MODELS}")
+    wide = tmp_path / "wide"
+    wide.mkdir()
+    for name in (f"{L}.pt", dyn_engine_name(L)):
+        os.symlink(os.path.realpath(d / name), wide / name)
+    os.symlink(os.path.realpath(square), wide / f"{L}_1280.engine")
+    with open(d / dyn_sidecar_name(L)) as f:
+        side = json.load(f)
+    side["profile"]["max"] = "2560x2560"
+    (wide / dyn_sidecar_name(L)).write_text(json.dumps(side))
+    pynvml.nvmlInit()
+    torch.zeros(1, device="cuda")
+    if _process_mib(pynvml) is None:
+        pytest.skip("NVML gives no per-process GPU memory here")
+    from runtime.model_controller import ModelController
+    settings = SimpleNamespace(imgsz=1280, yolo_shape=None, confidence=0.15, roi_enabled=True, use_fp16=True)
+    proc = SimpleNamespace(settings=settings, model=None)
+    mc = ModelController(models_dir=str(wide), ui=SimpleNamespace(available=False), camera=SimpleNamespace(),
+                         processor=lambda: proc, watchdog=lambda: SimpleNamespace(push_busy=lambda *a: None,
+                                                                                 pop_busy=lambda *a: None),
+                         restore_playback_dims=lambda: None, update_topbar=lambda: None)
+    mc.current_model_name = L
+    mm = mc.model_manager
+    mm.use_tensorrt = True
+    mm.set_imgsz(1280)
+    mm.set_shape((1408, 2560))
+    assert mm.engine_choice(L, 1280, (1408, 2560)).kind == "dynamic"
+    real, seen, built = mm_mod.YOLO, [], []
+
+    def spy(path, *a, **kw):
+        seen.append((os.path.basename(str(path)), _process_mib(pynvml), [n for n, w in built if w() is not None]))
+        m = real(path, *a, **kw)
+        built.append((os.path.basename(str(path)), weakref.ref(m)))
+        return m
+
+    monkeypatch.setattr(mm_mod, "YOLO", spy)
+    assert mc._load_model_with_progress(L)
+    assert [n for n, _m, _a in seen] == [dyn_engine_name(L), f"{L}_1280.engine"]
+    (_n, before, _a), (_n2, at_static, alive) = seen
+    print(f"[loadfix] process GPU MiB: {before:.0f} before the dynamic load, {at_static:.0f} at the static "
+          f"constructor, {_process_mib(pynvml):.0f} after")
+    assert alive == []                                         # the failed dynamic engine is gone
+    assert at_static <= before + 50
+    assert mm.is_using_tensorrt() and mm.loaded_engine().kind == "static"
+    assert mm.loaded_engine().path.endswith(f"{L}_1280.engine") and mm.failed_engine.kind == "dynamic"
+    assert len(mc.model(np.zeros((1280, 1280, 3), dtype=np.uint8), verbose=False)) == 1

@@ -565,22 +565,32 @@ class ModelController:
         mm = self.model_manager
         if request is not None:
             mm.exact_input = True              # TensorRT at exactly that input, or the old model stays (#t-070 fitfix)
+        # #t-070 loadfix: whatever the load does -- returns False, or raises (a render_frame of the modal) -- the
+        # rollback and the loop's flags are set before the caller hears (on_done), and a caller that raises is a
+        # line in the log: it never leaves the loop with no inference, nor Save with an input that never ran
+        ok, raised = False, True
         try:
             ok = self._load_model_with_progress(model_to_load, force_pt=force_pt)
+            raised = False
         finally:
             if request is not None:
                 mm.exact_input = False
-        if request is not None:
-            if not ok:                         # the old model stays: give it back its input
-                old_imgsz, old_shape, old_settings_imgsz = request[2]
-                self.model_manager.set_imgsz(old_imgsz)
-                self.model_manager.set_shape(old_shape)
-                self.processor().settings.imgsz = old_settings_imgsz
-            if request[1] is not None:
-                request[1](bool(ok))
+                if not ok:                     # the old model stays: give it back its input
+                    old_imgsz, old_shape, old_settings_imgsz = request[2]
+                    mm.set_imgsz(old_imgsz)
+                    mm.set_shape(old_shape)
+                    self.processor().settings.imgsz = old_settings_imgsz
+            if not ok:
+                self._model_loaded = self.model is not None
+            if raised:
+                self._model_loading = False    # the load never got to say so itself: the old model runs again
+            if request is not None and request[1] is not None:
+                try:
+                    request[1](bool(ok))
+                except Exception as e:  # noqa: BLE001 - the switch is done; its caller's words are not the loop's
+                    print(f"[Model] the switch's on_done raised: {type(e).__name__}: {e}")
         if not ok:
             print(f"Failed to switch to model {model_to_load}")
-            self._model_loaded = self.model is not None
             # Revert dropdown to current model
             if self.ui.available:
                 # Track C: surface the failure (was print-only) — an imgsz/TRT

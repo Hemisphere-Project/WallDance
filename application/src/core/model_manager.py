@@ -117,6 +117,17 @@ def note_engine_failure(path: str, why: str) -> None:
         pass
 
 
+def _release_cuda_cache() -> None:
+    """After a failed engine was let go: the blocks PyTorch's caching allocator kept from it (its bindings) go back
+    to the driver before the next engine is built (as ``core.swipe_runner`` does at a swipe's end).  A no-op
+    while CUDA is not initialised; never raises."""
+    try:
+        import torch
+        torch.cuda.empty_cache()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def forget_engine_failure(path: str) -> bool:
     """The banner's « Rebuild TRT » on a dynamic engine that failed: it is tried again at the next load (nothing
     deleted, nothing built).  True when a failure was recorded."""
@@ -555,25 +566,30 @@ class ModelManager:
                                                          f"static engine {os.path.basename(engine_path)}"))
                 self._update_progress(ModelStatus.READY, f"TensorRT model ready: {base_name}", 1.0)
                 return model
-            except Exception as e:
-                model = None                     # the half-loaded engine goes with this frame
+            except Exception as e:  # noqa: BLE001 - the words only: the traceback holds the half-loaded engine
                 print(f"Failed to load TensorRT engine: {e}")
-                why = f"{type(e).__name__}: {str(e)[:60]}"
-                if dynamic:
-                    # #t-070 fitfix: a dynamic engine that fails never ends on PyTorch while a static engine of
-                    # the project runs: it is skipped from now on, and the project's square static engine loads
-                    note_engine_failure(engine_path, why)
-                    self.failed_engine = choice
-                    self._tensorrt_fallback_reason = (f"TensorRT engine {os.path.basename(engine_path)} "
-                                                      f"incompatible or failed: {str(e)[:60]}")
-                    model = self._load_static_fallback(base_name, os.path.basename(engine_path), why)
-                    if model is not None:
-                        return model
-                else:
-                    self.failed_engine = EngineChoice(engine_path, "static",
-                                                      f"static engine {os.path.basename(engine_path)}")
-                    self._tensorrt_fallback_reason = f"TensorRT engine incompatible or failed: {str(e)[:60]}"
-                print("Falling back to PyTorch model...")
+                words = str(e)[:60]
+                why = f"{type(e).__name__}: {words}"
+            # #t-070 loadfix: out of the except before anything else loads.  Inside it, the exception, its
+            # traceback and the failed call's frames held the half-loaded engine (~0.5 GB of GPU) while the static
+            # fallback was built beside it -- beside TouchDesigner that one could then fail too: PyTorch
+            model = None
+            _release_cuda_cache()
+            if dynamic:
+                # #t-070 fitfix: a dynamic engine that fails never ends on PyTorch while a static engine of
+                # the project runs: it is skipped from now on, and the project's square static engine loads
+                note_engine_failure(engine_path, why)
+                self.failed_engine = choice
+                self._tensorrt_fallback_reason = (f"TensorRT engine {os.path.basename(engine_path)} "
+                                                  f"incompatible or failed: {words}")
+                model = self._load_static_fallback(base_name, os.path.basename(engine_path), why)
+                if model is not None:
+                    return model
+            else:
+                self.failed_engine = EngineChoice(engine_path, "static",
+                                                  f"static engine {os.path.basename(engine_path)}")
+                self._tensorrt_fallback_reason = f"TensorRT engine incompatible or failed: {words}"
+            print("Falling back to PyTorch model...")
 
         # Load .pt model (fallback or if TensorRT disabled/unavailable)
         self._update_progress(ModelStatus.LOADING, f"Loading PyTorch model...", 0.95)
@@ -639,6 +655,7 @@ class ModelManager:
         except Exception as e:  # noqa: BLE001 - the words only: the traceback would hold the half-loaded engine
             model, err = None, f"{type(e).__name__}: {str(e)[:60]}"
         if err is not None:
+            _release_cuda_cache()                # what the failed engine's bindings left cached (+86 MiB on mgr-ran)
             if choice.kind == "dynamic":
                 note_engine_failure(choice.path, err)
             self._update_progress(ModelStatus.ERROR, f"{name} could not load", 0.0, err)

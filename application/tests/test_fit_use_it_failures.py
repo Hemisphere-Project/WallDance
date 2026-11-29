@@ -9,11 +9,16 @@
 11. A dynamic engine that fails inside the switch is recorded, and the fault names the dynamic engine, not a
    static file that does not exist.
 
+The second read (gates/fitrecheck, 29/11; #t-070 loadfix): C5, a dynamic engine that fails is let go before the static
+fallback is built; B1/B2, a load or a caller's on_done that raises never leaves the loop without inference nor Save
+with an input that never ran.
+
 The app's own code (ModelController, WallDanceApp's « Use it », SeamlessSwitch) on fake engine files; YOLO is a
 stand-in (one test uses the real ultralytics loader on a broken file, CPU only, as the review's probe did).
 """
 import json
 import os
+import weakref
 from types import SimpleNamespace
 
 import pytest
@@ -36,14 +41,17 @@ def _sidecar(d, model=L):
 
 class _FakeYOLO:
     loads, calls, fail_on = [], [], ()
+    failed, alive_at_ctor = None, []     # loadfix: the last engine that failed (a weak reference); alive at each ctor?
 
     def __init__(self, path, *a, **kw):
         self.path = str(path)
         _FakeYOLO.loads.append(self.path)
+        _FakeYOLO.alive_at_ctor.append(_FakeYOLO.failed is not None and _FakeYOLO.failed() is not None)
 
     def __call__(self, img, **kw):
         _FakeYOLO.calls.append((os.path.basename(self.path), tuple(img.shape), kw.get("imgsz")))
         if any(self.path.endswith(f) for f in _FakeYOLO.fail_on):
+            _FakeYOLO.failed = weakref.ref(self)      # this frame holds it, as a half-loaded engine's call does
             raise RuntimeError("engine deserialization failed")
         return []
 
@@ -56,6 +64,7 @@ def models(tmp_path, monkeypatch):
     monkeypatch.delenv("WD_ENGINE_DIR", raising=False)
     mm_mod._FAILED_ENGINES.clear()
     _FakeYOLO.loads, _FakeYOLO.calls, _FakeYOLO.fail_on = [], [], ()
+    _FakeYOLO.failed, _FakeYOLO.alive_at_ctor = None, []
     monkeypatch.setattr(mm_mod, "YOLO", _FakeYOLO)
     monkeypatch.setattr(mm_mod, "_TENSORRT_AVAILABLE", True)
     d = tmp_path / "models"
@@ -354,3 +363,78 @@ def test_the_gui_load_path_keeps_the_old_model_and_never_retries_pytorch(models)
     assert done == [False, True] and mc.model is not old and mm.loaded_engine().kind == "dynamic"
     assert _FakeYOLO.calls == [(dyn_engine_name(L), (1920, 992, 3), (1920, 992))]     # no 640 x 640 warm-up
     assert settings.yolo_shape == (1920, 992) and not mc._model_loading
+
+
+# ------------------------------------------------------------------------- the second read (fitrecheck): loadfix
+def test_a_failed_dynamic_engine_is_let_go_before_the_static_fallback_loads(models):
+    """fitrecheck C5: a project at 1920 x 992 (only the dynamic engine runs it), the engine fails its first
+    inference: the project's static square loads -- and the failed engine is no longer alive when the static
+    engine's constructor runs.  Before, the fallback was built inside the except: the traceback held the failed
+    call's frames, the half-loaded engine with them (+508 MiB of GPU on mgr-ran), and beside TouchDesigner the
+    static engine could then fail too: PyTorch."""
+    _FakeYOLO.fail_on = (dyn_engine_name(L),)
+    mc, settings, proc = _controller(models, shape=(1920, 992))
+    mm = mc.model_manager
+    assert [os.path.basename(p) for p in _FakeYOLO.loads] == [dyn_engine_name(L), f"{L}_1280.engine"]
+    assert _FakeYOLO.alive_at_ctor == [False, False]           # the static engine's constructor: the dyn is gone
+    assert _FakeYOLO.failed is not None and _FakeYOLO.failed() is None
+    assert mm.is_using_tensorrt() and mm.loaded_engine().path.endswith(f"{L}_1280.engine")
+    assert mm.failed_engine.kind == "dynamic" and mm.shape == (1920, 992)            # the project's input, kept
+    assert mm.rect_fallback_reason == (f"{dyn_engine_name(L)} could not load (RuntimeError: engine deserialization "
+                                       f"failed): the static {L}_1280.engine runs")
+
+
+class _RenderRaises(_GuiUi):
+    def render_frame(self, *a, **k):
+        self.calls.append(("render_frame", a))
+        raise RuntimeError("render_frame raised")
+
+
+def test_a_load_that_raises_still_rolls_back_and_lets_the_loop_run(models):
+    """fitrecheck B1: the window's render raises inside an exact load (« Use it »).  Before: the requested input
+    stayed (Save would write it), _model_loading True and _model_loaded False -- the loop ran no inference again,
+    and no new request was taken.  Now: the input is given back, the old model runs, the caller hears False; the
+    error still reaches the loop's boundary (its log, its streak)."""
+    mc, settings, proc = _controller(models)
+    mm, old = mc.model_manager, mc.model
+    mc.ui = _RenderRaises()
+    mc.camera = SimpleNamespace(snapshot=lambda: (False, None))
+    done = []
+    assert mc.request_setting(L, 1280, (1920, 992), on_done=done.append) is None
+    with pytest.raises(RuntimeError, match="render_frame raised"):
+        mc._drain_pending_model_switch()
+    assert done == [False] and mc.model is old and proc.model is old
+    assert mm.shape == (1920, 1056) and mm.imgsz == 1280 and settings.imgsz == 1280     # what Save writes: as before
+    assert mm.loaded_engine().path.endswith(f"{L}_1920x1056.engine") and not mm.exact_input
+    assert mc._model_loaded and not mc._model_loading and mc._pending_model_switch is None
+    mc.ui = _GuiUi()                                                   # the window renders again: a new request
+    assert mc.request_setting(L, 1280, (1920, 992), on_done=done.append) is None
+    mc._drain_pending_model_switch()
+    assert done == [False, True] and mm.loaded_engine().kind == "dynamic" and settings.yolo_shape == (1920, 992)
+
+
+def test_an_on_done_that_raises_is_a_log_line_and_the_loop_runs(models, capsys):
+    """fitrecheck B2: the caller's on_done (« Use it »'s, a swipe Apply's) raises.  Before: the drain raised before
+    _model_loaded was put back -- the old model loaded, the loop ran no inference.  Now: one line in the log, and
+    the switch completes, on a failed load as on a good one."""
+    mc, settings, proc = _controller(models)
+    mm, old = mc.model_manager, mc.model
+    seen = []
+
+    def on_done(ok):
+        seen.append(ok)
+        raise RuntimeError("on_done raised")
+
+    _FakeYOLO.fail_on = (dyn_engine_name(L),)
+    assert mc.request_setting(L, 1280, (1920, 992), on_done=on_done) is None
+    assert mc._drain_pending_model_switch() is True
+    assert seen == [False] and mc.model is old and proc.model is old and mc._model_loaded
+    assert mm.shape == (1920, 1056) and settings.imgsz == 1280 and not mm.exact_input
+    assert "[Model] the switch's on_done raised: RuntimeError: on_done raised" in capsys.readouterr().out
+    mm_mod._FAILED_ENGINES.clear()
+    _FakeYOLO.fail_on = ()
+    mc._model_loading = False
+    assert mc.request_setting(L, 1280, (1920, 992), on_done=on_done) is None
+    assert mc._drain_pending_model_switch() is True
+    assert seen == [False, True] and mc.model is not old and proc.model is mc.model and mc._model_loaded
+    assert mm.loaded_engine().kind == "dynamic" and mm.shape == (1920, 992) and settings.yolo_shape == (1920, 992)
