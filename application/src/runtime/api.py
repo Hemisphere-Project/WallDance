@@ -623,6 +623,14 @@ class StartDancerStep(Command):
 
 
 @dataclass(frozen=True)
+class UseFittedInput(Command):
+    """#t-070 F2a: « Use it » under the zone -- run the network input fitted to the zone (core/fit_input.py): the
+    project's model reloads at that shape, STANDBY only (refused in RUN), onto an engine that exists (never builds
+    one); not saved, as a manual change (Save the project to keep it)."""
+    pass
+
+
+@dataclass(frozen=True)
 class DancerStepDecision(Command):
     """X4: the dancer step's card -- keep (and save the project) or cancel (everything put back)."""
     keep: bool
@@ -1033,6 +1041,15 @@ class DancerBand(Event):
     state: str
     text: str
     net_px: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class FittedInput(Event):
+    """#t-070 F2a: the line under the zone -- the network input fitted to it (``core.fit_input.zone_line``):
+    ``state`` none (no zone: hidden) | runs | use | use_later (RUN) | no_engine, ``use`` whether « Use it » shows."""
+    state: str
+    text: str
+    use: bool = False
 
 
 @dataclass(frozen=True)

@@ -140,6 +140,8 @@ from core.sensitivity_macro import macro_to_settings, bridge_macro_to_settings
 
 # Phase-⑤ dry-run: bound the offline replay to a quick glance, not a full pass.
 _DRYRUN_FRAMES = 600
+# #t-070: the input fitted to the zone is recomputed at least this often (an engine built meanwhile shows)
+FIT_RECHECK_S = 5.0
 
 
 # IDS Camera support (optional, falls back to OpenCV)
@@ -854,16 +856,17 @@ class WallDanceApp:
         self.swipe = SwipeController(
             processor=lambda: self.processor,
             live=self._swipe_live_setting,
-            engine_path=lambda c: self.models.model_manager.get_engine_path(c.model, c.imgsz, c.shape),
+            engine_path=self._swipe_engine_path,
             plate_ready=self._swipe_plate_ready,
             on_progress=lambda state, text, progress: self.bus.publish(
                 api.SettingsSwipeProgress(state, text, float(progress))),
             on_result=self._swipe_on_result,
+            fitted=self._swipe_fitted_shapes,          # #t-070 F2c: the input fitted to the zone, per model
         )
         self._swipe_pending_apply: Optional[tuple] = None   # (winner, confidence, project, monotonic time)
         # P6 the seamless switch (runtime/seamless_switch.py): Apply loads the winner beside the live model on its
         # worker thread; the main loop swaps it in between two frames (MainLoop._tick_pumps -> drain).
-        _engine_path = lambda c: self.models.model_manager.get_engine_path(c.model, c.imgsz, c.shape)  # noqa: E731
+        _engine_path = self._swipe_engine_path
         self.swipe_switch = SeamlessSwitch(processor=lambda: self.processor, live=self._swipe_live_setting,
                                            engine_path=_engine_path, port=self.models, notify=self._swipe_notify)
         # P6 the autonomous swipe (runtime/swipe_background.py): a looker thread, started with a mode that is not
@@ -1028,6 +1031,7 @@ class WallDanceApp:
         reg(api.RunSettingsSwipe, lambda c: self._cb_run_settings_swipe())
         reg(api.CancelSettingsSwipe, lambda c: self.swipe.cancel())
         reg(api.ApplySettingsSwipe, lambda c: self._cb_apply_settings_swipe())
+        reg(api.UseFittedInput, lambda c: self._cb_use_fitted_input())                       # #t-070 F2a
         reg(api.SetSwipeAuto, lambda c: self._cb_swipe_auto(c.mode))
         reg(api.DismissSwipeNotice, lambda c: self._cb_dismiss_swipe())
         # detection / sensitivity
@@ -2621,7 +2625,8 @@ class WallDanceApp:
                                          imgsz=int(self.settings.imgsz), max_age_s=_age,
                                          not_measured="not measured - the dancer step: one dancer on the wall, "
                                                       "2 Calibrate > A DANCER, 10 s",
-                                         shape=self.settings.yolo_shape, roi_w=_roi_w, roi_h=_roi_h))
+                                         shape=self.settings.yolo_shape, roi_w=_roi_w, roi_h=_roi_h,
+                                         fitted=self._fit_readiness_tip(_measured, _lb)))   # #t-070 F2b
         try:
             row = self._swipe_readiness_row()
             if row is not None:                 # advice, not a condition: usually no row at all
@@ -2781,7 +2786,10 @@ class WallDanceApp:
             except Exception:  # noqa: BLE001
                 roi_w = roi_h = 0
             med = band.median()
-            st = band.state(now=t, where=where, larger=larger_input(roi_w, roi_h, int(s.imgsz), shape, med))
+            # #t-070 F2b: the input fitted to the zone, when there is one (else the larger built input, as before)
+            fitted, fitted_smaller = getattr(self, "_fit_band_tips", lambda *a: (None, ""))(roi_w, roi_h, med, t)
+            st = band.state(now=t, where=where, larger=larger_input(roi_w, roi_h, int(s.imgsz), shape, med)
+                            if fitted is None else "", fitted=fitted, fitted_smaller=fitted_smaller)
             if cause is not None:
                 st = BandState("skip", None, 0, cause.band())
             if (st.state, st.text) != getattr(self, "_dancer_band_last", None):
@@ -2791,6 +2799,189 @@ class WallDanceApp:
             if not getattr(self, "_dancer_band_failed", False):
                 self._dancer_band_failed = True
                 print(f"[Band] off ({type(e).__name__}: {e})")
+
+    # -- #t-070 F2: the network input fitted to the zone (core/fit_input.py) --------------------------------------
+    # One proposal, four places: the line under the zone and its « Use it » (F2a), the band's and the readiness
+    # row's naming of a better input (F2b), the operator swipe's candidate (F2c).  It proposes; only the
+    # technician's press, in STANDBY, changes the input -- and a stored project keeps what it stores.
+    def _fit_timing(self):
+        """This machine's timing table (core/fit_input.machine_timing), read once."""
+        table = getattr(self, "_fit_timing_table", None)
+        if table is None:
+            import platform
+            from core.fit_input import machine_timing
+            table = self._fit_timing_table = machine_timing(
+                getattr(self.models.model_manager, "models_dir", None), platform.node())
+            print(f"[Fit] timing: {table.machine} ({table.what})")
+        return table
+
+    def _fit_zone(self):
+        """(width, height) of the zone the network is fed -- the drawn ROI while it is on -- or None (no zone)."""
+        if not getattr(self.settings, "roi_enabled", False):
+            return None
+        try:
+            w, h = (int(v) for v in self.roi.state.stored_roi()[2:4])
+        except Exception:  # noqa: BLE001
+            return None
+        return (w, h) if w > 0 and h > 0 else None
+
+    def _fit_dancer_zone_px(self) -> Optional[float]:
+        """Her height in zone pixels, as the dancer step measured it (saved with the project), or None."""
+        st = (getattr(self.calibration, "calibration_state", None) or {}).get("dancer_step")
+        try:
+            h = float(st["height_px"])
+        except (TypeError, KeyError, ValueError):
+            return None
+        return h if h > 0 else None
+
+    def _fit_running_hw(self):
+        """(height, width) of the input that runs now (the square as (imgsz, imgsz))."""
+        s = self.settings
+        return tuple(int(v) for v in s.yolo_shape) if s.yolo_shape else (int(s.imgsz), int(s.imgsz))
+
+    def _fit_proposal(self, model: Optional[str] = None, now: Optional[float] = None):
+        """The input fitted to the zone for ``model`` (None: the one running) -- a ``core.fit_input.Proposal``,
+        recomputed when the zone, her measure or the model changed, and every ``FIT_RECHECK_S`` (an engine built
+        meanwhile); None with no zone or no model.  Never raises."""
+        try:
+            model = model or self.models.current_model_name
+            zone = self._fit_zone()
+            if not model or zone is None:
+                return None
+            key = (zone, self._fit_dancer_zone_px(), str(model))
+            t = time.monotonic() if now is None else float(now)
+            cache = getattr(self, "_fit_cache", None)
+            if cache is None or len(cache) > 8:
+                cache = self._fit_cache = {}
+            hit = cache.get(key)
+            if hit is not None and 0.0 <= t - hit[0] < FIT_RECHECK_S:
+                return hit[1]
+            from core.fit_input import fit_input
+            p = fit_input(zone[0], zone[1], rotation=0, dancer_h_zone=key[1], model=str(model),
+                          timing=self._fit_timing())     # the ROI lives in the turned picture: no rotation here
+            cache[key] = (t, p)
+            return p
+        except Exception as e:  # noqa: BLE001 - a proposal must never disturb the loop
+            if not getattr(self, "_fit_failed", False):
+                self._fit_failed = True
+                print(f"[Fit] no proposal ({type(e).__name__}: {e})")
+            return None
+
+    def _fit_input_tick(self, now: Optional[float] = None) -> None:
+        """#t-070 F2a: once a second, the line under the zone (``core.fit_input.zone_line``), published when it
+        changed -- a zone drawn or redrawn, a project created or loaded, the dancer measured, the input reloaded,
+        RUN / STANDBY.  It reads, never sets anything, and never raises."""
+        try:
+            t = time.monotonic() if now is None else float(now)
+            if 0.0 <= t - float(getattr(self, "_fit_tick_at", -1e9)) < 1.0:
+                return
+            self._fit_tick_at = t
+            from core.fit_input import zone_line
+            text, state, use = zone_line(self._fit_proposal(now=t), running_hw=self._fit_running_hw(),
+                                         in_run=self.system_state == SystemState.RUN)
+            if (state, text, use) != getattr(self, "_fit_line_last", None):
+                self._fit_line_last = (state, text, use)
+                self.bus.publish(api.FittedInput(state, text, use))
+        except Exception as e:  # noqa: BLE001
+            if not getattr(self, "_fit_line_failed", False):
+                self._fit_line_failed = True
+                print(f"[Fit] line off ({type(e).__name__}: {e})")
+
+    def _cb_use_fitted_input(self) -> None:
+        """#t-070 F2a: « Use it » -- the running model reloads at the input fitted to the zone, through the model
+        switch path (``ModelController.request_setting``: processing paused, the input the engine runs set when it
+        loads).  STANDBY only; onto an engine that exists, never a build; not saved (the technician's Save keeps
+        it: yolo_shape)."""
+        from core.fit_input import BUILD_TIME, runs_now, size_label
+        warn = (255, 200, 100)
+        if self.system_state == SystemState.RUN:
+            self.bus.publish(api.Toast("Use it: STANDBY only - it reloads the model, a few seconds without "
+                                       "tracking: press it after the show, in STANDBY", 6.0, warn))
+            return
+        self._fit_cache = {}                                  # the zone and the engines as they are now
+        p = self._fit_proposal()
+        running = self._fit_running_hw()
+        if p is None:
+            self.bus.publish(api.Toast("Use it: no zone to fit - tick Enable ROI and draw the zone (1 Rig)",
+                                       5.0, warn))
+            return
+        if runs_now(p, running):
+            self.bus.publish(api.Toast(f"Use it: {p.label} runs already - nothing to do", 4.0, warn))
+            return
+        if not p.served:
+            self.bus.publish(api.Toast(f"Use it: no engine for {p.label} on this machine - {size_label(running)} "
+                                       f"keeps running; build it at set-up ({BUILD_TIME}), never during a show",
+                                       8.0, warn))
+            return
+        if not getattr(self.models.model_manager, "use_tensorrt", True):
+            self.bus.publish(api.Toast("Use it: TensorRT is off - tick TensorRT (Advanced > Model), then press "
+                                       "Use it again", 6.0, warn))
+            return
+        why = self.models.request_setting(self.models.current_model_name, int(self.settings.imgsz), p.hw,
+                                          on_done=lambda ok: self._fit_use_done(ok, p))
+        if why:
+            self.bus.publish(api.Toast(f"Use it: {why} - {size_label(running)} keeps running, nothing changed; "
+                                       "Check readiness (2 Calibrate) says what is missing", 6.0, warn))
+            return
+        say(f"[Fit] Use it: {p.model} @ {p.label} ({p.engine.kind} engine) - {p.why}")
+        self.bus.publish(api.Toast(f"Network input {p.label}: the model reloads, a few seconds without tracking - "
+                                   "wait for the picture to move again", 4.0, (160, 200, 255)))
+
+    def _fit_use_done(self, ok: bool, p) -> None:
+        """The reload « Use it » asked for has run (main loop): the input runs, or the old one does."""
+        from core.fit_input import size_label
+        self._fit_tick_at = -1e9                              # the line follows at the next tick
+        if ok and tuple(self._fit_running_hw()) == tuple(p.hw):
+            say(f"[Fit] running {p.model} @ {p.label}")
+            self.bus.publish(api.Toast(f"Network input {p.label} runs now - Save the project to keep it",
+                                       6.0, (120, 220, 140)))
+            return
+        self.bus.publish(api.Toast(f"Use it: {p.label} did not load - {size_label(self._fit_running_hw())} runs "
+                                   "as before; Check readiness (2 Calibrate) says why", 8.0, (255, 200, 100)))
+
+    def _fit_band_tips(self, roi_w: int, roi_h: int, net_px: Optional[float], now: Optional[float] = None):
+        """#t-070 F2b: (warn tip, note tip) for the band: the fitted input worded (``fitted_tip``), or (None, "")
+        with no proposal -- the band then names the larger built input, as before."""
+        from core.fit_input import fitted_tip
+        from core.input_shape import letterbox_scale
+        p = self._fit_proposal(now=now)
+        if p is None or roi_w <= 0 or roi_h <= 0:
+            return None, ""
+        s = self.settings
+        run_scale = letterbox_scale(int(roi_w), int(roi_h), int(s.imgsz), s.yolo_shape)
+        in_run = self.system_state == SystemState.RUN
+        return (fitted_tip(p, running_scale=run_scale, net_px=net_px, in_run=in_run),
+                fitted_tip(p, running_scale=run_scale, net_px=net_px, in_run=in_run, smaller=True))
+
+    def _fit_readiness_tip(self, measured, lb_scale: float) -> Optional[str]:
+        """#t-070 F2b: the readiness « dancer size » row's naming of the fitted input; None with no proposal (the
+        row's own rule)."""
+        try:
+            from core.fit_input import fitted_tip
+            p = self._fit_proposal()
+            if p is None:
+                return None
+            net = float(measured[0]) * float(lb_scale) if measured and lb_scale else None
+            return fitted_tip(p, running_scale=float(lb_scale or 0.0), net_px=net,
+                              in_run=self.system_state == SystemState.RUN)
+        except Exception:  # noqa: BLE001 - the row's own rule
+            return None
+
+    def _swipe_fitted_shapes(self):
+        """#t-070 F2c: model -> the input fitted to the zone (height, width), for the operator swipe's planner."""
+        from core.fit_input import fitted_shapes
+        return fitted_shapes({m: self._fit_proposal(m) for m in self.swipe.models})
+
+    def _swipe_engine_path(self, c) -> str:
+        """The engine a swipe candidate runs on: its static engine when built, else the one ``engine_for`` names
+        (the model's dynamic engine, #t-070), else the static name (missing: the planner says so)."""
+        mm = self.models.model_manager
+        path = mm.get_engine_path(c.model, c.imgsz, c.shape)
+        if os.path.exists(path):
+            return path
+        from core.fit_input import engine_choice
+        choice = engine_choice(c.model, (int(c.shape[1]), int(c.shape[0])) if c.shape else int(c.imgsz))
+        return getattr(choice, "path", None) or path
 
     def _dancer_step_measure(self, roi_w: int = 0, roi_h: int = 0):
         """X4: (measured, lb_scale, max_age_s) for the readiness « dancer size » row, from the dancer step's

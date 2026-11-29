@@ -105,6 +105,7 @@ POLICY: Dict[str, str] = {
     # may be the seamless switch in RUN, for the operator, once the automatic swipe is on; a remote Apply stays
     # STANDBY only whatever the key says -- the simplest rule, and the safe one during a show.
     "ApplySettingsSwipe": HEAVY,
+    "UseFittedInput": HEAVY,      # #t-070: « Use it » under the zone reloads the model at the fitted input
     "LaunchProject": HEAVY, "SelectProject": HEAVY, "LoadConfig": HEAVY,
     "ImportVideoToSlot": HEAVY,   # multi-GB disk copy / transcode
     # support (S1b): a message on the operator's screen until he acknowledges it -- any state, RUN included,

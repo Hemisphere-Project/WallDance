@@ -847,6 +847,11 @@ class WallDanceGUI:
         if 'on_swipe_apply' in self.callbacks:
             self.callbacks['on_swipe_apply']()
 
+    def _on_fit_use(self, *args):
+        """#t-070 F2a: « Use it » under the zone."""
+        if 'on_fit_use' in self.callbacks:
+            self.callbacks['on_fit_use']()
+
     def _on_swipe_dismiss(self, *args):
         if 'on_swipe_dismiss' in self.callbacks:
             self.callbacks['on_swipe_dismiss']()
@@ -996,6 +1001,16 @@ class WallDanceGUI:
             color = {"warn": WARN_ORANGE, "note": TEXT_MUTED, "ok": TEXT_MUTED}.get(state, TEXT_DIM)
             dpg.set_value("live_dancer_band", text)
             dpg.configure_item("live_dancer_band", color=color)
+
+    def show_fitted_input(self, state: str, text: str, use: bool):
+        """#t-070 F2a: the line under the zone (the network input fitted to it) and its « Use it » button; hidden
+        while there is no zone to fit.  Orange when its engine is missing, green when it runs."""
+        if dpg.does_item_exist("roi_fit_text"):
+            color = {"runs": OK_GREEN, "no_engine": WARN_ORANGE}.get(state, TEXT_MUTED)
+            dpg.set_value("roi_fit_text", text)
+            dpg.configure_item("roi_fit_text", color=color, show=bool(text))
+        if dpg.does_item_exist("roi_fit_use_btn"):
+            dpg.configure_item("roi_fit_use_btn", show=bool(use and text))
 
     def _on_calibrate_all(self):
         """ALL button → open the guided Calibrate All wizard (GUI-local)."""

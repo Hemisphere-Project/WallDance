@@ -2065,6 +2065,23 @@ def build_exclusion_mask_section(gui: Any):
         )
 
 
+FIT_USE_LABEL = "Use it"
+
+
+def build_fit_line(gui: Any):
+    """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (STANDBY: the
+    model reloads at that input; refused in RUN).  Empty and hidden until the app has a zone to fit
+    (``WallDanceGUI.show_fitted_input``)."""
+    dpg.add_text("", tag="roi_fit_text", color=TEXT_MUTED, wrap=scaled(300), show=False)
+    btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(80), height=scaled(24),
+                         show=False, callback=getattr(gui, "_on_fit_use", None))
+    dpg.bind_item_theme(btn, gui._btn_standby_theme)
+    with dpg.tooltip(btn):
+        dpg.add_text("STANDBY only: the model reloads at the network input fitted\n"
+                     "to your zone -- a few seconds without tracking.  Not saved:\n"
+                     "Save the project to keep it.")
+
+
 def build_roi_section(gui: Any):
     """Region of interest settings."""
     with dpg.collapsing_header(label="Region of Interest", default_open=True, tag="section_roi", closable=False):
@@ -2090,6 +2107,7 @@ def build_roi_section(gui: Any):
             tag="roi_rect_text",
             color=TEXT_MUTED,
         )
+        build_fit_line(gui)                 # #t-070 F2a: the network input fitted to this zone
         dpg.add_text(
             "Double-click the preview to toggle edit mode, then drag to draw, move, or resize.",
             color=TEXT_DIM,

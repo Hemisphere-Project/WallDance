@@ -239,6 +239,7 @@ class DpgUiAdapter:
             "on_calibrate_all": lambda: self.wizard and self.wizard.open(),
             "on_calib2": lambda: submit(api.StartDancersRun()),
             "on_dancer_step": lambda: submit(api.StartDancerStep()),                       # X4
+            "on_fit_use": lambda: submit(api.UseFittedInput()),                            # #t-070 F2a
             "on_dancer_step_decision": lambda keep: submit(api.DancerStepDecision(bool(keep))),
             "on_calib2_apply": lambda sel: submit(api.ApplyCalib2(list(sel))),
             "on_calib2_select": lambda sel: submit(api.ApplyCalib2(list(sel), quiet=True)),
@@ -436,6 +437,7 @@ class DpgUiAdapter:
             api.Calib2ProposalUpdated: lambda e: self.gui.update_calib2_proposal(e.proposal),
             api.DancerStepCard: lambda e: self.gui.show_dancer_step_card(e.line, e.details),   # X4
             api.DancerBand: lambda e: self.gui.show_dancer_band(e.state, e.text),              # #t-050 ②
+            api.FittedInput: lambda e: self.gui.show_fitted_input(e.state, e.text, e.use),     # #t-070 F2a
             api.AimCalibStateChanged: lambda e: self.gui.update_aim_calib_state(e.text),
             api.ConfigSaved: lambda e: self.gui.show_save_indicator(e.message),
             api.ConfigList: lambda e: self.gui.update_config_list(

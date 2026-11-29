@@ -217,6 +217,8 @@ EVENT_SAMPLES = {
     api.PreviewResize: dict(width=960, height=540),
     api.DancerStepCard: dict(line="Set: person height 104 px", details="Her height: 104 px"),     # X4
     api.DancerBand: dict(state="warn", text="dancer ~75 px at 1280: too small for this input", net_px=75.0),
+    api.FittedInput: dict(state="use", text="Network input 1920 x 1056 fits your zone: dancers about 117 px, "
+                                            "a frame about 32 ms - press 'Use it' (STANDBY)", use=True),   # #t-070
 }
 
 
