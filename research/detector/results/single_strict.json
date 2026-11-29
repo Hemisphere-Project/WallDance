@@ -1,0 +1,3558 @@
+{
+ "yolo_configs": 36,
+ "world_configs": 81,
+ "world": [
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    8,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 8,
+   "oracle_matched": 13,
+   "facade_mean": [
+    96.4,
+    0.011
+   ],
+   "hangar_mean": [
+    86.5,
+    0.303
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    8,
+    21,
+    "yolo11l 1280 enh off",
+    "0.35",
+    [
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 8,
+   "oracle_matched": 12,
+   "facade_mean": [
+    97.1,
+    0.012
+   ],
+   "hangar_mean": [
+    91.7,
+    0.514
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    8,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 8,
+   "oracle_matched": 10,
+   "facade_mean": [
+    96.3,
+    0.01
+   ],
+   "hangar_mean": [
+    84.5,
+    0.355
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh off",
+    "0.25",
+    [
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 12,
+   "facade_mean": [
+    97.9,
+    0.015
+   ],
+   "hangar_mean": [
+    96.5,
+    0.987
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 11,
+   "facade_mean": [
+    95.5,
+    0.01
+   ],
+   "hangar_mean": [
+    73.2,
+    0.274
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh off",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 11,
+   "facade_mean": [
+    96.7,
+    0.011
+   ],
+   "hangar_mean": [
+    88.3,
+    0.524
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 10,
+   "facade_mean": [
+    97.1,
+    0.012
+   ],
+   "hangar_mean": [
+    84.3,
+    0.637
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh off",
+    "0.25",
+    [
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 10,
+   "facade_mean": [
+    97.8,
+    0.013
+   ],
+   "hangar_mean": [
+    96.6,
+    1.146
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 10,
+   "facade_mean": [
+    94.3,
+    0.013
+   ],
+   "hangar_mean": [
+    76.6,
+    0.502
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    7,
+    21,
+    "yolo11l 1280 enh off",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 7,
+   "oracle_matched": 10,
+   "facade_mean": [
+    95.1,
+    0.011
+   ],
+   "hangar_mean": [
+    82.7,
+    0.439
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 13,
+   "facade_mean": [
+    95.1,
+    0.009
+   ],
+   "hangar_mean": [
+    76.1,
+    0.17
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 13,
+   "facade_mean": [
+    95.5,
+    0.01
+   ],
+   "hangar_mean": [
+    80.0,
+    0.157
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 12,
+   "facade_mean": [
+    95.8,
+    0.01
+   ],
+   "hangar_mean": [
+    81.3,
+    0.336
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 12,
+   "facade_mean": [
+    94.1,
+    0.01
+   ],
+   "hangar_mean": [
+    75.8,
+    0.286
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 11,
+   "facade_mean": [
+    98.3,
+    0.019
+   ],
+   "hangar_mean": [
+    98.4,
+    1.584
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 10,
+   "facade_mean": [
+    92.6,
+    0.011
+   ],
+   "hangar_mean": [
+    81.8,
+    0.299
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.35",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 10,
+   "facade_mean": [
+    93.4,
+    0.011
+   ],
+   "hangar_mean": [
+    88.4,
+    0.41
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 10,
+   "facade_mean": [
+    98.3,
+    0.015
+   ],
+   "hangar_mean": [
+    99.0,
+    2.192
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 10,
+   "facade_mean": [
+    96.0,
+    0.013
+   ],
+   "hangar_mean": [
+    91.6,
+    0.902
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.20",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 9,
+   "facade_mean": [
+    94.7,
+    0.012
+   ],
+   "hangar_mean": [
+    92.5,
+    0.69
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    6,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 6,
+   "oracle_matched": 8,
+   "facade_mean": [
+    97.2,
+    0.012
+   ],
+   "hangar_mean": [
+    90.7,
+    0.723
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 13,
+   "facade_mean": [
+    93.4,
+    0.008
+   ],
+   "hangar_mean": [
+    67.5,
+    0.079
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 12,
+   "facade_mean": [
+    94.6,
+    0.009
+   ],
+   "hangar_mean": [
+    73.6,
+    0.208
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 11,
+   "facade_mean": [
+    93.1,
+    0.01
+   ],
+   "hangar_mean": [
+    69.4,
+    0.192
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 10,
+   "facade_mean": [
+    94.5,
+    0.014
+   ],
+   "hangar_mean": [
+    90.8,
+    0.658
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1280 enh def",
+    "0.25",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 10,
+   "facade_mean": [
+    95.3,
+    0.015
+   ],
+   "hangar_mean": [
+    85.0,
+    0.88
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 9,
+   "facade_mean": [
+    96.1,
+    0.013
+   ],
+   "hangar_mean": [
+    97.4,
+    1.354
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 9,
+   "facade_mean": [
+    97.9,
+    0.015
+   ],
+   "hangar_mean": [
+    89.6,
+    1.149
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 9,
+   "facade_mean": [
+    93.0,
+    0.011
+   ],
+   "hangar_mean": [
+    64.2,
+    0.236
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    5,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 5,
+   "oracle_matched": 8,
+   "facade_mean": [
+    90.7,
+    0.013
+   ],
+   "hangar_mean": [
+    95.0,
+    0.89
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 13,
+   "facade_mean": [
+    94.1,
+    0.009
+   ],
+   "hangar_mean": [
+    72.6,
+    0.077
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 12,
+   "facade_mean": [
+    91.5,
+    0.008
+   ],
+   "hangar_mean": [
+    62.3,
+    0.056
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 11,
+   "facade_mean": [
+    94.0,
+    0.009
+   ],
+   "hangar_mean": [
+    63.3,
+    0.18
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 11,
+   "facade_mean": [
+    92.2,
+    0.008
+   ],
+   "hangar_mean": [
+    64.3,
+    0.121
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1280 enh off",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 10,
+   "facade_mean": [
+    95.5,
+    0.016
+   ],
+   "hangar_mean": [
+    94.8,
+    1.127
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1280 enh def",
+    "0.25",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 10,
+   "facade_mean": [
+    96.8,
+    0.016
+   ],
+   "hangar_mean": [
+    99.3,
+    2.306
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 10,
+   "facade_mean": [
+    91.7,
+    0.01
+   ],
+   "hangar_mean": [
+    58.3,
+    0.142
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1280 enh def",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 9,
+   "facade_mean": [
+    98.2,
+    0.015
+   ],
+   "hangar_mean": [
+    98.2,
+    1.732
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    4,
+    21,
+    "yolo11l 1280 enh off",
+    "0.35",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 4,
+   "oracle_matched": 9,
+   "facade_mean": [
+    96.8,
+    0.02
+   ],
+   "hangar_mean": [
+    96.2,
+    1.521
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 11,
+   "facade_mean": [
+    90.6,
+    0.01
+   ],
+   "hangar_mean": [
+    74.4,
+    0.172
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 11,
+   "facade_mean": [
+    93.0,
+    0.009
+   ],
+   "hangar_mean": [
+    68.0,
+    0.053
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.05",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 10,
+   "facade_mean": [
+    91.5,
+    0.009
+   ],
+   "hangar_mean": [
+    55.8,
+    0.14
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 10,
+   "facade_mean": [
+    89.8,
+    0.008
+   ],
+   "hangar_mean": [
+    58.1,
+    0.056
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.05",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 10,
+   "facade_mean": [
+    91.6,
+    0.009
+   ],
+   "hangar_mean": [
+    62.6,
+    0.144
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 9,
+   "facade_mean": [
+    91.2,
+    0.009
+   ],
+   "hangar_mean": [
+    82.1,
+    0.223
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 9,
+   "facade_mean": [
+    87.3,
+    0.007
+   ],
+   "hangar_mean": [
+    54.2,
+    0.039
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 9,
+   "facade_mean": [
+    89.3,
+    0.007
+   ],
+   "hangar_mean": [
+    58.7,
+    0.045
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 8,
+   "facade_mean": [
+    90.2,
+    0.009
+   ],
+   "hangar_mean": [
+    59.3,
+    0.121
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 7,
+   "facade_mean": [
+    88.1,
+    0.008
+   ],
+   "hangar_mean": [
+    50.2,
+    0.095
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 7,
+   "facade_mean": [
+    84.7,
+    0.007
+   ],
+   "hangar_mean": [
+    46.1,
+    0.039
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 7,
+   "facade_mean": [
+    90.2,
+    0.009
+   ],
+   "hangar_mean": [
+    53.9,
+    0.08
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.03",
+   "vs_worst_single_yolo": [
+    3,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 3,
+   "oracle_matched": 6,
+   "facade_mean": [
+    88.5,
+    0.011
+   ],
+   "hangar_mean": [
+    89.5,
+    0.469
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 12,
+   "facade_mean": [
+    91.6,
+    0.009
+   ],
+   "hangar_mean": [
+    64.5,
+    0.044
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 11,
+   "facade_mean": [
+    87.3,
+    0.008
+   ],
+   "hangar_mean": [
+    73.7,
+    0.1
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.02",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.25",
+    [
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 10,
+   "facade_mean": [
+    98.7,
+    0.02
+   ],
+   "hangar_mean": [
+    99.8,
+    2.985
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 9,
+   "facade_mean": [
+    82.4,
+    0.007
+   ],
+   "hangar_mean": [
+    66.5,
+    0.061
+   ]
+  },
+  {
+   "config": "World x 1760x960 enh def",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 9,
+   "facade_mean": [
+    84.6,
+    0.007
+   ],
+   "hangar_mean": [
+    53.0,
+    0.036
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 8,
+   "facade_mean": [
+    87.7,
+    0.009
+   ],
+   "hangar_mean": [
+    65.8,
+    0.08
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 8,
+   "facade_mean": [
+    82.0,
+    0.007
+   ],
+   "hangar_mean": [
+    56.0,
+    0.035
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 6,
+   "facade_mean": [
+    88.1,
+    0.008
+   ],
+   "hangar_mean": [
+    48.2,
+    0.035
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.07",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 5,
+   "facade_mean": [
+    82.4,
+    0.009
+   ],
+   "hangar_mean": [
+    76.3,
+    0.119
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.05",
+   "vs_worst_single_yolo": [
+    2,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 2,
+   "oracle_matched": 4,
+   "facade_mean": [
+    85.0,
+    0.01
+   ],
+   "hangar_mean": [
+    81.5,
+    0.2
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 7,
+   "facade_mean": [
+    77.3,
+    0.006
+   ],
+   "hangar_mean": [
+    61.4,
+    0.049
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.15",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 7,
+   "facade_mean": [
+    74.4,
+    0.007
+   ],
+   "hangar_mean": [
+    64.3,
+    0.036
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.07",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 7,
+   "facade_mean": [
+    88.5,
+    0.008
+   ],
+   "hangar_mean": [
+    56.4,
+    0.097
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    75.7,
+    0.007
+   ],
+   "hangar_mean": [
+    49.1,
+    0.026
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    69.2,
+    0.006
+   ],
+   "hangar_mean": [
+    45.0,
+    0.02
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.10",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    79.2,
+    0.008
+   ],
+   "hangar_mean": [
+    70.8,
+    0.066
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    69.0,
+    0.007
+   ],
+   "hangar_mean": [
+    58.7,
+    0.024
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    63.2,
+    0.006
+   ],
+   "hangar_mean": [
+    53.6,
+    0.02
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.20",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1920x1056 enh off (the build)",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 6,
+   "facade_mean": [
+    86.2,
+    0.008
+   ],
+   "hangar_mean": [
+    44.6,
+    0.017
+   ]
+  },
+  {
+   "config": "World x 640 enh def",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 5,
+   "facade_mean": [
+    65.9,
+    0.005
+   ],
+   "hangar_mean": [
+    53.7,
+    0.037
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 5,
+   "facade_mean": [
+    81.2,
+    0.007
+   ],
+   "hangar_mean": [
+    42.6,
+    0.018
+   ]
+  },
+  {
+   "config": "World x 1280 enh def",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 5,
+   "facade_mean": [
+    81.1,
+    0.007
+   ],
+   "hangar_mean": [
+    48.8,
+    0.029
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.25",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1920x1056 enh def full frame",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 5,
+   "facade_mean": [
+    84.3,
+    0.007
+   ],
+   "hangar_mean": [
+    42.0,
+    0.012
+   ]
+  },
+  {
+   "config": "World l 1280 enh def",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    1,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 1,
+   "oracle_matched": 4,
+   "facade_mean": [
+    84.1,
+    0.008
+   ],
+   "hangar_mean": [
+    51.6,
+    0.056
+   ]
+  },
+  {
+   "config": "World l 1760x960 enh def",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    0,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 0,
+   "oracle_matched": 7,
+   "facade_mean": [
+    88.5,
+    0.007
+   ],
+   "hangar_mean": [
+    58.1,
+    0.034
+   ]
+  },
+  {
+   "config": "World x 640 enh off",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    0,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 0,
+   "oracle_matched": 5,
+   "facade_mean": [
+    55.5,
+    0.005
+   ],
+   "hangar_mean": [
+    39.3,
+    0.013
+   ]
+  },
+  {
+   "config": "World l 640 enh off",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    0,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 0,
+   "oracle_matched": 5,
+   "facade_mean": [
+    53.6,
+    0.005
+   ],
+   "hangar_mean": [
+    45.6,
+    0.014
+   ]
+  },
+  {
+   "config": "World l 1280 enh off",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    0,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 0,
+   "oracle_matched": 5,
+   "facade_mean": [
+    79.3,
+    0.007
+   ],
+   "hangar_mean": [
+    38.1,
+    0.008
+   ]
+  },
+  {
+   "config": "World x 1280 enh off",
+   "conf": "0.35",
+   "vs_worst_single_yolo": [
+    0,
+    21,
+    "yolo11l 1280 enh def",
+    "0.02",
+    [
+     "fa\u00e7ade mur 1",
+     "fa\u00e7ade mur 2",
+     "fa\u00e7ade mur 3",
+     "fa\u00e7ade mur 4",
+     "fa\u00e7ade mur 5",
+     "fa\u00e7ade mur2 3",
+     "fa\u00e7ade mur2 4",
+     "fa\u00e7ade mur2 5",
+     "fa\u00e7ade mur2 6",
+     "fa\u00e7ade mur2 7",
+     "fa\u00e7ade mur2 8",
+     "hangar hangar-floor",
+     "hangar hangar-aerial",
+     "hangar texture-duo",
+     "hangar texture-wallhang",
+     "hangar texture-aerial",
+     "hangar white-duo",
+     "hangar white-walkers",
+     "hangar blur-runner",
+     "hangar bdx1005-s5-ghost",
+     "hangar bdx1005-s8-shadows"
+    ]
+   ],
+   "vs_all_single_yolo_min": 0,
+   "oracle_matched": 4,
+   "facade_mean": [
+    74.0,
+    0.006
+   ],
+   "hangar_mean": [
+    37.1,
+    0.012
+   ]
+  }
+ ],
+ "yolo": {
+  "yolo11l 1920x1056 enh off (the build) @0.02": {
+   "facade_mean": [
+    97.9,
+    0.392
+   ],
+   "hangar_mean": [
+    92.4,
+    1.224
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.03": {
+   "facade_mean": [
+    97.4,
+    0.229
+   ],
+   "hangar_mean": [
+    89.2,
+    0.849
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.05": {
+   "facade_mean": [
+    96.6,
+    0.105
+   ],
+   "hangar_mean": [
+    84.4,
+    0.489
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.07": {
+   "facade_mean": [
+    96.0,
+    0.056
+   ],
+   "hangar_mean": [
+    80.6,
+    0.309
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.10": {
+   "facade_mean": [
+    94.9,
+    0.029
+   ],
+   "hangar_mean": [
+    75.8,
+    0.17
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.15": {
+   "facade_mean": [
+    93.6,
+    0.014
+   ],
+   "hangar_mean": [
+    70.3,
+    0.091
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.20": {
+   "facade_mean": [
+    92.0,
+    0.01
+   ],
+   "hangar_mean": [
+    66.3,
+    0.059
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.25": {
+   "facade_mean": [
+    90.2,
+    0.009
+   ],
+   "hangar_mean": [
+    63.1,
+    0.045
+   ]
+  },
+  "yolo11l 1920x1056 enh off (the build) @0.35": {
+   "facade_mean": [
+    86.5,
+    0.008
+   ],
+   "hangar_mean": [
+    57.6,
+    0.03
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.02": {
+   "facade_mean": [
+    97.6,
+    0.306
+   ],
+   "hangar_mean": [
+    93.9,
+    2.232
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.03": {
+   "facade_mean": [
+    97.0,
+    0.166
+   ],
+   "hangar_mean": [
+    92.1,
+    1.623
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.05": {
+   "facade_mean": [
+    96.3,
+    0.071
+   ],
+   "hangar_mean": [
+    88.9,
+    1.036
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.07": {
+   "facade_mean": [
+    95.7,
+    0.04
+   ],
+   "hangar_mean": [
+    87.0,
+    0.767
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.10": {
+   "facade_mean": [
+    94.8,
+    0.022
+   ],
+   "hangar_mean": [
+    84.2,
+    0.537
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.15": {
+   "facade_mean": [
+    93.2,
+    0.013
+   ],
+   "hangar_mean": [
+    81.1,
+    0.337
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.20": {
+   "facade_mean": [
+    91.4,
+    0.01
+   ],
+   "hangar_mean": [
+    78.4,
+    0.224
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.25": {
+   "facade_mean": [
+    89.5,
+    0.01
+   ],
+   "hangar_mean": [
+    76.2,
+    0.154
+   ]
+  },
+  "yolo11l 1920x1056 enh def full frame @0.35": {
+   "facade_mean": [
+    85.6,
+    0.008
+   ],
+   "hangar_mean": [
+    72.2,
+    0.088
+   ]
+  },
+  "yolo11l 1280 enh off @0.02": {
+   "facade_mean": [
+    95.7,
+    0.842
+   ],
+   "hangar_mean": [
+    94.2,
+    2.931
+   ]
+  },
+  "yolo11l 1280 enh off @0.03": {
+   "facade_mean": [
+    94.8,
+    0.532
+   ],
+   "hangar_mean": [
+    93.5,
+    2.1
+   ]
+  },
+  "yolo11l 1280 enh off @0.05": {
+   "facade_mean": [
+    93.3,
+    0.25
+   ],
+   "hangar_mean": [
+    91.5,
+    1.317
+   ]
+  },
+  "yolo11l 1280 enh off @0.07": {
+   "facade_mean": [
+    92.1,
+    0.136
+   ],
+   "hangar_mean": [
+    89.6,
+    0.918
+   ]
+  },
+  "yolo11l 1280 enh off @0.10": {
+   "facade_mean": [
+    90.3,
+    0.068
+   ],
+   "hangar_mean": [
+    86.5,
+    0.581
+   ]
+  },
+  "yolo11l 1280 enh off @0.15": {
+   "facade_mean": [
+    87.5,
+    0.029
+   ],
+   "hangar_mean": [
+    81.3,
+    0.302
+   ]
+  },
+  "yolo11l 1280 enh off @0.20": {
+   "facade_mean": [
+    84.1,
+    0.016
+   ],
+   "hangar_mean": [
+    76.4,
+    0.167
+   ]
+  },
+  "yolo11l 1280 enh off @0.25": {
+   "facade_mean": [
+    80.8,
+    0.011
+   ],
+   "hangar_mean": [
+    72.0,
+    0.1
+   ]
+  },
+  "yolo11l 1280 enh off @0.35": {
+   "facade_mean": [
+    73.7,
+    0.007
+   ],
+   "hangar_mean": [
+    63.0,
+    0.042
+   ]
+  },
+  "yolo11l 1280 enh def @0.02": {
+   "facade_mean": [
+    97.0,
+    0.255
+   ],
+   "hangar_mean": [
+    99.3,
+    5.418
+   ]
+  },
+  "yolo11l 1280 enh def @0.03": {
+   "facade_mean": [
+    96.5,
+    0.156
+   ],
+   "hangar_mean": [
+    99.3,
+    4.133
+   ]
+  },
+  "yolo11l 1280 enh def @0.05": {
+   "facade_mean": [
+    95.7,
+    0.075
+   ],
+   "hangar_mean": [
+    99.1,
+    2.91
+   ]
+  },
+  "yolo11l 1280 enh def @0.07": {
+   "facade_mean": [
+    95.1,
+    0.043
+   ],
+   "hangar_mean": [
+    98.8,
+    2.235
+   ]
+  },
+  "yolo11l 1280 enh def @0.10": {
+   "facade_mean": [
+    94.1,
+    0.024
+   ],
+   "hangar_mean": [
+    98.0,
+    1.639
+   ]
+  },
+  "yolo11l 1280 enh def @0.15": {
+   "facade_mean": [
+    92.4,
+    0.014
+   ],
+   "hangar_mean": [
+    95.6,
+    1.071
+   ]
+  },
+  "yolo11l 1280 enh def @0.20": {
+   "facade_mean": [
+    90.5,
+    0.01
+   ],
+   "hangar_mean": [
+    92.3,
+    0.742
+   ]
+  },
+  "yolo11l 1280 enh def @0.25": {
+   "facade_mean": [
+    88.7,
+    0.009
+   ],
+   "hangar_mean": [
+    89.2,
+    0.532
+   ]
+  },
+  "yolo11l 1280 enh def @0.35": {
+   "facade_mean": [
+    84.0,
+    0.007
+   ],
+   "hangar_mean": [
+    80.5,
+    0.267
+   ]
+  }
+ }
+}

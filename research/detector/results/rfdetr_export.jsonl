@@ -1,0 +1,6 @@
+{"key": "rfdetr:RFDETRMedium", "onnx": "ok", "path": "/data/WallDance/tmp_analysis/detector-research/weights/onnx/rfdetr_RFDETRMedium/rfdetr-medium.onnx", "export_s": 64.1}
+{"key": "rfdetr:RFDETRNano", "onnx": "ok", "path": "/data/WallDance/tmp_analysis/detector-research/weights/onnx/rfdetr_RFDETRNano/rfdetr-nano.onnx", "export_s": 61.8}
+{"key": "rfdetr:RFDETRSmall", "onnx": "ok", "path": "/data/WallDance/tmp_analysis/detector-research/weights/onnx/rfdetr_RFDETRSmall/rfdetr-small.onnx", "export_s": 62.8}
+{"key": "rfdetr:RFDETRBase", "onnx": "FAIL: shape must have both dimensions divisible by 56 (patch_size=14 * num_windows=4), got (1920, 1056).", "export_s": 5.6}
+{"key": "rfdetr:RFDETRLarge", "onnx": "ok", "path": "/data/WallDance/tmp_analysis/detector-research/weights/onnx/rfdetr_RFDETRLarge/rfdetr-large.onnx", "export_s": 67.1}
+{"key": "rfdetr:RFDETRKeypointPreview", "onnx": "ok", "path": "/data/WallDance/tmp_analysis/detector-research/weights/onnx/rfdetr_RFDETRKeypointPreview/rfdetr-keypoint-preview.onnx", "export_s": 161.2}

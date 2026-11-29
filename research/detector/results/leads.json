@@ -1,0 +1,426 @@
+[
+ {
+  "lead": "yolo11l-pose @ 1920x1056 (reference, the build's setting)",
+  "what": "today's detector",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_ref_l1920",
+  "timing": "ref_l1920",
+  "status": "reference"
+ },
+ {
+  "lead": "yolo11x-pose @ 1920x1056",
+  "what": "the large size of the reference family",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_ref_x1920",
+  "timing": "ref_x1920",
+  "status": "reference (8.6 points under l, as in P1)"
+ },
+ {
+  "lead": "yolo11l detect @ 1920x1056",
+  "what": "detect-only: drops the keypoint gates",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y11ldet_1920",
+  "status": "dropped at R1",
+  "note": "COCO person confidences much lower on the IR dancers than the pose model's (engine = PyTorch within 0.007); best 71.4 % at conf 0.05; x size not run"
+ },
+ {
+  "lead": "yolo11l detect @ 640 (out of the box)",
+  "what": "vendor default input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y11ldet_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "RF-DETR M @ 1920x1056",
+  "what": "NMS-free DETR, Apache 2.0, said to fine-tune well",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rfdetrm_1920",
+  "status": "dropped at R1",
+  "note": "11 points under yolo11l at \u2264 0.05 false boxes, 35 at \u2264 0.02; its query on a dancer often has 'kite' (COCO 38) as top class: a fine-tune (R5) target, not an R2 lead; engine = PyTorch FP32 within 0.006 on 3 of 4 frames; large size not run"
+ },
+ {
+  "lead": "RF-DETR M @ 576 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rfdetrm_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "D-FINE L @ 1920x1056",
+  "what": "NMS-free DETR, Apache 2.0",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_dfinel_1920",
+  "status": "dropped at R1",
+  "note": "17 points under yolo11l at \u2264 0.05 false boxes, 27 at \u2264 0.02; xlarge not run"
+ },
+ {
+  "lead": "D-FINE L @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_dfinel_ootb",
+  "status": "dropped at R1",
+  "note": "0.17 false boxes per frame at 0.15"
+ },
+ {
+  "lead": "RT-DETR-l (Ultralytics) @ 1920x1056",
+  "what": "NMS-free DETR, AGPL (Ultralytics), detect-only",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrl_1920",
+  "status": "dropped at R2",
+  "note": "flat at conf 0.15 over the whole grid (91\u201396 % on the four long takes) but ~0.05 false boxes per frame there; its one setting at \u2264 0.05 false boxes per take: 78.6 % (YOLO 92.7); at \u2264 0.10: 89.4 % (YOLO 94.8); mur2 6 decides (partly truth errors, frame 1872); pipeline 13.7 ms p50 (YOLO 15.2)",
+  "timing": "rtl1920"
+ },
+ {
+  "lead": "RT-DETR-l @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrl_ootb",
+  "status": "cell of a standing lead",
+  "note": "74.9 % at \u2264 0.05: needs the big input like YOLO"
+ },
+ {
+  "lead": "YOLO26-l detect @ 1920x1056",
+  "what": "next YOLO, detect-only (NMS head exported; its NMS-free head is a later knob)",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26l_1920",
+  "status": "dropped at R2",
+  "note": "on the four long takes: 94.7 % at \u2264 0.05 (conf 0.01), 88.4 % at \u2264 0.02 = level with yolo11l-pose (94.3 / 88.6), dominated by YOLO-World v2 (98.5 / 94.0)",
+  "timing": "y26l1920"
+ },
+ {
+  "lead": "YOLO26-l @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26l_ootb",
+  "status": "cell of a standing lead",
+  "note": "66.3 % at \u2264 0.02"
+ },
+ {
+  "lead": "RT-DETR-x @ 1920x1056",
+  "what": "the large size of the standing DETR",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrx_1920",
+  "status": "dropped at R1",
+  "note": "no better than RT-DETR-l (95.5 vs 95.1 at \u2264 0.05, 82.9 vs 85.8 at \u2264 0.02) for a larger engine: l stays the lead",
+  "timing": "rtx1920"
+ },
+ {
+  "lead": "RT-DETR-x @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrx_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "RT-DETRv2-r50 (HF) @ 1920x1056",
+  "what": "NMS-free DETR, Apache 2.0 (the licence-free twin of RT-DETR-l)",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrv2r50_1920",
+  "status": "dropped at R1 (dominated)",
+  "note": "89.5 % at \u2264 0.05, 84.2 % at \u2264 0.02: under RT-DETR-l of the same family at both; r101 not run; kept in view only if AGPL ever matters"
+ },
+ {
+  "lead": "RT-DETRv2-r50 @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rtdetrv2r50_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "YOLOE-26l (prompt \u00ab person \u00bb) @ 1920x1056",
+  "what": "open vocabulary, AGPL",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_yoloe26l_1920",
+  "status": "dropped at R1",
+  "note": "4\u20136 points under yolo11l at equal false boxes: no surprise, two cells only"
+ },
+ {
+  "lead": "YOLOE-26l @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_yoloe26l_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "YOLO26-x detect @ 1920x1056",
+  "what": "the large size of YOLO26",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26x_1920",
+  "status": "dropped at R1",
+  "note": "under its l size (85.1 vs 92.2 at \u2264 0.02 false boxes): as in YOLO11, the large size loses at these inputs"
+ },
+ {
+  "lead": "YOLO26-x @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26x_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "YOLO-World v2-x (prompt \u00ab person \u00bb) @ 1920x1056",
+  "what": "open vocabulary; the R1 surprise: clean boxes down to conf 0.02",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldx_1920",
+  "status": "standing \u2192 R2 (pass A4)",
+  "note": "96.0 % at \u2264 0.02 false boxes, 97.5 % at \u2264 0.05 (yolo11l-pose 91.6 / 94.5); at conf 0.02 it has 0.003\u20130.037 false boxes per frame where yolo11l-pose has 0.055\u20130.48",
+  "timing": "wx1920"
+ },
+ {
+  "lead": "YOLO-World v2-x @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldx_ootb",
+  "status": "cell of a standing lead",
+  "note": "94.6 % at \u2264 0.02, 97.9 % at \u2264 0.05 at 640: barely needs the big input"
+ },
+ {
+  "lead": "YOLOE-11l (prompt \u00ab person \u00bb) @ 1920x1056",
+  "what": "open vocabulary, AGPL",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_yoloe11l_1920",
+  "status": "dropped at R1 (dominated)",
+  "note": "89.9 % at \u2264 0.02, 92.2 % at \u2264 0.05: ~2 points under yolo11l-pose, far under YOLO-World v2-x"
+ },
+ {
+  "lead": "YOLOE-11l @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_yoloe11l_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "YOLO26-l NMS-free head (nms=False export) @ 1920x1056",
+  "what": "NMS-free: one-to-one head, no NMS",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26le2e_1920",
+  "status": "dropped at R2",
+  "note": "NMS-free simplification: on the four long takes 97.0 % at \u2264 0.05 (+2.3 over its NMS head) but 80.7 % at \u2264 0.02 (\u22127.7); its scores sit at 0.01",
+  "timing": "y26le2e1920"
+ },
+ {
+  "lead": "YOLO26-l NMS-free @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_y26le2e_ootb",
+  "status": "cell of a standing lead"
+ },
+ {
+  "lead": "YOLO-World v2-l (prompt \u00ab person \u00bb) @ 1920x1056",
+  "what": "the mid size of the surprise: as good as x",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldl_1920",
+  "status": "standing \u2192 R2 (pass A4)",
+  "note": "95.4 % at \u2264 0.02, 98.6 % at \u2264 0.05 (x: 96.0 / 97.5)",
+  "timing": "wl1920"
+ },
+ {
+  "lead": "YOLO-World v2-l @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldl_ootb",
+  "status": "cell of a standing lead",
+  "note": "89.1 % at \u2264 0.02, 94.9 % at \u2264 0.05: less forgiving at 640 than x"
+ },
+ {
+  "lead": "RF-DETR Keypoint preview (xlarge) @ 1920x1056",
+  "what": "pose DETR, Apache 2.0 (in case the skeleton comes back)",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rfdetrkp_1920",
+  "status": "dropped at R1",
+  "note": "43 % at \u2264 0.05; its 2-slot logits: slot 1 = person, slot 0 = background (slot 0 gives 0 %): the prep's \u00ab 0 at 0.25 \u00bb was its low scores, not a format error"
+ },
+ {
+  "lead": "RF-DETR Keypoint preview @ 576 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_rfdetrkp_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "YOLO-World v2-m @ 1920x1056",
+  "what": "the small size of the surprise (speed)",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldm_1920",
+  "status": "dropped at R1 (under its l)",
+  "note": "91.7 % at \u2264 0.02 (l: 95.4), 96.5 % at \u2264 0.05; 640: 83.6 %",
+  "timing": "wm1920"
+ },
+ {
+  "lead": "YOLO-World v2-m @ 640 (out of the box)",
+  "what": "vendor input",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_worldm_ootb",
+  "status": "dropped at R1"
+ },
+ {
+  "lead": "R2 \u00b7 yolo11l-pose, the build (1920x1056, enhancement off, ROI)",
+  "what": "today's setting",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_l_1920x1056_off_on",
+  "score": "score_long4.json",
+  "conf": "0.15",
+  "timing": "ref_l1920",
+  "status": "reference",
+  "note": "= P1 (91.0 at full rate); harness rows bit-identical to P1",
+  "run13": "p2_l_1920x1056_off_on"
+ },
+ {
+  "lead": "R2 \u00b7 yolo11l-pose + the app's default enhancement (CLAHE 3.0, gamma 1.2)",
+  "what": "YOLO's own lead: turn the default enhancement back on",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_l_1920x1056_def_on",
+  "score": "score_long4.json",
+  "conf": "0.15",
+  "timing": "ref_l1920_def",
+  "status": "standing (YOLO's own lead)",
+  "note": "+2.1 points at the shipped confidence, +1.5 at \u2264 0.05; halves the input-size sensitivity (1280\u21921920 spans 5 points instead of 10); +3\u20134 ms pipeline",
+  "run13": "p2_l_1920x1056_def_on"
+ },
+ {
+  "lead": "R2 \u00b7 yolo11l-pose, its one setting for all (1920x1056, enhancement on, full frame)",
+  "what": "drops the ROI step",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_l_1920x1056_def_off",
+  "score": "score_long4.json",
+  "conf": "0.10",
+  "timing": "one_l1920_def_full",
+  "status": "YOLO's one setting (robust_long4)",
+  "note": "92.7 % pooled at conf 0.10, worst take 91.2, plateau 0.06, regret 2.9 mean / 4.0 worst",
+  "run13": "p2_l_1920x1056_def_off"
+ },
+ {
+  "lead": "R2 \u00b7 yolo11m-pose @ 1920x1056",
+  "what": "the smaller size of the reference",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_m_1920x1056_off_on",
+  "score": "score_long4.json",
+  "conf": "0.15",
+  "timing": "m1920",
+  "status": "dropped at R2",
+  "note": "3 points under l at \u2264 0.05 for 2.3 ms less"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-x, its one setting (1920x1056, enhancement on, ROI)",
+  "what": "open vocabulary \u00ab person \u00bb",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wx_1920x1056_def_on",
+  "score": "score_long4.json",
+  "conf": "0.05",
+  "timing": "one_wx1920_def",
+  "status": "standing \u2192 R3, B",
+  "note": "13 takes: 96.7 % at 0.013 false boxes (build 92.2 at 0.016): road 1 met (+4.6); road 2 missed on regret (2.1 mean / 5.9 worst vs \u2264 2 / \u2264 5); laptop estimate 55.2 ms p95, on the limit \u2192 1760x960",
+  "run13": "p2_wx_1920x1056_def_on"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-l, its one setting (1760x960, enhancement on, ROI)",
+  "what": "the mid size",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wl_1760x960_def_on",
+  "score": "score_long4.json",
+  "conf": "0.10",
+  "timing": "one_wl1760_def",
+  "status": "standing \u2192 R4 (second)",
+  "note": "long takes: +4.4 (road 1); 13 takes: 94.8 % (+2.6, under road 1's 3 points), worst take 88.9; hangar: holds as is",
+  "run13": "p2_wl_1760x960_def_on"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-x @ 640, enhancement on",
+  "what": "smaller input at the same score (the speed lead)",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wx_640_def_on",
+  "score": "score_long4.json",
+  "conf": "0.05",
+  "timing": "wx640_def",
+  "status": "standing at the long takes, not on all 13",
+  "note": "long takes: 99.1 % at \u2264 0.05; on the 13 at conf 0.05: 96.6 % pooled but one take at 71.9 %: not robust enough alone; 11.0 ms pipeline",
+  "run13": "p2_wx_640_def_on"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-l @ 640",
+  "what": "smaller input, mid size",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wl_640_off_on",
+  "score": "score_long4.json",
+  "conf": "0.05",
+  "timing": "wl640",
+  "status": "dropped at R2",
+  "note": "96.5 % at \u2264 0.05 but 87.2 % at \u2264 0.02: l needs the larger input, x does not",
+  "run13": "p2_wl_640_off_on"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-x @ 640 INT8 (ModelOpt Q/DQ max, 256 frames of 06/10, + AutoCast FP16)",
+  "what": "INT8 after FP16",
+  "sample": "R1: mur 5 + mur2 7, every 8th",
+  "run": "r1_wxint8_640",
+  "timing": "wxint8_640",
+  "status": "dropped at R2",
+  "note": "engine 3.6 ms vs 4.9 FP16 (\u22121.3 ms) for \u221231 points (67.6 vs 98.5 % at \u2264 0.05): the contrastive class head does not survive INT8 with ultralytics' exclusions; at 640 the pipeline is mostly upload + letterbox. Needed onnxslim first (ModelOpt's MHA walk crashed on the raw export)"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO26-l NMS head @ 1920x1056",
+  "what": "next YOLO, detect",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_y26l_1920x1056_off_on",
+  "score": "score_long4.json",
+  "conf": "0.01",
+  "timing": "y26l1920",
+  "status": "dropped at R2",
+  "note": "level with yolo11l-pose, dominated by YOLO-World"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO26-l NMS-free @ 1920x1056",
+  "what": "NMS-free",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_y26le2e_1920x1056_off_on",
+  "score": "score_long4.json",
+  "conf": "0.01",
+  "timing": "y26le2e1920",
+  "status": "dropped at R2",
+  "note": "holds at \u2264 0.05, not at \u2264 0.02"
+ },
+ {
+  "lead": "R3 \u00b7 yolo11l-pose, its fa\u00e7ade one setting (1920x1056, enhancement on, full frame) on the hangar",
+  "what": "scene transfer",
+  "sample": "R3: 10 hangar scenarios (known N), every frame",
+  "status": "YOLO's hangar reference",
+  "note": "found 84.2 % at its fa\u00e7ade conf 0.10 with 0.54 extra boxes/frame; within \u2264 0.30 extra: 78.4 % (conf 0.20); its best hangar cell 1280 + enhancement: 80.5 %; YOLO's own pinned settings: 77.6 % at 0.30 extra"
+ },
+ {
+  "lead": "R3 \u00b7 YOLO-World v2-l, its fa\u00e7ade one setting (1760x960, enhancement on, ROI) on the hangar",
+  "what": "scene transfer",
+  "sample": "R3: 10 hangar scenarios (known N), every frame",
+  "status": "holds as it is",
+  "note": "found 80.0 % at its fa\u00e7ade conf 0.10 with 0.16 extra boxes/frame = its own best on the hangar (road 2's hangar condition met); textured backgrounds 27 / 42 %"
+ },
+ {
+  "lead": "R3 \u00b7 YOLO-World v2-x, its fa\u00e7ade one setting (1920x1056, enhancement on, ROI) on the hangar",
+  "what": "scene transfer",
+  "sample": "R3: 10 hangar scenarios (known N), every frame",
+  "status": "needs other settings",
+  "note": "found 91.5 % at conf 0.05 but 0.77 extra boxes/frame; within \u2264 0.30 extra: 74.0 % (conf 0.10), 8 points under its 640 cell (82.1 %, the best hangar cell of all)"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-x @ 1760x960, enhancement on, ROI (the proposal's setting)",
+  "what": "World x at the input that keeps road 1 on all 13 takes within the laptop budget",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wx_1760x960_def_on",
+  "score": "score_long4.json",
+  "run13": "p2_wx_1760x960_def_on",
+  "conf": "0.05",
+  "timing": "wx1760_def",
+  "status": "standing \u2192 R4 (first)",
+  "note": "13 takes at conf 0.05: 96.5 % (build 92.2 %), 0.014 false boxes/frame (build 0.016), worst take 92.7 % (build 82.2 %), every take \u2264 0.05: road 1 met (+4.3)"
+ },
+ {
+  "lead": "R2 \u00b7 YOLO-World v2-x @ 1280, enhancement on, ROI",
+  "what": "smaller input",
+  "sample": "R2: the 4 long takes, every 4th",
+  "run": "p2_wx_1280_def_on",
+  "score": "score_long4.json",
+  "run13": "p2_wx_1280_def_on",
+  "conf": "0.05",
+  "timing": "wx1280_def",
+  "status": "standing (fallback input)",
+  "note": "13 takes at 0.05: 96.3 %, worst take 90.1 %, one take at 0.055 false boxes"
+ }
+]

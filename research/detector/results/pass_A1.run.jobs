@@ -1,0 +1,16 @@
+p2_l_1280_off_on|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|off|on
+p2_l_1280_off_off|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|off|off
+p2_l_1280_def_on|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|def|on
+p2_l_1280_def_off|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_1280x1280.engine|1280|def|off
+p2_l_1760x960_off_on|ul:/data/WallDance/models/yolo11l-pose_1760x960.engine|1760x960|off|on
+p2_l_1760x960_off_off|ul:/data/WallDance/models/yolo11l-pose_1760x960.engine|1760x960|off|off
+p2_l_1760x960_def_on|ul:/data/WallDance/models/yolo11l-pose_1760x960.engine|1760x960|def|on
+p2_l_1760x960_def_off|ul:/data/WallDance/models/yolo11l-pose_1760x960.engine|1760x960|def|off
+p2_l_1920x1056_off_on|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|off|on
+p2_l_1920x1056_off_off|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|off|off
+p2_l_1920x1056_def_on|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|def|on
+p2_l_1920x1056_def_off|ul:/data/WallDance/models/yolo11l-pose_1920x1056.engine|1920x1056|def|off
+p2_x_1920x1056_off_on|ul:/data/WallDance/models/yolo11x-pose_1920x1056.engine|1920x1056|off|on
+p2_x_1280_cfg_on|ul:/data/WallDance/models/dev37/yolo11x-pose_1280.engine|1280|cfg|on
+p2_l_640_off_on|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11lpose_640.engine|640|off|on
+p2_m_1920x1056_off_on|ul:/data/WallDance/tmp_analysis/detector-research/engines/y11mpose_1920x1056.engine|1920x1056|off|on
