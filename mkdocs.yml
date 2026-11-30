@@ -1,9 +1,9 @@
 # The technician's documents as a small website (hub walldance#t-069), built from docs/ as it stands:
 # the PDFs and the site share one source, nothing is copied or rewritten by hand.
 # Build and offline copy: docs/site-README.md. Deployed by .github/workflows/pages.yml.
-site_name: WallDance — documents du technicien
+site_name: WallDance — documents de régie
 site_url: https://walldance.hmsphr.com/
-site_description: La fiche, le guide et le journal de bord de WallDance.
+site_description: La fiche, le guide, les messages, le livret Situations, les exercices et le journal de bord de WallDance.
 docs_dir: docs
 # Plain .html links: the built site/ works opened from disk, on the laptop without network.
 use_directory_urls: false
@@ -18,6 +18,7 @@ exclude_docs: |
   !/index.md
   !/FICHE_TECHNICIEN_FR.md
   !/GUIDE_OPERATEUR_FR.md
+  !/MESSAGES_FR.md
   !/SITUATIONS_FR.md
   !/EXERCICES_FR.md
   !/exercices/
@@ -35,6 +36,7 @@ nav:
   - Accueil: index.md
   - La fiche: FICHE_TECHNICIEN_FR.md
   - Le guide: GUIDE_OPERATEUR_FR.md
+  - Messages: MESSAGES_FR.md
   - Situations: SITUATIONS_FR.md
   - Exercices: EXERCICES_FR.md
   - Exercices: exercices/
