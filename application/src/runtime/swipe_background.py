@@ -91,6 +91,10 @@ PLATE_WAIT = f"the automatic swipe waits: {PLATE_NOT_VALID}"
 # the reference watch says the references are wrong (its status quoted): no instruction here, the alert is its own
 REFERENCES_WRONG = "the references are not right ({}) - see the health line"
 REFERENCES_WAIT = f"the automatic swipe waits: {REFERENCES_WRONG}"
+# ... the same two facts without their instruction: why the second model cannot load yet (``load_waits``), for the
+# readiness row, which says itself what loads it (CALIBRATE)
+PLATE_INVALID = PLATE_NOT_VALID.split(" - ")[0]
+REFERENCES_NOT_RIGHT = REFERENCES_WRONG.split(" - ")[0]
 # a run's verdict when STANDBY began after its last frame
 STANDBY_DROP = "STANDBY began during the run"
 # a look fell due without the second engine while a dancer is tracked: it loads at the next empty wall (or STANDBY)
@@ -1868,6 +1872,24 @@ class BackgroundSwipe:
         if want is None or want.key in self._banned or want.key in self._aside or self._fits(live, want):
             return None
         return want.label, self._mb_seen.get(want.label)
+
+    def load_waits(self) -> Optional[str]:
+        """Why the second model cannot load now, in the swipe's own words -- the empty-wall plate is not usable
+        (``PLATE_INVALID``) or the reference watch says the references are wrong (``REFERENCES_NOT_RIGHT``, its
+        status quoted) -- or None: none of that holds (the plate still loading at start-up included: not known yet),
+        the mode off, or nothing live.  The look waits then before any load (``_tick``): no settle in STANDBY and no
+        empty wall loads it, the CALIBRATE that makes the references right does.  For the readiness row beside
+        ``to_load`` (the camera pass, 30/11: on another wall it said « stay 10 s in STANDBY », which loads nothing);
+        the same tests as the look's, made at the press of Check readiness (a look may be up to ``look_s`` old)."""
+        if self.auto.mode == MODE_OFF:
+            return None
+        live = self.live()
+        if live is None:
+            return None
+        if not live.plate_ok:
+            return None if getattr(self.processor(), "plate_pending", False) else PLATE_INVALID
+        wrong = self._references_wrong(live)
+        return REFERENCES_NOT_RIGHT.format(wrong) if wrong else None
 
     def health(self) -> Optional[str]:
         """While a ban holds, why the automatic swipe leaves a setting alone (the readiness row, once the switch has
