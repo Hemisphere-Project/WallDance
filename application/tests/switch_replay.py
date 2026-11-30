@@ -11,7 +11,9 @@ thread loads, the switch is drained between two frames exactly as the main loop 
 * ``--compare REF.json RUN.json``: ids and emitted points around the switch frame, frame by frame (no GPU).
 * ``--auto suggest|auto``: the automatic swipe (``BackgroundSwipe``) over the take: looks, advices, switches (take
   time, frame, the frame times of the switch frame and the 5 after, emitted ids before/after), live frame times
-  while a background run is in progress and outside, inferences, GPU memory with the resident.
+  while a background run is in progress and outside, inferences, GPU memory with the resident.  After frame 0 the
+  replay sits in STANDBY, its loop clock running in real time, until the looker has the second engine resident
+  (the app's settle; 60 s at most), then RUN: from frame 1 the times recorded are take time + ``standby_s``.
 * ``--mode-off-at-s T`` (with ``--auto``): the automatic mode set to off at take time T, in RUN -- the second
   engine then goes through the paced release (right after a live frame's end).
 * ``--realtime``: pace the take at ``--fps`` (the frame times beside a load or a run are then the show's);
@@ -334,6 +336,7 @@ def play(args):
     resident_seen = False
     n_max = int(round(args.max_s * fps))
     mode_off = []
+    standby_s = 0.0                                     # the loop clock's STANDBY wait before frame 1 (below)
 
     def health():                                       # the app's readiness row: the switch's fault, else a ban
         return sw.health() or (bg.health() if bg is not None else None)
@@ -347,7 +350,7 @@ def play(args):
             break
         frame = xf.apply(frame)
         frame_wh[:] = [frame.shape[1], frame.shape[0]]
-        clock["t"] = (start + i) / fps
+        clock["t"] = (start + i) / fps + standby_s     # the take's frame clock, on after the STANDBY wait
         if args.then_good_at_s is not None and requested_at is not None and not again \
                 and i >= int(round(args.then_good_at_s * fps)):
             again.append(i)
@@ -389,17 +392,26 @@ def play(args):
         ms = (time.perf_counter() - t0) * 1000.0
         show["tracked"] = tracked
         if not show["run"]:
-            # the first frame loaded the live engine and the plate: a look in STANDBY now (the second engine loads
-            # there, as in the app before the show), then RUN
-            n0, t_end = (bg.ticks, time.perf_counter() + 60.0) if bg is not None else (0, 0.0)
+            # the first frame loaded the live engine and the plate: STANDBY now, as the app before the show.  The
+            # second engine loads there once the app has sat SWIPE_AUTO_LOAD_SETTLE_S on this setting (P7), counted
+            # on the loop clock -- the take's clock here, which stood still at frame 0 while the replay waited: the
+            # settle never ended, no second engine, no look in the take.  So the loop clock runs on in real time
+            # while the replay waits here, as the app's does while the operator waits in STANDBY, until the looker
+            # (on its own schedule, the app's rule untouched) has the second engine resident, a fault is said, or
+            # 60 s; then RUN pressed (``state_changed``, as the app's), the take from frame 1 on that clock
             if bg is not None:
-                bg._wake.set()
-            while bg is not None and bg.resident is None and bg.ticks < n0 + 2 and time.perf_counter() < t_end:
-                time.sleep(0.05)
+                t_sb, c_sb = time.perf_counter(), clock["t"]
+                bg._wake.set()                          # a look now: the plate is in, the settle counts from it
+                while bg.resident is None and health() is None and time.perf_counter() < t_sb + 60.0:
+                    time.sleep(0.05)
+                    clock["t"] = c_sb + (time.perf_counter() - t_sb)
+                standby_s = clock["t"] - c_sb
             show["run"] = True
             if bg is not None:
-                say(f"[p6] after the first frame, in STANDBY: second engine {bg.status()['resident']} "
-                    f"({bg.status()['resident_mb']} MB); RUN from frame 1")
+                bg.state_changed()
+                say(f"[p6] after the first frame, {standby_s:.1f} s in STANDBY: second engine "
+                    f"{bg.status()['resident']} ({bg.status()['resident_mb']} MB), fault {health()!r}; "
+                    f"RUN from frame 1")
         emitted = list(proc.last_emitted or [])
         xy = {int(t.track_id): [round(v, 2) for v in FrameProcessor.sent_xy(t)] for t in emitted}
         hh = {int(t.track_id): round(float(t.bbox[3]), 1) for t in emitted if getattr(t, "bbox", None) is not None}
@@ -442,7 +454,8 @@ def play(args):
                                        key=lambda h: h.get("wall", 0))],
            "inferences": bg.inferences if bg else 0, "fault": sw.fault, "live_at_end": port.current.label,
            "dismissed": dismissed, "again_frame": again[0] if again else None, "loop_seams": seams,
-           "readiness_rows": rows, "mode_off_frame": mode_off[0] if mode_off else None}
+           "readiness_rows": rows, "mode_off_frame": mode_off[0] if mode_off else None,
+           "standby_s": round(standby_s, 2)}
     out["releases"] = release_rows(releases, ends)
     if switch is not None:
         s = switch["frame"]
