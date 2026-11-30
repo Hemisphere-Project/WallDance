@@ -66,7 +66,7 @@ lieu, un autre soir ».
 
 **Pour le régisseur, seul en régie** (répétition des 7–8/12, représentation du 12/12) : une page par cas vu sur la façade du 8/10, avec cette version.
 
-> <kbd>`CALIBRATE`</kbd> : le texte de l'écran, mot pour mot ; dans `… had no point for … s …`, « … » = un nombre, une heure ou un endroit écrit par WallDance. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:1312 «had no point for» -->
+> <kbd>`CALIBRATE`</kbd> : le texte de l'écran, mot pour mot ; dans `… had no point for … s …`, « … » = un nombre, une heure ou un endroit écrit par WallDance. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:1320 «had no point for» -->
 
 **En jeu** ([guide §6.2](GUIDE_OPERATEUR_FR.md#62-la-regle-en-jeu)) — « rien » = noter au cahier de régie (l'heure, le message, ce qui a été fait) et continuer. Orange : noter, agir entre deux pièces. Rouge : la consigne seulement si elle n'arrête rien ; sinon, comme l'orange. Seul réglage permis : <kbd>`Max dancers`</kbd>, et ce qu'un message demande (<kbd>`LIVE (camera)`</kbd>, <kbd>`Enable OSC`</kbd>, <kbd>`Auto: off`</kbd>). Plus de suivi : [le secours](GUIDE_OPERATEUR_FR.md#8-secours-et-assistance). <!-- application/src/gui_builder.py:1253 «Max dancers» ; application/src/gui_builder.py:514 «LIVE (camera)» ; application/src/gui_builder.py:1700 «Enable OSC» ; application/src/core/swipe_auto.py:66 «Auto: off» -->
 
@@ -89,7 +89,7 @@ lieu, un autre soir ».
 
 **À l'écran**
 
-- Bandeau d'état : `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)`. <!-- application/src/core/ops_monitor.py:1544 «checks fine (» -->
+- Bandeau d'état : `OK - all 7 checks fine (camera, output, points, empty wall, frames, engine, ...)`. <!-- application/src/core/ops_monitor.py:1552 «checks fine (» -->
 - <kbd>`3 Live`</kbd> : `ids: D1 live | D2 live   belt: ready`. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/core/points_report.py:75 «ids: » ; application/src/core/points_report.py:14 «live» -->
 - En bas : `Dancers:` `2` (points envoyés) ; `FPS:` vers 17. <!-- application/src/gui_builder.py:567 «Dancers:» ; application/src/gui_builder.py:581 «FPS:» -->
 - <kbd>`2 Calibrate`</kbd> : `empty wall: ready (10-08 21:36, 1260x1824)`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:2095 «empty wall: ready» -->
@@ -97,8 +97,8 @@ lieu, un autre soir ».
 
 **Écarts brefs, normaux**
 
-- La 1re seconde, bleu-gris : `NOT CHECKED - points: not checked: no frame yet`. <!-- application/src/core/ops_monitor.py:55 «NOT CHECKED» ; application/src/core/ops_monitor.py:1302 «not checked: » ; application/src/core/ops_monitor.py:1236 «no frame yet» -->
-- Rouge 1 à 2 s, jusqu'à 3 fois en 90 s : `FAIL - points: a body on the wall has had no point for 3 s (centre) - if it is a dancer: check Max dancers (3 Live)`. <!-- application/src/core/ops_monitor.py:1310 «a body on the wall has» ; application/src/core/ops_monitor.py:1312 «had no point for» ; application/src/core/ops_monitor.py:1159 «check Max dancers (3 Live)» -->
+- La 1re seconde, bleu-gris : `NOT CHECKED - points: not checked: no frame yet`. <!-- application/src/core/ops_monitor.py:55 «NOT CHECKED» ; application/src/core/ops_monitor.py:1310 «not checked: » ; application/src/core/ops_monitor.py:1244 «no frame yet» -->
+- Rouge 1 à 2 s, jusqu'à 3 fois en 90 s : `FAIL - points: a body on the wall has had no point for 3 s (centre) - if it is a dancer: check Max dancers (3 Live)`. <!-- application/src/core/ops_monitor.py:1318 «a body on the wall has» ; application/src/core/ops_monitor.py:1320 «had no point for» ; application/src/core/ops_monitor.py:1167 «check Max dancers (3 Live)» -->
 - Par moments, `Dancers:` `2 (1 held)` : un point maintenu. <!-- application/src/gui_builder.py:567 «Dancers:» ; application/src/core/points_report.py:81 « held)» -->
 - Un instant, dans `ids:` : `held on the foreground 0.1s` ou `coasting 0.2s`. <!-- application/src/core/points_report.py:75 «ids:» ; application/src/core/points_report.py:15 «held on the foreground» ; application/src/core/points_report.py:18 «coasting» -->
 - `D2 lost` tant que la deuxième danseuse n'est pas sur le mur. <!-- application/src/core/points_report.py:19 «lost» -->
@@ -117,7 +117,7 @@ lieu, un autre soir ».
 2. **`Dancers:`** = le nombre de danseuses sur le mur. Moins pendant plus de 10 s : n° 4, 5, 6. <!-- application/src/gui_builder.py:567 «Dancers:» -->
 3. **`ids:`** (<kbd>`3 Live`</kbd>) : chaque danseuse sur le mur est `live`. `lost` pour une danseuse qui danse : n° 4, 5, 6. `(nothing sent)` : rien ne part aux visuels (n° 2). <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/core/points_report.py:14 «live» ; application/src/core/points_report.py:19 «lost» ; application/src/core/points_report.py:62 «(nothing sent)» ; application/src/core/points_report.py:75 «ids:» -->
 4. **L'écran des visuels** (TouchDesigner) : les points suivent les danseuses. WallDance ne sait pas si les visuels écoutent (n° 3).
-5. **Le contrôle** (<kbd>`2 Calibrate`</kbd>, <kbd>`Check readiness`</kbd>), au démarrage et après chaque <kbd>`CALIBRATE`</kbd> : `osc` (n° 3), `camera` (n° 20), `references` (n° 14, 21), `wall light` (n° 8). Sur la façade, `wall light` est rouge : l'en-tête peut dire `NOT READY` pour cette seule ligne. Un soir normal, `references` finit par `runs yolo11l-pose @ 1920x1056`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:929 «Check readiness» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:278 «osc» ; application/src/core/ops_monitor.py:143 «camera» ; application/src/core/ops_monitor.py:1684 «references» ; application/src/core/ops_monitor.py:716 «wall light» ; application/src/core/ops_monitor.py:59 «NOT READY» ; application/src/core/ops_monitor.py:1676 «runs » -->
+5. **Le contrôle** (<kbd>`2 Calibrate`</kbd>, <kbd>`Check readiness`</kbd>), au démarrage et après chaque <kbd>`CALIBRATE`</kbd> : `osc` (n° 3), `camera` (n° 20), `references` (n° 14, 21), `wall light` (n° 8). Sur la façade, `wall light` est rouge : l'en-tête peut dire `NOT READY` pour cette seule ligne. Un soir normal, `references` finit par `runs yolo11l-pose @ 1920x1056`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:929 «Check readiness» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:278 «osc» ; application/src/core/ops_monitor.py:143 «camera» ; application/src/core/ops_monitor.py:1692 «references» ; application/src/core/ops_monitor.py:724 «wall light» ; application/src/core/ops_monitor.py:59 «NOT READY» ; application/src/core/ops_monitor.py:1684 «runs » -->
 
 <div style="break-before: page"></div>
 
@@ -130,7 +130,7 @@ lieu, un autre soir ».
 **À l'écran**
 
 - Bandeau d'état rouge dès la 1re seconde : `FAIL - empty wall: the empty-wall picture is too dark for the foreground (its brightest part 13 DN, 2.1 x its noise, needs 3 x) - light the wall as for the show, then CALIBRATE on the empty wall (2 Calibrate), then Save to project` <!-- application/src/core/reference_watch.py:663 «the empty-wall picture is too dark for the foreground (its brightest part» ; application/src/core/reference_watch.py:626 «light the wall as for the show, then CALIBRATE on the empty wall (» -->
-- 5 s après, dans `Alerts:` et en message rouge : `The light is >= 4x the empty-wall snapshot (10-14 10:02): between two pieces, in STANDBY, Calibrate on the empty wall (live with the stage cleared, or on this lighting's empty take, then back to LIVE) and Save - never play a take in RUN` <!-- application/src/gui_builder.py:1402 «Alerts:» ; application/src/core/ops_monitor.py:961 «The light is » ; application/src/core/ops_monitor.py:320 «, in STANDBY, Calibrate on the empty wall (live with the stage cleared, or» ; application/src/core/ops_monitor.py:321 «never play a take in RUN» -->
+- 5 s après, dans `Alerts:` et en message rouge : `The light is >= 4x the empty-wall snapshot (10-14 10:02): between two pieces, in STANDBY, Calibrate on the empty wall (live with the stage cleared, or on this lighting's empty take, then back to LIVE) and Save - never play a take in RUN` <!-- application/src/gui_builder.py:1402 «Alerts:» ; application/src/core/ops_monitor.py:969 «The light is » ; application/src/core/ops_monitor.py:320 «, in STANDBY, Calibrate on the empty wall (live with the stage cleared, or» ; application/src/core/ops_monitor.py:321 «never play a take in RUN» -->
 - `Dancers:` `0`, deux danseuses sur le mur. <!-- application/src/gui_builder.py:567 «Dancers:» -->
 - Piège : <kbd>`2 Calibrate`</kbd> dit encore `empty wall: ready (10-14 10:02, 1260x1824)`. <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:2095 «empty wall: ready» -->
 
@@ -154,7 +154,7 @@ lieu, un autre soir ».
 
 **À l'écran**
 
-- Bandeau d'état orange : `WARN - output: OSC is off: the visuals get no point - Advanced > OSC > Enable OSC` <!-- application/src/core/ops_monitor.py:1400 «OSC is off: the visuals get no point - » ; application/src/core/ops_monitor.py:271 «Advanced > OSC > Enable OSC» -->
+- Bandeau d'état orange : `WARN - output: OSC is off: the visuals get no point - Advanced > OSC > Enable OSC` <!-- application/src/core/ops_monitor.py:1408 «OSC is off: the visuals get no point - » ; application/src/core/ops_monitor.py:271 «Advanced > OSC > Enable OSC» -->
 - `ids: D1 live | D2 live   belt: ready   (nothing sent)` : danseuses suivies, rien n'est envoyé. <!-- application/src/core/points_report.py:75 «ids: » ; application/src/core/points_report.py:62 «(nothing sent)» -->
 - Le contrôle, orange : `osc: disabled: the visuals get no point - Advanced > OSC > Enable OSC` <!-- application/src/core/ops_monitor.py:278 «disabled: the visuals get no point - » -->
 
@@ -238,7 +238,7 @@ Même piège au calibrage : une personne dans des cases masquées n'arrête pas 
 - Bandeau d'état vert (`OK`). <!-- application/src/core/ops_monitor.py:55 «OK» -->
 - `ids: D1 live | D2 lost   belt: ready` ; `Dancers:` `1`. <!-- application/src/core/points_report.py:75 «ids: » ; application/src/core/points_report.py:19 «lost» ; application/src/gui_builder.py:567 «Dancers:» -->
 - <kbd>`1 Rig`</kbd> : le rectangle de la zone ne couvre pas tout le mur dansé ; une danseuse est dehors. <!-- application/src/gui_builder.py:643 «1 Rig» -->
-- Le contrôle : `wall light: the bottom of the zone is at least 51x brighter than the left (red above 4x): aim the IR flood more toward the top, away from the bottom, then Calibrate on the empty wall again`. **Ne pas bouger le projecteur IR** : c'est la zone trop petite qui fait dire cela. <!-- application/src/core/light_verdict.py:200 «aim the IR flood more toward the » ; application/src/core/ops_monitor.py:716 «wall light» -->
+- Le contrôle : `wall light: the bottom of the zone is at least 51x brighter than the left (red above 4x): aim the IR flood more toward the top, away from the bottom, then Calibrate on the empty wall again`. **Ne pas bouger le projecteur IR** : c'est la zone trop petite qui fait dire cela. <!-- application/src/core/light_verdict.py:200 «aim the IR flood more toward the » ; application/src/core/ops_monitor.py:724 «wall light» -->
 
 **Cause** — zone tracée trop serrée, ou caméra bougée : hors zone, personne n'est vu.
 
@@ -252,7 +252,7 @@ Même piège au calibrage : une personne dans des cases masquées n'arrête pas 
 
 **Une fois réglé**
 
-- `ids: D1 live | D2 live   belt: ready` ; `Dancers:` `2` ; `wall light` redevient celle de la façade (n° 8). <!-- application/src/core/points_report.py:75 «ids: » ; application/src/gui_builder.py:567 «Dancers:» ; application/src/core/ops_monitor.py:716 «wall light» -->
+- `ids: D1 live | D2 live   belt: ready` ; `Dancers:` `2` ; `wall light` redevient celle de la façade (n° 8). <!-- application/src/core/points_report.py:75 «ids: » ; application/src/gui_builder.py:567 «Dancers:» ; application/src/core/ops_monitor.py:724 «wall light» -->
 
 <div style="break-before: page"></div>
 
@@ -264,7 +264,7 @@ Même piège au calibrage : une personne dans des cases masquées n'arrête pas 
 
 **À l'écran**
 
-- 4 s après l'entrée de la deuxième danseuse, rouge : `FAIL - points: a body on the wall has had no point for 4 s (centre) - if it is a dancer: check Max dancers (3 Live)` <!-- application/src/core/ops_monitor.py:1310 «a body on the wall has» ; application/src/core/ops_monitor.py:1312 «had no point for» ; application/src/core/ops_monitor.py:1159 «check Max dancers (3 Live)» -->
+- 4 s après l'entrée de la deuxième danseuse, rouge : `FAIL - points: a body on the wall has had no point for 4 s (centre) - if it is a dancer: check Max dancers (3 Live)` <!-- application/src/core/ops_monitor.py:1318 «a body on the wall has» ; application/src/core/ops_monitor.py:1320 «had no point for» ; application/src/core/ops_monitor.py:1167 «check Max dancers (3 Live)» -->
 - `ids: D1 live   belt: ready` : un seul numéro. <!-- application/src/core/points_report.py:75 «ids: » -->
 
 **Cause** — <kbd>`Max dancers`</kbd> resté à 1 (une pièce solo) : une seule danseuse suivie ; aucune ligne du contrôle ne le dit. <!-- application/src/gui_builder.py:1253 «Max dancers» -->
@@ -288,7 +288,7 @@ Même piège au calibrage : une personne dans des cases masquées n'arrête pas 
 **À l'écran**
 
 - Au-dessus de l'image, en rouge : `LECTURE - pas en direct`. <!-- application/src/gui_builder.py:501 «LECTURE - pas en direct» -->
-- Bandeau d'état orange : `WARN - camera: a recording is playing, not the camera - LIVE (Recordings bar)   (+1: camera stalls)` <!-- application/src/core/ops_monitor.py:1388 «is playing, not the camera - LIVE (Recordings bar)» -->
+- Bandeau d'état orange : `WARN - camera: a recording is playing, not the camera - LIVE (Recordings bar)   (+1: camera stalls)` <!-- application/src/core/ops_monitor.py:1396 «is playing, not the camera - LIVE (Recordings bar)» -->
 
 **Cause** — un emplacement (1 à 9) a été cliqué en <kbd>`RUN`</kbd>. <!-- application/src/gui_builder.py:1160 «RUN» -->
 
@@ -381,9 +381,9 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 
 **À l'écran**
 
-- Bandeau d'état rouge dès la 1re seconde : `FAIL - empty wall: from another camera crop - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+2: plate exposure, points)` <!-- application/src/core/ops_monitor.py:1438 «from another camera crop - » ; application/src/core/ops_monitor.py:1164 «when the wall is empty: CALIBRATE (» -->
+- Bandeau d'état rouge dès la 1re seconde : `FAIL - empty wall: from another camera crop - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+2: plate exposure, points)` <!-- application/src/core/ops_monitor.py:1446 «from another camera crop - » ; application/src/core/ops_monitor.py:1172 «when the wall is empty: CALIBRATE (» -->
 - <kbd>`2 Calibrate`</kbd> : `empty wall: other camera crop - Calibrate on the empty wall (10-08 20:06, 1296x1776)` <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:2096 «empty wall: other camera crop - Calibrate on the empty wall» -->
-- Le contrôle, rouge : `plate exposure: taken on a 1296x1776 picture, the camera gives 1260x1824 - RUN refuses it: Calibrate on the empty wall` <!-- application/src/core/ops_monitor.py:613 «picture, the camera gives » ; application/src/core/ops_monitor.py:618 «- RUN refuses it: Calibrate on the empty wall» -->
+- Le contrôle, rouge : `plate exposure: taken on a 1296x1776 picture, the camera gives 1260x1824 - RUN refuses it: Calibrate on the empty wall` <!-- application/src/core/ops_monitor.py:621 «picture, the camera gives » ; application/src/core/ops_monitor.py:626 «- RUN refuses it: Calibrate on the empty wall» -->
 
 **Cause** — le cadrage de la caméra a changé après l'image de fond.
 
@@ -405,8 +405,8 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 
 **À l'écran**
 
-- Bandeau d'état rouge : `FAIL - plate exposure: plate taken at 25.0 ms, the camera is at 12.0 ms - RUN refuses it: Calibrate on the empty wall   (+1: points)` <!-- application/src/core/foreground.py:76 «ms, the camera is at » ; application/src/core/ops_monitor.py:618 «- RUN refuses it: Calibrate on the empty wall» -->
-- Une seconde après : `FAIL - empty wall: no longer matches the wall (...) - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+2: ...)` <!-- application/src/core/ops_monitor.py:1440 «no longer matches the wall» ; application/src/core/ops_monitor.py:1164 «when the wall is empty: CALIBRATE (» -->
+- Bandeau d'état rouge : `FAIL - plate exposure: plate taken at 25.0 ms, the camera is at 12.0 ms - RUN refuses it: Calibrate on the empty wall   (+1: points)` <!-- application/src/core/foreground.py:76 «ms, the camera is at » ; application/src/core/ops_monitor.py:626 «- RUN refuses it: Calibrate on the empty wall» -->
+- Une seconde après : `FAIL - empty wall: no longer matches the wall (...) - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+2: ...)` <!-- application/src/core/ops_monitor.py:1448 «no longer matches the wall» ; application/src/core/ops_monitor.py:1172 «when the wall is empty: CALIBRATE (» -->
 - <kbd>`2 Calibrate`</kbd> : `empty wall: scene changed - Calibrate on the empty wall (10-08 21:36, 1260x1824)` <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:2097 «empty wall: scene changed - Calibrate on the empty wall» -->
 
 **Cause** — l'exposition de la caméra a changé après l'image de fond (à la main, ou par un <kbd>`CALIBRATE`</kbd> sous une autre lumière). <!-- application/src/gui_builder.py:892 «CALIBRATE» -->
@@ -427,9 +427,9 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 
 **À l'écran**
 
-- Pendant un arrêt, l'image se fige ; bandeau d'état bleu-gris : `NOT CHECKED - points: not checked: no new frame processed` <!-- application/src/core/ops_monitor.py:55 «NOT CHECKED» ; application/src/core/ops_monitor.py:1304 «not checked: no new frame processed» -->
-- Après le deuxième arrêt, orange : `WARN - camera stalls: 2.0 a minute (2 in the last 0.4 min of camera) - at the next break: reseat the camera's USB cable at both ends, then try the other cable` <!-- application/src/core/ops_monitor.py:1369 «min of camera)» ; application/src/core/ops_monitor.py:1163 «reseat the camera's USB cable at both ends, then try the other cable» -->
-- L'orange reste environ 1 min 30 après le dernier arrêt. Plus souvent (6 par minute) : rouge, `the picture freezes often`. <!-- application/src/core/ops_monitor.py:1371 «the picture freezes often» -->
+- Pendant un arrêt, l'image se fige ; bandeau d'état bleu-gris : `NOT CHECKED - points: not checked: no new frame processed` <!-- application/src/core/ops_monitor.py:55 «NOT CHECKED» ; application/src/core/ops_monitor.py:1312 «not checked: no new frame processed» -->
+- Après le deuxième arrêt, orange : `WARN - camera stalls: 2.0 a minute (2 in the last 0.4 min of camera) - at the next break: reseat the camera's USB cable at both ends, then try the other cable` <!-- application/src/core/ops_monitor.py:1377 «min of camera)» ; application/src/core/ops_monitor.py:1171 «reseat the camera's USB cable at both ends, then try the other cable» -->
+- L'orange reste environ 1 min 30 après le dernier arrêt. Plus souvent (6 par minute) : rouge, `the picture freezes often`. <!-- application/src/core/ops_monitor.py:1379 «the picture freezes often» -->
 
 **Cause** — un câble USB3 mal enfoncé ou trop long, un hub, le port du portable.
 
@@ -451,16 +451,16 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 
 **À l'écran**
 
-- Le contrôle, ligne `references` : elle finit par `runs yolo11x-pose @ 1280` au lieu de `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1676 «runs » ; application/src/core/ops_monitor.py:1684 «references» -->
+- Le contrôle, ligne `references` : elle finit par `runs yolo11x-pose @ 1280` au lieu de `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1684 «runs » ; application/src/core/ops_monitor.py:1692 «references» -->
 - La ligne `net input`, **verte** : `net input: square 1280, 46 % padding for the 965x1771 ROI; this ROI's shape suits yolo_shape 1760x960`. <!-- application/src/core/ops_monitor.py:222 «% padding for the » ; application/src/core/ops_monitor.py:238 «; this ROI's shape suits yolo_shape » ; application/src/core/ops_monitor.py:239 «net input» -->
-- De temps en temps, rouge : `FAIL - points: a body on the wall has had no point for 4 s (centre) - if it is a dancer: check Max dancers (3 Live)`. <!-- application/src/core/ops_monitor.py:1310 «a body on the wall has» ; application/src/core/ops_monitor.py:1312 «had no point for» ; application/src/core/ops_monitor.py:1159 «check Max dancers (3 Live)» -->
+- De temps en temps, rouge : `FAIL - points: a body on the wall has had no point for 4 s (centre) - if it is a dancer: check Max dancers (3 Live)`. <!-- application/src/core/ops_monitor.py:1318 «a body on the wall has» ; application/src/core/ops_monitor.py:1320 «had no point for» ; application/src/core/ops_monitor.py:1167 «check Max dancers (3 Live)» -->
 
 **Cause** — le modèle « x » à 1280 (un réglage changé) au lieu de « l » à 1920 x 1056.
 
 **Faire** — à l'échauffement, en <kbd>`RUN`</kbd>, danseuses sur le mur depuis 2 min 30 : <kbd>`2 Calibrate`</kbd> → <kbd>`Try other settings`</kbd> ([guide §5.6](GUIDE_OPERATEUR_FR.md#56-essayer-dautres-reglages-try-other-settings)). <!-- application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:644 «2 Calibrate» ; application/src/gui_builder.py:941 «Try other settings» -->
 
-- Il propose par exemple `l @ 1920 x 1056 covers … % of the dancers, …` (ou « x » à 1920 x 1056 : mêmes gestes), avec `Apply l @ 1920 x 1056 (STANDBY: a few seconds without tracking)`, refusé en <kbd>`RUN`</kbd> : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, ce bouton, attendre `Running l @ 1920 x 1056 (the swipe's pick) - Save the project to keep it`, <kbd>`RUN`</kbd>, <kbd>`Ctrl+S`</kbd>. <!-- application/src/core/swipe.py:512 « covers » ; application/src/core/swipe.py:512 « % of the dancers, » ; application/src/app.py:3507 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3766 «(the swipe's pick) - Save the project to keep it» ; application/src/gui_builder.py:396 «Ctrl+S» -->
-- Un <kbd>`Apply …`</kbd> sans `(STANDBY …)` : le cliquer, même en <kbd>`RUN`</kbd> (le changement se fait entre deux images) ; puis <kbd>`Ctrl+S`</kbd>. <!-- application/src/app.py:3507 «(STANDBY» ; application/src/app.py:3499 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+- Il propose par exemple `l @ 1920 x 1056 covers … % of the dancers, …` (ou « x » à 1920 x 1056 : mêmes gestes), avec `Apply l @ 1920 x 1056 (STANDBY: a few seconds without tracking)`, refusé en <kbd>`RUN`</kbd> : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, ce bouton, attendre `Running l @ 1920 x 1056 (the swipe's pick) - Save the project to keep it`, <kbd>`RUN`</kbd>, <kbd>`Ctrl+S`</kbd>. <!-- application/src/core/swipe.py:512 « covers » ; application/src/core/swipe.py:512 « % of the dancers, » ; application/src/app.py:3508 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/app.py:3767 «(the swipe's pick) - Save the project to keep it» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+- Un <kbd>`Apply …`</kbd> sans `(STANDBY …)` : le cliquer, même en <kbd>`RUN`</kbd> (le changement se fait entre deux images) ; puis <kbd>`Ctrl+S`</kbd>. <!-- application/src/app.py:3508 «(STANDBY» ; application/src/app.py:3500 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:396 «Ctrl+S» -->
 - `keep …`, ou pas le temps : noter, avec la ligne `references` ; WallDance suit, moins bien. <!-- application/src/core/swipe.py:493 «keep » ; application/src/core/ops_monitor.py:1684 «references» -->
 - En jeu : rien. Entre deux pièces, le verdict vaut encore 30 min : mêmes gestes ; plus vieux, `Swipe Apply: the swipe is … min old: run it again` → noter, refaire l'essai au prochain échauffement. <!-- application/src/app.py:3631 «Swipe Apply: » ; application/src/runtime/swipe_controller.py:614 «the swipe is » ; application/src/runtime/swipe_controller.py:614 « min old: run it again» -->
 
@@ -468,7 +468,7 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 
 **Une fois réglé**
 
-- `OK` ; le contrôle : `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:55 «OK» ; application/src/core/ops_monitor.py:1676 «runs » -->
+- `OK` ; le contrôle : `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:55 «OK» ; application/src/core/ops_monitor.py:1684 «runs » -->
 
 ### La taille du danseur { #dancer_too_small }
 
@@ -484,15 +484,15 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 **À l'écran**
 
-- Bandeau d'état rouge : `FAIL - enhancement: OFF, but Calibrate chose gamma 1.21 / CLAHE 2.5 for this project (2026-10-08 21:36): turn it on - Ctrl+Shift+E, Advanced > Enhancement > Enable` <!-- application/src/core/ops_monitor.py:536 «OFF, but Calibrate chose » ; application/src/core/ops_monitor.py:520 «Ctrl+Shift+E, Advanced > Enhancement > Enable» -->
+- Bandeau d'état rouge : `FAIL - enhancement: OFF, but Calibrate chose gamma 1.21 / CLAHE 2.5 for this project (2026-10-08 21:36): turn it on - Ctrl+Shift+E, Advanced > Enhancement > Enable` <!-- application/src/core/ops_monitor.py:544 «OFF, but Calibrate chose » ; application/src/core/ops_monitor.py:528 «Ctrl+Shift+E, Advanced > Enhancement > Enable» -->
 
 **Cause** — l'amélioration d'image éteinte après <kbd>`CALIBRATE`</kbd>. <!-- application/src/gui_builder.py:892 «CALIBRATE» -->
 
 **Faire** — en jeu : rien. Au calage ou entre deux pièces :
 
-1. <kbd>`Ctrl+Shift+E`</kbd> (le mode expert s'ouvre). <!-- application/src/core/ops_monitor.py:520 «Ctrl+Shift+E» -->
+1. <kbd>`Ctrl+Shift+E`</kbd> (le mode expert s'ouvre). <!-- application/src/core/ops_monitor.py:528 «Ctrl+Shift+E» -->
 2. <kbd>`Advanced`</kbd> → <kbd>`Enhancement`</kbd> → cocher <kbd>`Enable`</kbd>. <!-- application/src/gui_builder.py:687 «Advanced» ; application/src/gui_builder.py:1775 «Enhancement» ; application/src/gui_builder.py:1782 «Enable» -->
-3. <kbd>`Ctrl+Shift+E`</kbd> (le mode expert se ferme), puis <kbd>`Ctrl+S`</kbd>. <!-- application/src/core/ops_monitor.py:520 «Ctrl+Shift+E» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+3. <kbd>`Ctrl+Shift+E`</kbd> (le mode expert se ferme), puis <kbd>`Ctrl+S`</kbd>. <!-- application/src/core/ops_monitor.py:528 «Ctrl+Shift+E» ; application/src/gui_builder.py:396 «Ctrl+S» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/enhancement_off_apres.jpg" width="100%" alt="Après : bandeau d'état vert."><figcaption style="font-size: 0.9em; color: #444;">Après : bandeau d'état vert.</figcaption></figure>
 
@@ -581,7 +581,7 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 **À l'écran**
 
-- Bandeau d'état orange : `WARN - empty wall: none - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+1: points)` <!-- application/src/core/ops_monitor.py:1164 «when the wall is empty: CALIBRATE (» -->
+- Bandeau d'état orange : `WARN - empty wall: none - when the wall is empty: CALIBRATE (2 Calibrate), then Save to project   (+1: points)` <!-- application/src/core/ops_monitor.py:1172 «when the wall is empty: CALIBRATE (» -->
 - <kbd>`2 Calibrate`</kbd> : `empty wall: none - Calibrate on the empty wall` <!-- application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:2094 «empty wall: none - Calibrate on the empty wall» -->
 
 **Cause** — un projet neuf (chaque nouveau lieu), ou le fichier de l'image perdu : <kbd>`CALIBRATE`</kbd> jamais fait sur le mur vide. <!-- application/src/gui_builder.py:892 «CALIBRATE» -->
@@ -630,7 +630,7 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 **À l'écran**
 
 - Bandeau d'état vert (`OK`). <!-- application/src/core/ops_monitor.py:55 «OK» -->
-- Le contrôle, orange : `references: empty wall taken 2026-10-08 21:36 (… days ago); Calibrate 2026-10-08 21:36 (its model not recorded); runs yolo11l-pose @ 1920x1056: the empty-wall picture is from another day (2026-10-08) - STANDBY, then CALIBRATE on the empty wall (2 Calibrate), then Save to project` <!-- application/src/core/ops_monitor.py:1660 «empty wall taken » ; application/src/core/ops_monitor.py:1671 «(its model not recorded)» ; application/src/core/ops_monitor.py:1676 «runs » ; application/src/core/ops_monitor.py:1663 «the empty-wall picture is from another day (» -->
+- Le contrôle, orange : `references: empty wall taken 2026-10-08 21:36 (… days ago); Calibrate 2026-10-08 21:36 (its model not recorded); runs yolo11l-pose @ 1920x1056: the empty-wall picture is from another day (2026-10-08) - STANDBY, then CALIBRATE on the empty wall (2 Calibrate), then Save to project` <!-- application/src/core/ops_monitor.py:1668 «empty wall taken » ; application/src/core/ops_monitor.py:1679 «(its model not recorded)» ; application/src/core/ops_monitor.py:1684 «runs » ; application/src/core/ops_monitor.py:1671 «the empty-wall picture is from another day (» -->
 
 **Cause** — le projet du lieu garde l'image de fond du dernier soir. Même lumière : rien de perdu. Plus sombre : n° 1.
 
@@ -640,7 +640,7 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 **Une fois réglé**
 
-- Le contrôle, vert : `references: empty wall taken … (… min ago); Calibrate …; runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1660 «empty wall taken » ; application/src/core/ops_monitor.py:1676 «runs » -->
+- Le contrôle, vert : `references: empty wall taken … (… min ago); Calibrate …; runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1668 «empty wall taken » ; application/src/core/ops_monitor.py:1684 «runs » -->
 
 <div style="break-before: page"></div>
 
@@ -675,7 +675,7 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 **À l'écran**
 
 - Après <kbd>`CALIBRATE`</kbd>, la carte `Scene Calibration` a un bouton <kbd>`Save to project`</kbd>. Sans ce clic (ou <kbd>`Ctrl+S`</kbd>), le réglage ne vaut que jusqu'à la fermeture de WallDance. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3144 «Scene Calibration» ; application/src/gui.py:3164 «Save to project» ; application/src/gui_builder.py:396 «Ctrl+S» -->
-- Après une relance : au contrôle, `references` donne l'heure de l'ancienne image de fond. <!-- application/src/core/ops_monitor.py:1684 «references» -->
+- Après une relance : au contrôle, `references` donne l'heure de l'ancienne image de fond. <!-- application/src/core/ops_monitor.py:1692 «references» -->
 
 **Cause** — le nouveau réglage n'a pas été sauvegardé dans le projet.
 
@@ -701,12 +701,12 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 **À l'écran**
 
 - Par défaut, sous <kbd>`Try other settings`</kbd> (<kbd>`2 Calibrate`</kbd>), la liste <kbd>`Auto:`</kbd> est sur <kbd>`Auto: suggest`</kbd>. À l'ouverture du projet : `Automatic swipe: suggest (the default)` ou `Automatic swipe: suggest (from the project)`. <!-- application/src/core/swipe_auto.py:66 «Auto: suggest» ; application/src/gui_builder.py:941 «Try other settings» ; application/src/gui_builder.py:644 «2 Calibrate» ; application/src/app.py:1723 «Automatic swipe: » ; application/src/core/swipe_auto.py:66 «Auto:» --> <!-- STRINGS.txt (blocks 1, 5) -->
-- Au contrôle, une ligne verte `auto swipe` : `the automatic swipe keeps a second model loaded: about … MB` ; au démarrage et après <kbd>`CALIBRATE`</kbd>, `the automatic swipe's second model (…) is still to load (…)`. <!-- application/src/core/ops_monitor.py:472 «auto swipe» ; application/src/core/ops_monitor.py:472 «the automatic swipe keeps a second model loaded» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:467 «the automatic swipe's second model (» ; application/src/core/ops_monitor.py:467 «) is still to load (» -->
+- Au contrôle, une ligne verte `auto swipe` : `the automatic swipe keeps a second model loaded: about … MB` ; au démarrage et après <kbd>`CALIBRATE`</kbd>, `the automatic swipe's second model (…) is still to load (…)`. <!-- application/src/core/ops_monitor.py:480 «auto swipe» ; application/src/core/ops_monitor.py:480 «the automatic swipe keeps a second model loaded» ; application/src/gui_builder.py:892 «CALIBRATE» ; application/src/core/ops_monitor.py:475 «the automatic swipe's second model (» ; application/src/core/ops_monitor.py:475 «) is still to load (» -->
 - Une fois, un message : `A better model may be available - see 'Try other settings' (note the time and the line)` <!-- STRINGS.txt (block 17) -->
 - Sous <kbd>`Try other settings`</kbd>, une ligne comme `x @ 1920 x 1056 covers 97 % of the dancers, l @ 1920 x 1056 88 % (a frame would take about 52 ms against 35; the floor is 15 fps (67 ms)), seen twice: note the time and this line` <!-- application/src/gui_builder.py:941 «Try other settings» --> <!-- STRINGS.txt (block 15) -->
-- Dessous, <kbd>`Apply x @ 1920 x 1056`</kbd> (ou `Apply … (STANDBY: a few seconds without tracking)`) et <kbd>`Dismiss`</kbd>. <!-- application/src/app.py:3499 «Apply » ; application/src/app.py:3507 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:977 «Dismiss» -->
-- Plus tard, la même ligne avec `seen 3 times: note the time and this line`, ou `- not confirmed at the last look (…)` (sans bouton <kbd>`Apply`</kbd>), ou `suggestion withdrawn: …`. <!-- application/src/core/swipe_auto.py:283 «not confirmed at the last look (» ; application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:1621 «suggestion withdrawn: » --> <!-- STRINGS.txt (blocks 16, 21) -->
-- Pas de bouton <kbd>`Apply`</kbd> non plus après un essai qui n'a pas pu se faire (`the live frames run late (…)`, `the automatic swipe waits for an empty wall to load …`), ni après un geste sur <kbd>`Drops <-> Ghosts`</kbd> (`suggestion withdrawn: …`, `the confidence changed since the suggestion`). <!-- application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:122 «the live frames run late (» ; application/src/runtime/swipe_background.py:97 «the automatic swipe waits for an empty wall to load » ; application/src/gui_builder.py:1173 «Drops <-> Ghosts» ; application/src/runtime/swipe_background.py:1621 «suggestion withdrawn: » ; application/src/runtime/swipe_background.py:131 «the confidence changed since the suggestion» -->
+- Dessous, <kbd>`Apply x @ 1920 x 1056`</kbd> (ou `Apply … (STANDBY: a few seconds without tracking)`) et <kbd>`Dismiss`</kbd>. <!-- application/src/app.py:3500 «Apply » ; application/src/app.py:3508 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:977 «Dismiss» -->
+- Plus tard, la même ligne avec `seen 3 times: note the time and this line`, ou `- not confirmed at the last look (…)` (sans bouton <kbd>`Apply`</kbd>), ou `suggestion withdrawn: …`. <!-- application/src/core/swipe_auto.py:283 «not confirmed at the last look (» ; application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:1625 «suggestion withdrawn: » --> <!-- STRINGS.txt (blocks 16, 21) -->
+- Pas de bouton <kbd>`Apply`</kbd> non plus après un essai qui n'a pas pu se faire (`the live frames run late (…)`, `the automatic swipe waits for an empty wall to load …`), ni après un geste sur <kbd>`Drops <-> Ghosts`</kbd> (`suggestion withdrawn: …`, `the confidence changed since the suggestion`). <!-- application/src/gui_builder.py:968 «Apply» ; application/src/runtime/swipe_background.py:126 «the live frames run late (» ; application/src/runtime/swipe_background.py:101 «the automatic swipe waits for an empty wall to load » ; application/src/gui_builder.py:1173 «Drops <-> Ghosts» ; application/src/runtime/swipe_background.py:1625 «suggestion withdrawn: » ; application/src/runtime/swipe_background.py:135 «the confidence changed since the suggestion» -->
 
 **Cause** — en <kbd>`RUN`</kbd>, danseuses sur le mur, WallDance essaie en fond l'autre modèle ; il a vu plus de danseuses, deux fois de suite. La ligne : le modèle proposé et sa part des danseuses, celle du modèle en cours, le temps d'une image (plancher : 15 images par seconde). <!-- application/src/gui_builder.py:1160 «RUN» -->
 
@@ -714,13 +714,13 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 - **Toujours** : noter la ligne. La pièce continue avec le modèle en cours ; <kbd>`Dismiss`</kbd> inutile. <!-- application/src/gui_builder.py:977 «Dismiss» -->
 - **Appliquer, au choix** ([guide §5.6](GUIDE_OPERATEUR_FR.md#56-essayer-dautres-reglages-try-other-settings)) : la ligne dit `seen twice` (ou plus) ; entre deux pièces ou à l'échauffement, jamais en jeu. Pas sûr : ne pas appliquer. <!-- STRINGS.txt (block 15) -->
-  - <kbd>`Apply x @ 1920 x 1056`</kbd>, rien après le nom : en <kbd>`RUN`</kbd> aussi, changement entre deux images, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- application/src/app.py:3499 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3719 «(the swipe's pick) - Save the project to keep it» -->
-  - Modèle plus lent (`a frame would take about …`) : revérifié au clic ; trop lent, `Apply refused: …`, rien ne change. Sinon WallDance surveille 10 s de <kbd>`RUN`</kbd> (`running …, the swipe's pick - its frames are checked for …`) : pas de <kbd>`Ctrl+S`</kbd> pendant ce temps. S'il le faut, il revient seul au modèle d'avant (`back to …`) : noter ; si la ligne finit par `Save the project again (it was saved with …)`, <kbd>`Ctrl+S`</kbd>. <!-- application/src/gui_builder.py:396 «Ctrl+S» ; application/src/app.py:4084 «Save the project again (it was saved with » ; application/src/core/swipe_auto.py:254 «a frame would take about » ; application/src/runtime/swipe_background.py:138 «Apply refused: » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:4030 «, the swipe's pick - its frames are checked for » ; application/src/app.py:4085 «back to » -->
-  - `Apply … (STANDBY: a few seconds without tracking)` (autre taille d'entrée) : quelques secondes sans suivi ni envoi ; en <kbd>`STANDBY`</kbd> seulement (refusé en <kbd>`RUN`</kbd>). <!-- application/src/app.py:3507 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:1149 «STANDBY» -->
+  - <kbd>`Apply x @ 1920 x 1056`</kbd>, rien après le nom : en <kbd>`RUN`</kbd> aussi, changement entre deux images, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- application/src/app.py:3500 «Apply » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:3720 «(the swipe's pick) - Save the project to keep it» -->
+  - Modèle plus lent (`a frame would take about …`) : revérifié au clic ; trop lent, `Apply refused: …`, rien ne change. Sinon WallDance surveille 10 s de <kbd>`RUN`</kbd> (`running …, the swipe's pick - its frames are checked for …`) : pas de <kbd>`Ctrl+S`</kbd> pendant ce temps. S'il le faut, il revient seul au modèle d'avant (`back to …`) : noter ; si la ligne finit par `Save the project again (it was saved with …)`, <kbd>`Ctrl+S`</kbd>. <!-- application/src/gui_builder.py:396 «Ctrl+S» ; application/src/app.py:4085 «Save the project again (it was saved with » ; application/src/core/swipe_auto.py:254 «a frame would take about » ; application/src/runtime/swipe_background.py:142 «Apply refused: » ; application/src/gui_builder.py:1160 «RUN» ; application/src/app.py:4031 «, the swipe's pick - its frames are checked for » ; application/src/app.py:4085 «back to » -->
+  - `Apply … (STANDBY: a few seconds without tracking)` (autre taille d'entrée) : quelques secondes sans suivi ni envoi ; en <kbd>`STANDBY`</kbd> seulement (refusé en <kbd>`RUN`</kbd>). <!-- application/src/app.py:3508 «(STANDBY: a few seconds without tracking)» ; application/src/gui_builder.py:1160 «RUN» ; application/src/gui_builder.py:1149 «STANDBY» -->
   - Puis **une minute** (modèle plus lent : après les 10 s) : vert et TouchDesigner fluide → <kbd>`Ctrl+S`</kbd>. Orange, rouge (`FPS:` en rouge), saccades → pas de <kbd>`Ctrl+S`</kbd> ; entre deux pièces, [relancer WallDance](GUIDE_OPERATEUR_FR.md#74-relancer-walldance) ; suivi perdu : [le secours](GUIDE_OPERATEUR_FR.md#8-secours-et-assistance). <!-- application/src/gui_builder.py:396 «Ctrl+S» ; application/src/gui_builder.py:453 «FPS:» -->
-  - Un <kbd>`Apply`</kbd> qui échoue ne coupe rien (ligne rouge `… still runs …`) : <kbd>`Dismiss`</kbd>, noter. <!-- application/src/gui_builder.py:968 «Apply» ; application/src/app.py:3750 «still runs» ; application/src/gui_builder.py:977 «Dismiss» -->
-  - Alerte rouge `… relaunch the app between two pieces, without Save` : entre deux pièces, relancer WallDance sans <kbd>`Ctrl+S`</kbd>. <!-- application/src/runtime/swipe_background.py:146 «relaunch the app between two pieces, without Save» ; application/src/gui_builder.py:396 «Ctrl+S» -->
-  - Deuxième clic, ou <kbd>`Dismiss`</kbd>, pendant un changement : rien ne l'arrête ; attendre sa ligne. `… that suggestion changed …` : rien n'a changé ; relire la ligne. <!-- application/src/gui_builder.py:977 «Dismiss» ; application/src/app.py:3580 «that suggestion changed» -->
+  - Un <kbd>`Apply`</kbd> qui échoue ne coupe rien (ligne rouge `… still runs …`) : <kbd>`Dismiss`</kbd>, noter. <!-- application/src/gui_builder.py:968 «Apply» ; application/src/app.py:3751 «still runs» ; application/src/gui_builder.py:977 «Dismiss» -->
+  - Alerte rouge `… relaunch the app between two pieces, without Save` : entre deux pièces, relancer WallDance sans <kbd>`Ctrl+S`</kbd>. <!-- application/src/runtime/swipe_background.py:150 «relaunch the app between two pieces, without Save» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+  - Deuxième clic, ou <kbd>`Dismiss`</kbd>, pendant un changement : rien ne l'arrête ; attendre sa ligne. `… that suggestion changed …` : rien n'a changé ; relire la ligne. <!-- application/src/gui_builder.py:977 «Dismiss» ; application/src/app.py:3581 «that suggestion changed» -->
 - **<kbd>`Auto: off`</kbd>**, à tout moment, même en <kbd>`RUN`</kbd> (alerte rouge de l'essai automatique, image ou visuels qui saccadent, ou par choix) : la liste <kbd>`Auto:`</kbd> → <kbd>`Auto: off`</kbd>, puis <kbd>`Ctrl+S`</kbd>. Ne rien fermer d'autre (jamais TouchDesigner), ne rien reconstruire. <!-- application/src/core/swipe_auto.py:66 «Auto: off» ; application/src/gui_builder.py:1160 «RUN» ; application/src/core/swipe_auto.py:66 «Auto:» ; application/src/gui_builder.py:396 «Ctrl+S» -->
 - **Deuxième modèle chargé avant de jouer** : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, 10 s, puis <kbd>`Check readiness`</kbd>. Sinon il se charge au premier mur vide en jeu. <!-- application/src/gui_builder.py:645 «3 Live» ; application/src/gui_builder.py:1149 «STANDBY» ; application/src/gui_builder.py:929 «Check readiness» -->
 
@@ -728,7 +728,7 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 **Une fois réglé** (<kbd>`Auto: off`</kbd>) <!-- application/src/core/swipe_auto.py:66 «Auto: off» -->
 
-- Plus d'essai en fond, le deuxième modèle est libéré, la ligne `auto swipe` quitte le contrôle ; le suivi continue avec le modèle en cours. <!-- application/src/core/ops_monitor.py:472 «auto swipe» -->
+- Plus d'essai en fond, le deuxième modèle est libéré, la ligne `auto swipe` quitte le contrôle ; le suivi continue avec le modèle en cours. <!-- application/src/core/ops_monitor.py:480 «auto swipe» -->
 
 <div style="break-before: page"></div>
 
@@ -736,8 +736,8 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 *Pas d'image ; consigne de la fiche.*
 
-- `OSC send to … failing`, ou bandeau d'état rouge `OSC sends to … fail (… dropped) - start TouchDesigner and its patch` : les points ne partent plus → **tout de suite : (re)lancer TouchDesigner et son patch ; noter.** <!-- application/src/core/osc_output.py:66 «OSC send to » ; application/src/core/ops_monitor.py:1402 «OSC sends to » ; application/src/core/ops_monitor.py:1403 «TouchDesigner and its patch» -->
+- `OSC send to … failing`, ou bandeau d'état rouge `OSC sends to … fail (… dropped) - start TouchDesigner and its patch` : les points ne partent plus → **tout de suite : (re)lancer TouchDesigner et son patch ; noter.** <!-- application/src/core/osc_output.py:66 «OSC send to » ; application/src/core/ops_monitor.py:1410 «OSC sends to » ; application/src/core/ops_monitor.py:1411 «TouchDesigner and its patch» -->
 
 ### Un point qui reste là où il n'y a personne { #point_on_nobody }
 
-- `Nobody seen by the detector for …`, ou au bandeau d'état `detector: nobody seen for …`, alors qu'un point part encore (`1 point sent: D1 held on the foreground`) → **danseuses sur le mur : projecteur IR allumé ? image normale ? Personne : regarder ce qui bouge à cet endroit (un rideau, une corde) ; noter.** Un point `held on the foreground` de moins d'une seconde est normal ([Un soir normal](#normal_evening)). <!-- application/src/core/ops_monitor.py:879 «Nobody seen by the detector » ; application/src/core/ops_monitor.py:1487 «nobody seen » ; application/src/core/points_report.py:59 « sent: » ; application/src/core/points_report.py:15 «held on the foreground» -->
+- `Nobody seen by the detector for …`, ou au bandeau d'état `detector: nobody seen for …`, alors qu'un point part encore (`1 point sent: D1 held on the foreground`) → **danseuses sur le mur : projecteur IR allumé ? image normale ? Personne : regarder ce qui bouge à cet endroit (un rideau, une corde) ; noter.** Un point `held on the foreground` de moins d'une seconde est normal ([Un soir normal](#normal_evening)). <!-- application/src/core/ops_monitor.py:887 «Nobody seen by the detector » ; application/src/core/ops_monitor.py:1495 «nobody seen » ; application/src/core/points_report.py:59 « sent: » ; application/src/core/points_report.py:15 «held on the foreground» -->

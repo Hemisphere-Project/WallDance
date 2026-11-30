@@ -25,7 +25,95 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
-## Séance du 25 au 27 novembre 2026 (en cours) <!-- src: hub log 2026-11-25 ; hub log 2026-11-26 ; hub note 2026-11-26-rehearsal-build-status.md@05f992706 -->
+## Séance du 28 au 30 novembre 2026 — le conseil et son bouton, l'image ajustée à la zone, les mesures sur le portable <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->
+
+En bref : l'essai automatique devient un conseil, puis reçoit un bouton pour l'appliquer, gardé pour un soir de représentation. Le détecteur reçoit une image à la forme de la zone. Le 30 novembre, le portable enfin libre, tout est mesuré à côté de TouchDesigner : tout tient le minimum de 15 images par seconde. <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->
+
+### Où on en était
+
+- Le montage de répétition était complet ; le portable ne répondait plus depuis le 27 novembre. <!-- src: hub log 2026-11-28 -->
+- L'essai automatique était ouvert aux répétitions en `Auto: suggest`, éteint par défaut. Il devait encore être mesuré sur le portable, à côté de TouchDesigner. <!-- src: hub log 2026-11-28 ; commit feat(swipe): the automatic swipe's « suggest » is released for rehearsals [P6] -->
+- Les documents de Nico supposaient qu'il pouvait appeler Thomas. Le 12 décembre, il sera seul. <!-- src: hub log 2026-11-28 -->
+
+### Ce qu'on a observé
+
+- **Sur les vidéos de la façade, la meilleure image pour le détecteur reste un rectangle de 1920 × 1056** : un danseur trouvé sur 91,7 % des images. <!-- src: hub log 2026-11-29 -->
+- Le carré de 1536 fait 1,2 à 1,3 point de moins. Le carré de 1920 est moins bon, et 42 % plus lent. <!-- src: hub log 2026-11-29 -->
+- **Un logiciel de vidéo par IA occupait la carte graphique du portable**, du 29 novembre à 8 h 15 au 30 novembre à 7 h 33. Resté ouvert, il a gardé sa mémoire jusqu'à 8 h 47. <!-- src: hub log 2026-11-29 ; hub log 2026-11-30 -->
+- **Le temps d'une image en jeu, à côté de TouchDesigner**, 95 % des images en dessous. Le minimum de 15 images par seconde laisse 66,7 ms par image. <!-- src: hub log 2026-11-30 -->
+- Premier passage, le 30 novembre à 7 h 34, le logiciel de vidéo ouvert mais inactif : « l » à 1920 × 1056, 33,9 à 34,8 ms ; « x », 46,0 à 46,6 ms. <!-- src: hub log 2026-11-30 -->
+- Le carré de 1536 d'un nouveau projet coûte autant que le rectangle de la façade : 33,5 ms. <!-- src: hub log 2026-11-30 -->
+- Logiciel de vidéo fermé, pendant les deux essais automatiques sur le réglage de la façade : 49,0 ms, et 31,8 ms en dehors. <!-- src: hub log 2026-11-30 -->
+- Le moteur dynamique, « l » à 1920 × 1056 : 32,1 ms, contre 29,9 avec le moteur d'une seule taille, soit 8 % de plus. Toutes les mesures restent sous le minimum. <!-- src: hub log 2026-11-30 -->
+- Les deux essais automatiques ne se sont jamais retirés, et concluent « garder l ». Le rapport mesuré entre « x » et « l » est de 1,07 ; le conseil compte 1,7, il est donc prudent. <!-- src: hub log 2026-11-30 -->
+- **Le passage caméra** (30 novembre) : la caméra s'ouvre. Le calibrage danseur est refusé avant le calibrage à vide ; le calibrage s'arrête sur un objet, puis passe une fois l'objet masqué. <!-- src: hub log 2026-11-30 -->
+- En `RUN` pendant 4 minutes, les points envoyés correspondent au relevé du suivi à chacun des 24 relevés, sans défaut USB. <!-- src: hub log 2026-11-30 -->
+- La ligne sous la zone propose une image de 1920 × 1344, servie par le moteur dynamique du portable ; elle est cachée en `RUN`. <!-- src: hub log 2026-11-30 -->
+- **Un défaut trouvé là** : sur l'image de fond d'un autre mur, la ligne `auto swipe` du contrôle conseillait 10 s en `STANDBY`, qui ne chargent rien. Corrigé le jour même : elle dit d'attendre le calibrage. <!-- src: hub log 2026-11-30 ; commit readiness: the « auto swipe » row says its second model waits for CALIBRATE on wrong references [P7] -->
+
+### Ce qu'on a fait
+
+#### 28 novembre : l'essai automatique devient un conseil ; les documents pour Nico seul <!-- src: hub log 2026-11-28 -->
+
+- **`Auto: suggest` devient le choix par défaut.** Une suggestion n'est qu'un conseil : rien ne change sans le régisseur.
+- Le conseil peut nommer un modèle plus lent s'il tient 15 images par seconde. Son deuxième modèle ne se charge qu'après 10 s en `STANDBY`, ou sur un mur vide. <!-- src: hub log 2026-11-28 -->
+- **La fiche et le guide réécrits pour un régisseur seul** : chaque consigne finit par un geste de Nico, jamais par un appel. Le secours est décrit pas à pas.
+- **Le livret « Situations »** : une page par situation vérifiée, avec l'écran en défaut, la cause, le geste et l'écran réparé.
+- **Les exercices** : 13 exercices pour une heure d'entraînement, chacun un projet avec une seule erreur à trouver. <!-- src: hub log 2026-11-28 -->
+- **L'icône « WallDance (répétition) »** ouvre la copie de test, à côté de l'icône « WallDance », le secours, inchangée.
+- Les documents deviennent aussi un petit site web.
+
+#### 29 novembre : le portable répond ; l'image ajustée à la zone <!-- src: hub log 2026-11-29 -->
+
+- **Un point maintenu s'arrête 30 s après la dernière vraie détection du corps**, par défaut. Dans la pièce vide du 27 novembre, le point de 59,8 s aurait fini environ 22 s plus tôt. <!-- src: commit feat(ids): a held point ends 30 s after its last fresh skeleton or belt frame, on by default [F4d] -->
+- Sur les quatre longues vidéos de la façade, les points envoyés restent les mêmes, image par image.
+- **Le portable répond le 29 au matin.** À 11 h 22, la copie de test reçoit le montage ; le secours ne bouge pas. <!-- src: hub log 2026-11-29 -->
+- **Le livret reçoit ses images** : 44 vraies, et 5 cadres là où aucune vidéo ne montre le défaut. <!-- src: hub log 2026-11-29 -->
+- **L'image ajustée à la zone** : WallDance propose une image de la forme de la zone. Le régisseur l'accepte avec `Use it`, en `STANDBY` seulement ; rien ne change seul.
+- **Un moteur dynamique par modèle** : un seul fichier sert toutes les tailles d'image, avec les mêmes détections. Thomas le choisit pour le 7 décembre, si ses tests passent. <!-- src: hub log 2026-11-29 -->
+- **Un nouveau projet part sur « l », en carré de 1536.** Un projet enregistré garde son réglage. <!-- src: hub log 2026-11-29 -->
+- Une relecture à l'aveugle demande des corrections : un moteur dynamique en échec finissait sur un moteur lent sous une ligne verte, et une ligne demandait au régisseur de construire un moteur. Tout est corrigé.
+- À 19 h 54, la copie de test reçoit ce montage : 2 745 tests réussis sur le portable, aucun échec. <!-- src: hub log 2026-11-29 -->
+
+#### Soir du 29 et nuit du 29 au 30 novembre : un bouton pour appliquer le conseil, gardé <!-- src: hub log 2026-11-29 ; hub log 2026-11-30 -->
+
+- **Thomas, le 29 au soir** : « i want advice + apply button ! ». Le conseil garde ses mots ; à côté, `Apply` et `Dismiss`. <!-- src: hub log 2026-11-29 -->
+- Même taille d'image : le changement se fait entre deux images, même en `RUN`. Autre taille : en `STANDBY` seulement.
+- **Une relecture à l'aveugle trouve un défaut bloquant** : appliquer un modèle plus lent pouvait passer sous 15 images par seconde en jeu. Rien ne le surveillait, et une sauvegarde le gardait. <!-- src: hub log 2026-11-29 -->
+- **Le choix de Thomas : vérifier au clic, et pouvoir revenir.** Au clic, le temps d'une image est recalculé sur les 3 dernières secondes ; trop lent, `Apply` est refusé. <!-- src: hub log 2026-11-29 -->
+- Après le changement, WallDance surveille 10 s d'images en jeu. Trop lentes : il revient seul au modèle d'avant, resté chargé, sans rien sauvegarder. <!-- src: hub log 2026-11-29 -->
+- Le bouton porte le nom du réglage pour lequel il a été dessiné ; un conseil que les essais ne confirment plus est retiré.
+- Une seconde relecture de cette garde : cinq défauts corrigés. Après un retour, le modèle lent est mis de côté : pas de va-et-vient.
+- **Sur le portable, le 29 à 23 h 30, un défaut propre à Windows** : son horloge avance par pas de 15,6 ms. Une sauvegarde juste avant le clic passait pour une sauvegarde après ; WallDance compte maintenant les sauvegardes. <!-- src: hub log 2026-11-29 -->
+- Vers minuit, la copie de test reçoit ce montage : 2 809 tests réussis, aucun échec. <!-- src: hub log 2026-11-30 -->
+
+#### 30 novembre : les mesures sur le portable, les documents <!-- src: hub log 2026-11-30 -->
+
+- À 8 h 47, à la demande de Thomas, le logiciel de vidéo est fermé ; il ne produisait rien. <!-- src: hub log 2026-11-30 -->
+- **Les deux moteurs dynamiques sont construits sur le portable** : « l » en 68 s, « x » en 77 s ; les moteurs déjà là ne bougent pas. <!-- src: hub log 2026-11-30 -->
+- Avec la carte graphique libre, 2 814 tests réussis, aucun échec. Puis les mesures à côté de TouchDesigner et le passage caméra (plus haut). <!-- src: hub log 2026-11-30 -->
+- **Les documents réécrits**, à la demande de Thomas : plus courts, un seul style, les boutons dessinés comme des boutons. <!-- src: hub log 2026-11-30 -->
+- Le guide devient plus de cinq fois plus court ; chaque message a sa ligne dans une page à part, « Messages ». <!-- src: hub log 2026-11-30 -->
+- À la demande de Thomas, l'ancien raccourci de la copie de test quitte le bureau du portable. Restent les deux icônes des documents. <!-- src: hub log 2026-11-30 -->
+
+### Ce que ça apporte
+
+- Le conseil de l'essai automatique s'applique d'un clic, même seul en régie. WallDance vérifie au clic, surveille après, et revient seul si les images ralentissent.
+- Le détecteur reçoit une image à la forme de la zone, dans chaque lieu, sans construire de moteur sur place.
+- À côté de TouchDesigner, le portable tient le minimum de 15 images par seconde, essais automatiques compris. <!-- src: hub log 2026-11-30 -->
+- Un point resté sur un mur vide s'arrête plus tôt.
+- Nico a une fiche, un guide, une page des messages, un livret illustré et une heure d'exercices, écrits pour un régisseur seul.
+
+### Limites et ce qui reste
+
+- **Pas mesuré : les essais automatiques avec « x » en jeu.** Ce passage a été annulé deux fois : le logiciel de vidéo s'est rouvert un moment, puis quelqu'un a lancé la copie de test depuis le bureau. <!-- src: hub log 2026-11-30 -->
+- **Aucune mesure devant une vraie façade** avant la répétition du 7 décembre. <!-- src: hub log 2026-11-30 -->
+- **Le logiciel de vidéo par IA** remplissait la carte graphique du portable. Ouvert à côté de WallDance et de TouchDesigner un soir de représentation, il serait un risque : à voir entre Thomas et la compagnie. <!-- src: hub log 2026-11-29 -->
+- **`Auto: switch`**, où WallDance changerait de modèle seul, reste fermé. <!-- src: hub log 2026-11-29 -->
+- **Une piste de détecteur** (YOLO-World) trouve le danseur sur 96,5 à 96,7 % des images de la façade, contre 92,2 %. Rien ne change avant le 12 décembre. <!-- src: hub log 2026-11-28 -->
+- **Reste avant la répétition** : les blancs de la fiche et du guide, que seul Thomas peut remplir, et la date de la séance d'exercices. <!-- src: hub log 2026-11-28 -->
+
+## Séance du 25 au 27 novembre 2026 — la contre-analyse, la version 1 et le montage de répétition <!-- src: hub log 2026-11-25 ; hub log 2026-11-26 ; hub note 2026-11-26-rehearsal-build-status.md@05f992706 -->
 
 En bref : relue de près, la répétition sur façade du 8 octobre montre un détecteur qui ne voit les danseurs qu'une fois sur deux. La première cause est corrigée dans la nuit du 25 au 26. Le montage de répétition est complet le 27 novembre ; essayé sur le portable devant la vraie caméra, il montre sept défauts, corrigés le jour même. La cause des arrêts de caméra est trouvée. <!-- src: hub log 2026-11-25 ; hub log 2026-11-26 ; hub note 2026-11-27-camera-stalls-addendum.md ; hub note 2026-11-26-rehearsal-build-status.md@9074e5c73 -->
 
@@ -300,6 +388,7 @@ En bref : le portable devient joignable à distance, son contenu est copié, un 
 - **Le suivi** — relie les détections d'une image à l'autre et numérote les danseurs.
 - **Le point** — la position d'un danseur envoyée aux visuels ; **maintenu** (`held`) quand il est envoyé sans détection. <!-- src: commit status, health, watch: a held point that is sent is counted and named [F4] -->
 - **L'amélioration d'image** (`Enhancement`) — le renforcement du contraste avant le détecteur.
+- **L'image donnée au détecteur** — sa taille, en largeur × hauteur ; WallDance peut la proposer à la forme de la zone. **Un moteur** — un modèle préparé pour la carte graphique du portable ; un moteur dynamique sert toutes les tailles.
 - **L'essai d'autres réglages** (`Try other settings`) — repasse les dernières images avec d'autres modèles et en conseille un. **L'essai automatique** fait de même en arrière-plan : `Auto: off`, `Auto: suggest`, `Auto: switch`. <!-- src: hub log 2026-11-26 ; commit feat(swipe): the automatic swipe's « suggest » is released for rehearsals [P6] -->
 - **Les visuels (TouchDesigner)** — reçoivent les points par le réseau (OSC) et fabriquent l'image de la représentation.
 - **Le montage de répétition** — la version de WallDance préparée pour la répétition et la représentation ; **la version 1** en est la première étape. <!-- src: hub log 2026-11-26 -->

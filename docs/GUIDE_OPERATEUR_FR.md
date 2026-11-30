@@ -133,7 +133,7 @@ Caler (§5), mettre en jeu, surveiller le bandeau d'état (§6), faire l'action 
 
 **C'est bon quand :** <kbd>`Project:`</kbd> montre le nouveau nom. <!-- src: gui_builder.py:377 «Project:» @«"Project:"» -->
 
-- Le projet part des réglages par défaut (modèle l, entrée 1536), avec la caméra et l'adresse des visuels (OSC) du dernier projet. Zone, masque, calibrage et image de fond : vides ; jusqu'à ②, le bandeau d'état réclame l'image de fond (`empty wall`). <!-- src: core/ops_monitor.py:1424 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» -->
+- Le projet part des réglages par défaut (modèle l, entrée 1536), avec la caméra et l'adresse des visuels (OSC) du dernier projet. Zone, masque, calibrage et image de fond : vides ; jusqu'à ②, le bandeau d'état réclame l'image de fond (`empty wall`). <!-- src: core/ops_monitor.py:1432 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» -->
 - Même lieu, un autre soir : son projet, <kbd>`Launch`</kbd>. Jamais <kbd>`Rename`</kbd> ni <kbd>`Delete`</kbd>. <!-- src: gui.py:2574 «Launch» @«label="Launch"» ; gui.py:2576 «Rename» @«label="Rename"» ; gui.py:2578 «Delete» @«label="Delete"» -->
 
 ### Lancer la version de secours (l'icône « WallDance »), pas à pas
@@ -315,7 +315,7 @@ Les autres lignes de l'étape : [Messages §5](MESSAGES_FR.md#5-le-cadrage-limag
 2. En haut : <kbd>`RUN`</kbd>, `CAM:` `ON` `[IDS]`, `OSC:` `ON`, `[TRT]`. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:415 «CAM:» @«"CAM:"» ; gui.py:2045 «ON» @«"ON" if camera_running» ; gui.py:2072 «ON» @«"ON" if osc_enabled» ; gui.py:2052 «[IDS]» @«"[IDS]"» ; gui_builder.py:431 «OSC:» @«"OSC:"» ; gui.py:2275 «[TRT]» @«"[TRT]"» -->
 3. Dans le panneau : <kbd>`Max dancers`</kbd> = le nombre de danseurs ; <kbd>`Use empty wall`</kbd> coché ; `empty wall: ready`. <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:1246 «Max dancers» ; gui_builder.py:1343 «Use empty wall» @«label="Use empty wall"» ; app.py:2095 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
-**C'est bon quand :** le bandeau d'état est vert (`OK - all … checks fine (…)`), un point sur chaque danseur. <!-- src: core/ops_monitor.py:1544 «checks fine (» @«f"OK - all {len(rows)} checks fine ({shown})"» -->
+**C'est bon quand :** le bandeau d'état est vert (`OK - all … checks fine (…)`), un point sur chaque danseur. <!-- src: core/ops_monitor.py:1552 «checks fine (» @«f"OK - all {len(rows)} checks fine ({shown})"» -->
 
 Le reste du panneau (<kbd>`Detection`</kbd>, <kbd>`Stability`</kbd>, <kbd>`Hold (s)`</kbd>…) : ne pas le changer. <!-- src: gui_builder.py:1172 «Detection» @«add_text("Detection"» ; gui_builder.py:1263 «Stability» @«label="Stability"» ; gui_builder.py:1277 «Hold (s)» @«label="Hold (s)"» -->
 
@@ -332,26 +332,26 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 1. Laisser danser deux minutes et demie environ.
 2. <kbd>`2 Calibrate`</kbd>, bloc `Pre-show check` : <kbd>`Try other settings`</kbd> (qui devient <kbd>`Cancel swipe`</kbd>). L'image ralentit une trentaine de secondes. <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:926 «Pre-show check» @«"Pre-show check"» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» ; gui.py:3318 «Cancel swipe» -->
 3. `keep …: it covers … % of the dancers, …` : rien à faire. <!-- src: core/swipe.py:493 «keep » @«f"keep {current.label}: it covers» ; core/swipe.py:493 «: it covers » ; core/swipe.py:493 « % of the dancers, » -->
-4. `… covers … % of the dancers, …` et <kbd>`Apply …`</kbd> : un autre réglage voit plus de danseurs. Noter la ligne ; l'appliquer (ci-dessous) ou <kbd>`Dismiss`</kbd>. <!-- src: core/swipe.py:512 « covers » @«f"{pick.candidate.label} covers {100 * pick.coverage:.0f} % of the dancers, "» ; core/swipe.py:493 « % of the dancers, » ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
+4. `… covers … % of the dancers, …` et <kbd>`Apply …`</kbd> : un autre réglage voit plus de danseurs. Noter la ligne ; l'appliquer (ci-dessous) ou <kbd>`Dismiss`</kbd>. <!-- src: core/swipe.py:512 « covers » @«f"{pick.candidate.label} covers {100 * pick.coverage:.0f} % of the dancers, "» ; core/swipe.py:493 « % of the dancers, » ; app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
 
-#### Appliquer un réglage — <kbd>`Apply …`</kbd> <!-- src: app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» -->
+#### Appliquer un réglage — <kbd>`Apply …`</kbd> <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» -->
 
 **Quand :** à l'échauffement ; ou entre deux pièces, pour une proposition `seen twice` ou plus. Pas sûr : ne pas appliquer. <!-- src: application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice» -->
 
 **Faire :**
 
-1. <kbd>`Apply …`</kbd> (rien après le nom) : cliquer, en <kbd>`RUN`</kbd> aussi. <!-- src: app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
-2. `Apply … (STANDBY: a few seconds without tracking)` ou `Apply … (STANDBY)` : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, cliquer, attendre `Running …`, puis <kbd>`RUN`</kbd>. <!-- src: app.py:3507 «(STANDBY: a few seconds without tracking)» @«"apply_label": f"Apply {winner.label} (STANDBY: a few seconds without tracking)"» ; app.py:3324 «Apply » ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» ; app.py:3499 « (STANDBY)» @«"apply_label": f"Apply {winner.label} (STANDBY)"» ; gui_builder.py:645 «3 Live» ; app.py:3713 «Running » @«Running {winner.label} (the swipe's pick)» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+1. <kbd>`Apply …`</kbd> (rien après le nom) : cliquer, en <kbd>`RUN`</kbd> aussi. <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+2. `Apply … (STANDBY: a few seconds without tracking)` ou `Apply … (STANDBY)` : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, cliquer, attendre `Running …`, puis <kbd>`RUN`</kbd>. <!-- src: app.py:3508 «(STANDBY: a few seconds without tracking)» @«"apply_label": f"Apply {winner.label} (STANDBY: a few seconds without tracking)"» ; app.py:3324 «Apply » ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» ; app.py:3500 « (STANDBY)» @«"apply_label": f"Apply {winner.label} (STANDBY)"» ; gui_builder.py:645 «3 Live» ; app.py:3714 «Running » @«Running {winner.label} (the swipe's pick)» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
 3. Une minute plus tard (modèle plus lent : après ses 10 s de <kbd>`RUN`</kbd> surveillées), bandeau d'état vert et TouchDesigner fluide : <kbd>`Ctrl+S`</kbd>. Sinon : pas de <kbd>`Ctrl+S`</kbd>, relancer WallDance (§7.4), noter. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
-**C'est bon quand :** `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- src: app.py:3621 «between two frames...» @«"applying", f"switching to» ; app.py:3719 «(the swipe's pick) - Save the project to keep it» @«Running» -->
+**C'est bon quand :** `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- src: app.py:3622 «between two frames...» @«"applying", f"switching to» ; app.py:3720 «(the swipe's pick) - Save the project to keep it» @«Running» -->
 
 Un <kbd>`Apply`</kbd> raté ne coupe rien : l'ancien modèle tourne. <kbd>`Dismiss`</kbd>, noter. <!-- src: gui_builder.py:968 «Apply» @«label="Apply"» ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
 
 #### L'essai automatique — la liste <kbd>`Auto:`</kbd> <!-- src: core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» -->
 
 - <kbd>`Auto: suggest`</kbd>, par défaut (`Automatic swipe: … (the default)`) : en <kbd>`RUN`</kbd>, WallDance essaie l'autre modèle en fond et conseille. <kbd>`Auto: off`</kbd> : rien en fond. <!-- src: core/swipe_auto.py:66 «Auto: suggest» @«MODE_OFF: "Auto: off"» ; app.py:1723 «Automatic swipe: » ; application/tests/test_swipe_auto_lock.py:27 «(the default)» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» -->
-- **Une proposition** : `A better model may be available - see 'Try other settings' (note the time and the line)`, puis, sous <kbd>`Try other settings`</kbd>, une ligne orange finie par `seen twice: note the time and this line`. Noter l'heure et la ligne entière ; puis <kbd>`Apply …`</kbd>, <kbd>`Dismiss`</kbd> ou rien. <!-- src: application/tests/test_swipe_auto_apply_held_back.py:34 «A better model may be available - see 'Try other settings' (note the time and the line)» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice: note the time and this line» ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
+- **Une proposition** : `A better model may be available - see 'Try other settings' (note the time and the line)`, puis, sous <kbd>`Try other settings`</kbd>, une ligne orange finie par `seen twice: note the time and this line`. Noter l'heure et la ligne entière ; puis <kbd>`Apply …`</kbd>, <kbd>`Dismiss`</kbd> ou rien. <!-- src: application/tests/test_swipe_auto_apply_held_back.py:34 «A better model may be available - see 'Try other settings' (note the time and the line)» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice: note the time and this line» ; app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
 - **Une alerte rouge finie par `set Auto to off`**, ou TouchDesigner qui rame : dans <kbd>`2 Calibrate`</kbd>, la liste <kbd>`Auto:`</kbd> → <kbd>`Auto: off`</kbd>, en <kbd>`RUN`</kbd> aussi ; <kbd>`Ctrl+S`</kbd>. Ne rien fermer. Noter. <!-- src: runtime/seamless_switch.py:147 «set Auto to off» @«AUTO_TODO =» ; gui_builder.py:644 «2 Calibrate» ; core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 Les messages de l'essai : [Messages §2](MESSAGES_FR.md#2-la-vitesse-la-carte-graphique-le-moteur-de-detection). En images : [la proposition](SITUATIONS_FR.md#swipe_suggestion) ; [le mauvais modèle](SITUATIONS_FR.md#wrong_model).
@@ -372,7 +372,7 @@ La bande de couleur sous l'image, mise à jour chaque seconde : le pire de ce qu
 | rouge | `FAIL` | un vrai problème <!-- src: core/ops_monitor.py:55 «FAIL» @«"FAIL"» --> |
 
 - Le texte : le mot, la cause, le fait, puis **l'action, après le dernier « - »**.
-- `(+…: …)` à la fin : d'autres problèmes, montrés un à un. <!-- src: core/ops_monitor.py:1549 «(+» @«   (+{len(others)}» -->
+- `(+…: …)` à la fin : d'autres problèmes, montrés un à un. <!-- src: core/ops_monitor.py:1557 «(+» @«   (+{len(others)}» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/sante_orange.jpg" width="100%" alt="Le bandeau d'état en orange"><figcaption style="font-size: 0.9em; color: #444;">Bandeau d'état orange : l'OSC coupé, l'action à la fin (Advanced > OSC > Enable OSC).</figcaption></figure>
 
@@ -411,7 +411,7 @@ Pour chaque problème et chaque relance : l'heure, le message (premiers mots), c
 
 Refaire ② (§7.2), puis ③ dès que possible, quand :
 
-- la lumière a changé (alerte `The light is … the empty-wall snapshot`) ; <!-- src: core/ops_monitor.py:961 «the empty-wall snapshot» @«f"The light is {light_ratio_text(light_ratio)} the empty-wall snapshot{when}: "» -->
+- la lumière a changé (alerte `The light is … the empty-wall snapshot`) ; <!-- src: core/ops_monitor.py:969 «the empty-wall snapshot» @«f"The light is {light_ratio_text(light_ratio)} the empty-wall snapshot{when}: "» -->
 - l'image de fond est périmée (§7.3) ;
 - la caméra, la zone ou le projecteur IR ont bougé ;
 - une ligne du contrôle dit `Calibrate on the empty wall`. <!-- src: core/ops_monitor.py:320 «Calibrate on the empty wall» -->
@@ -430,7 +430,7 @@ Refaire ② (§7.2), puis ③ dès que possible, quand :
 
 ### 7.3 L'image de fond périmée
 
-- La scène a changé (lumière, caméra) : `empty wall` en rouge, alerte `The empty-wall snapshot no longer matches the wall (…)`. En jeu : continuer. Entre deux pièces : §7.2. <!-- src: core/ops_monitor.py:1424 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» ; core/ops_monitor.py:1017 «The empty-wall snapshot no longer matches the wall (» @«f"The empty-wall snapshot no longer matches the wall ({plate_stale}): the foreground is not "» -->
+- La scène a changé (lumière, caméra) : `empty wall` en rouge, alerte `The empty-wall snapshot no longer matches the wall (…)`. En jeu : continuer. Entre deux pièces : §7.2. <!-- src: core/ops_monitor.py:1432 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» ; core/ops_monitor.py:1025 «The empty-wall snapshot no longer matches the wall (» @«f"The empty-wall snapshot no longer matches the wall ({plate_stale}): the foreground is not "» -->
 - Mur vide depuis 5 s, la consigne devient `the wall is empty now: …` : c'est le moment de <kbd>`CALIBRATE`</kbd>. <!-- src: core/reference_watch.py:605 «the wall is empty now: » @«PROMPT_STANDBY = "the wall is empty now: CALIBRATE» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
 - Projet d'un autre mur ouvert : `the empty-wall picture is not this wall`. Faire l'action, `the wall is empty now: STANDBY, then CALIBRATE (2 Calibrate) on it, then Save to project`, ou ouvrir le projet du lieu (§3). <!-- src: core/reference_watch.py:950 «the empty-wall picture is not this wall» ; core/reference_watch.py:604 «the wall is empty now: STANDBY, then CALIBRATE (2 Calibrate) on it, then Save to project» ; core/reference_watch.py:604 «the wall is empty now:» @«PROMPT_RUN =» -->
 
@@ -483,10 +483,10 @@ Une relance reprend le projet sauvegardé et la dernière image de fond ; un ré
 
 | À l'écran | En français |
 |---|---|
-| `empty wall` | l'image de fond <!-- src: core/ops_monitor.py:1424 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» --> |
+| `empty wall` | l'image de fond <!-- src: core/ops_monitor.py:1432 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» --> |
 | `Wall light` / `IR flood` / <kbd>`IR belt`</kbd> | la lumière du mur / le projecteur IR / la ceinture IR <!-- src: core/light_verdict.py:84 «Wall light» @«Wall light: » ; core/light_verdict.py:200 «IR flood» @«aim the IR flood more toward the » ; gui_builder.py:1293 «IR belt» @«label="IR belt"» --> |
 | `top` / `middle` / `bottom` / `left` / `centre` / `right` | haut / milieu / bas / gauche / centre / droite <!-- src: core/empty_wall.py:122 «top» @«("top", "middle", "bottom")» ; core/empty_wall.py:122 «middle» @«("top", "middle", "bottom")» ; core/empty_wall.py:122 «bottom» @«("top", "middle", "bottom")» ; core/empty_wall.py:123 «left» @«("left", "centre", "right")» ; core/empty_wall.py:123 «centre» @«("left", "centre", "right")» ; core/empty_wall.py:123 «right» @«("left", "centre", "right")» --> |
-| `dancer size` / `enhancement` | taille des danseurs / amélioration d'image <!-- src: core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:552 «enhancement» @«CheckResult("enhancement", "ok", f"on: {which} ({by})")» --> |
-| `output` / `points` | sortie vers les visuels / points envoyés <!-- src: core/ops_monitor.py:1404 «output» @«CheckResult("output", "ok"» ; core/ops_monitor.py:1158 «points» @«POINTS_ROW = "points"» --> |
-| `camera stalls` | la caméra se fige <!-- src: core/ops_monitor.py:1167 «camera stalls» --> |
-| `restart the app` / `between two pieces` | relancer WallDance / entre deux pièces <!-- src: core/ops_monitor.py:1165 «restart the app» @«RESTART_HOW = "restart the app"» ; core/ops_monitor.py:320 «between two pieces» @«LIGHT_REMEDY = ("between two pieces, in STANDBY, Calibrate» --> |
+| `dancer size` / `enhancement` | taille des danseurs / amélioration d'image <!-- src: core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:560 «enhancement» @«CheckResult("enhancement", "ok", f"on: {which} ({by})")» --> |
+| `output` / `points` | sortie vers les visuels / points envoyés <!-- src: core/ops_monitor.py:1412 «output» @«CheckResult("output", "ok"» ; core/ops_monitor.py:1166 «points» @«POINTS_ROW = "points"» --> |
+| `camera stalls` | la caméra se fige <!-- src: core/ops_monitor.py:1175 «camera stalls» --> |
+| `restart the app` / `between two pieces` | relancer WallDance / entre deux pièces <!-- src: core/ops_monitor.py:1173 «restart the app» @«RESTART_HOW = "restart the app"» ; core/ops_monitor.py:320 «between two pieces» @«LIGHT_REMEDY = ("between two pieces, in STANDBY, Calibrate» --> |
