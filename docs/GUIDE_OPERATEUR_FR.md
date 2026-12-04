@@ -28,6 +28,15 @@ dial, the slower model's re-check and watch, the minute after the 10 s, a way ba
 Dismiss, « that suggestion changed »), §8.2 the meanings (the « not confirmed » and « withdrawn » rows extended, seven
 rows added). Citations re-pointed onto 270b696 (gates/docs5c/repoint_doc.py --since 99d6a20 --ref 270b696).
 p2 (30/11, hub walldance#t-073; Thomas: « Refais une passe pour éviter trop de verbiage et de redondance et les détails trop poussés, cette doc doit permettre de simplement et rapidement se familiariser avec l'interface », and « c'est plutôt Nico qui va créer un nouveau projet à chaque représentation sur un lieu différent »): rewritten as a quick tour after synth/p2/OUTLINE2.md -- the messages (the old §8) live on their own page docs/MESSAGES_FR.md, which « Section 8 » in the conventions below now means; message variants, card and readiness rows, refusal lists, internals and history left to that page or cut; the venue project is Nico's (New, §3; gui.py _picker_inline_new, core/config_schema.py NEW_PROJECT_CARRIED_KEYS), the project blanks gone; §8 = the fallback in order + the remote assistance (old §8.8 and §9), §9 = the lexicon; each code span keeps its citation.
+t-074 (30/11, hub walldance#t-074): the four contradictions the rewrite left, settled by the code on cordee-r2 @ e7b7683.
+A failed Apply: the readiness `swipe` row is orange once the previous setting runs again on TensorRT (Dismiss), red
+only after a reload Apply while nothing sure runs (core/ops_monitor.py check_swipe, runtime/swipe_controller.py
+set_fault); a seamless switch never stops the old model (§5.6; Messages §2 holds the rows). The image de fond: only
+Calibrate takes it; its slowly updated copy is saved every minute and resumed at a relaunch (core/foreground.py
+LIVE_PLATE_SAVE_S) -- said once in §5.2, §7.4 points at it. Expert mode: the enhancement's five gestures only, the
+`faded out` row included (Force on by default since 0d7382c; the app's own line says to tick it) -- §4.8, Messages §5.
+A verdict may be applied for 30 min after its swipe, between two pieces too (core/config.py SWIPE_VERDICT_MAX_AGE_S) --
+said once in §5.6, the booklet's n° 14 points at it.
 Conventions, checked by tmp_analysis/r2-1126/gates/guide/run_gate.sh <code-root>:
 - A code span = a string exactly as the app shows it. « … » inside a span stands for a value the app fills in.
   Every code span is backed, on the same source line, by a citation comment "src: <path>:<line> «snippet»": the
@@ -206,7 +215,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 ### 4.8 Le clavier
 
 - <kbd>`Ctrl+S`</kbd> sauvegarde le projet ; permis en jeu. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
-- À éviter : S, K, B, T, I, C (l'affichage), P (fige l'image à l'écran ; P la rend). Jamais F8 ni <kbd>`Ctrl+Shift+E`</kbd> (mode expert). <!-- src: core/ops_monitor.py:520 «Ctrl+Shift+E» -->
+- À éviter : S, K, B, T, I, C (l'affichage), P (fige l'image à l'écran ; P la rend). Jamais F8. <kbd>`Ctrl+Shift+E`</kbd> (mode expert) : seulement pour l'amélioration d'image, ses cinq gestes ([Messages §5](MESSAGES_FR.md#5-le-cadrage-limage-les-danseurs)). <!-- src: core/ops_monitor.py:520 «Ctrl+Shift+E» -->
 
 ## 5. Le calage, pas à pas
 
@@ -235,7 +244,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 
 ### 5.2 Le calibrage à vide — <kbd>`2 Calibrate`</kbd> <!-- src: gui_builder.py:644 «2 Calibrate» -->
 
-<kbd>`CALIBRATE`</kbd> règle l'image, puis prend l'image de fond, qui sert à repérer les danseurs. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
+<kbd>`CALIBRATE`</kbd> règle l'image, puis prend l'image de fond, qui sert à repérer les danseurs. Seul <kbd>`CALIBRATE`</kbd> la prend : WallDance ne la reprend jamais seul ; il l'ajuste lentement aux petits changements de lumière et enregistre cet ajustement chaque minute. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
 
 **Quand :** une fois par éclairage (jour, nuit, lumière du spectacle) ; après tout changement de caméra, de zone ou de projecteur IR.
 
@@ -336,7 +345,7 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 
 #### Appliquer un réglage — <kbd>`Apply …`</kbd> <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» -->
 
-**Quand :** à l'échauffement ; ou entre deux pièces, pour une proposition `seen twice` ou plus. Pas sûr : ne pas appliquer. <!-- src: application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice» -->
+**Quand :** dans les 30 min qui suivent l'essai, à l'échauffement ou entre deux pièces ; plus vieux, <kbd>`Apply …`</kbd> est refusé (`the swipe is … min old: run it again`) : noter, refaire l'essai au prochain échauffement. Une proposition de l'essai automatique : entre deux pièces, `seen twice` ou plus. Pas sûr : ne pas appliquer. <!-- src: app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; runtime/swipe_controller.py:614 «the swipe is » ; runtime/swipe_controller.py:614 « min old: run it again» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice» -->
 
 **Faire :**
 
@@ -346,7 +355,7 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 
 **C'est bon quand :** `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- src: app.py:3622 «between two frames...» @«"applying", f"switching to» ; app.py:3720 «(the swipe's pick) - Save the project to keep it» @«Running» -->
 
-Un <kbd>`Apply`</kbd> raté ne coupe rien : l'ancien modèle tourne. <kbd>`Dismiss`</kbd>, noter. <!-- src: gui_builder.py:968 «Apply» @«label="Apply"» ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
+Un <kbd>`Apply`</kbd> raté : au contrôle, ligne `swipe` orange : l'ancien modèle tourne, <kbd>`Dismiss`</kbd>, noter. Ligne `swipe` rouge, seulement après un Apply du point 2 : rien de sûr ne tourne encore, [Messages §2](MESSAGES_FR.md#2-la-vitesse-la-carte-graphique-le-moteur-de-detection). <!-- src: gui_builder.py:968 «Apply» @«label="Apply"» ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; core/ops_monitor.py:428 «swipe» @«name = "swipe"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
 
 #### L'essai automatique — la liste <kbd>`Auto:`</kbd> <!-- src: core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» -->
 
@@ -436,7 +445,7 @@ Refaire ② (§7.2), puis ③ dès que possible, quand :
 
 ### 7.4 Relancer WallDance
 
-Une relance reprend le projet sauvegardé et la dernière image de fond ; un réglage sans <kbd>`Ctrl+S`</kbd> est perdu ([Ctrl+S oublié](SITUATIONS_FR.md#ctrl_s_forgotten)). <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
+Une relance reprend le projet sauvegardé, avec son image de fond et son ajustement de la dernière minute (§5.2) : périmée avant, elle l'est encore. Un réglage sans <kbd>`Ctrl+S`</kbd> est perdu ([Ctrl+S oublié](SITUATIONS_FR.md#ctrl_s_forgotten)). <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 **Faire :**
 
