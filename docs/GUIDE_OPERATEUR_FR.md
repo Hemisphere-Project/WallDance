@@ -215,7 +215,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 ### 4.8 Le clavier
 
 - <kbd>`Ctrl+S`</kbd> sauvegarde le projet ; permis en jeu. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
-- À éviter : S, K, B, T, I, C (l'affichage), P (fige l'image à l'écran ; P la rend). Jamais F8. <kbd>`Ctrl+Shift+E`</kbd> (mode expert) : seulement pour l'amélioration d'image, ses cinq gestes ([Messages §5](MESSAGES_FR.md#5-le-cadrage-limage-les-danseurs)). <!-- src: core/ops_monitor.py:520 «Ctrl+Shift+E» -->
+- À éviter : S, K, B, T, I, C (l'affichage), P (fige l'image à l'écran ; P la rend). Jamais F8. <kbd>`Ctrl+Shift+E`</kbd> (mode expert) : seulement pour l'amélioration d'image, ses cinq gestes ([Messages §5](MESSAGES_FR.md#5-le-cadrage-limage-les-danseurs)). <!-- src: core/ops_monitor.py:528 «Ctrl+Shift+E» -->
 
 ## 5. Le calage, pas à pas
 
@@ -345,7 +345,7 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 
 #### Appliquer un réglage — <kbd>`Apply …`</kbd> <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» -->
 
-**Quand :** dans les 30 min qui suivent l'essai, à l'échauffement ou entre deux pièces ; plus vieux, <kbd>`Apply …`</kbd> est refusé (`the swipe is … min old: run it again`) : noter, refaire l'essai au prochain échauffement. Une proposition de l'essai automatique : entre deux pièces, `seen twice` ou plus. Pas sûr : ne pas appliquer. <!-- src: app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; runtime/swipe_controller.py:614 «the swipe is » ; runtime/swipe_controller.py:614 « min old: run it again» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice» -->
+**Quand :** dans les 30 min qui suivent l'essai, à l'échauffement ou entre deux pièces ; plus vieux, <kbd>`Apply …`</kbd> est refusé (`the swipe is … min old: run it again`) : noter, refaire l'essai au prochain échauffement. Une proposition de l'essai automatique : entre deux pièces, `seen twice` ou plus. Pas sûr : ne pas appliquer. <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; runtime/swipe_controller.py:614 «the swipe is » ; runtime/swipe_controller.py:614 « min old: run it again» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice» -->
 
 **Faire :**
 
@@ -355,7 +355,7 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 
 **C'est bon quand :** `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- src: app.py:3622 «between two frames...» @«"applying", f"switching to» ; app.py:3720 «(the swipe's pick) - Save the project to keep it» @«Running» -->
 
-Un <kbd>`Apply`</kbd> raté : au contrôle, ligne `swipe` orange : l'ancien modèle tourne, <kbd>`Dismiss`</kbd>, noter. Ligne `swipe` rouge, seulement après un Apply du point 2 : rien de sûr ne tourne encore, [Messages §2](MESSAGES_FR.md#2-la-vitesse-la-carte-graphique-le-moteur-de-detection). <!-- src: gui_builder.py:968 «Apply» @«label="Apply"» ; app.py:3503 «Apply » @«"apply_label": f"Apply {winner.label}"» ; core/ops_monitor.py:428 «swipe» @«name = "swipe"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
+Un <kbd>`Apply`</kbd> raté : au contrôle, ligne `swipe` orange : l'ancien modèle tourne, <kbd>`Dismiss`</kbd>, noter. Ligne `swipe` rouge, seulement après un Apply du point 2 : rien de sûr ne tourne encore, [Messages §2](MESSAGES_FR.md#2-la-vitesse-la-carte-graphique-le-moteur-de-detection). <!-- src: gui_builder.py:968 «Apply» @«label="Apply"» ; app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; core/ops_monitor.py:428 «swipe» @«name = "swipe"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
 
 #### L'essai automatique — la liste <kbd>`Auto:`</kbd> <!-- src: core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» -->
 
