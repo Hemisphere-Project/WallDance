@@ -3869,7 +3869,8 @@ class DancerTracker:
         essentially never co-feeds (~0 %).  So a pair that
 
         * is currently within TRACKER_DUP_TAKEOVER_PROXIMITY_RATIO × h,
-        * is fed one-sided this frame (exactly one got a real skeleton), and
+        * is fed one-sided this frame (exactly one got a real skeleton or its
+          costume's tape -- a marker detection, #t-076), and
         * has co-fed fewer than TRACKER_DUP_COFED_VETO frames in its life
 
         is one dancer with two tracks.  After TRACKER_DUP_TAKEOVER_HITS such
@@ -3899,9 +3900,12 @@ class DancerTracker:
                         continue
                     key = self._pair_key(ta.track_id, tb.track_id)
 
-                    # Lifetime co-fed accumulation (established pairs only)
-                    fed_a = ta._frames_since_skeleton == 0
-                    fed_b = tb._frames_since_skeleton == 0
+                    # Lifetime co-fed accumulation (established pairs only).  Fed = a real skeleton OR the
+                    # costume's tape this frame (#t-076 marker detection): a tape cluster outside every YOLO box is
+                    # a second body seen in the same frame -- a tape-only dancer beside a dancer the detector sees
+                    # never co-fed on skeletons alone, and was absorbed within 4 frames (review of t-077).
+                    fed_a = ta._frames_since_skeleton == 0 or getattr(ta, "_frames_since_marker", 1) == 0
+                    fed_b = tb._frames_since_skeleton == 0 or getattr(tb, "_frames_since_marker", 1) == 0
                     if fed_a and fed_b:
                         self._pair_cofed[key] = self._pair_cofed.get(key, 0) + 1
 
