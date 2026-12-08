@@ -1709,8 +1709,9 @@ class FrameProcessor:
         self._belt_static = None          # a new scene / take: relearn the glints
         if self._belt_detector is not None:
             self._belt_detector.static = None
-        if self._marker_detector is not None:   # #t-076: the tape's cluster tracks + online static map
-            self._marker_detector.reset()
+        det = getattr(self, "_marker_detector", None)   # #t-076: the tape's cluster tracks + online static map
+        if det is not None:                             # (getattr: a processor built without __init__, as tests do)
+            det.reset()
 
     def slot_states(self) -> List[tuple]:
         """[(slot id, state, age_s)] for every slot (lost included)."""
