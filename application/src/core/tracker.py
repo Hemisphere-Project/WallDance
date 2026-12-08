@@ -3,6 +3,8 @@ Multi-person tracker using Kalman Filter + Hungarian Algorithm.
 Optimized for wall dancers with potentially rotated orientations.
 """
 
+import math
+
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 from filterpy.kalman import KalmanFilter
@@ -106,17 +108,19 @@ class MarkerTag(np.ndarray):
     stays a YOLO detection.  What the tag changes in the tracker: a track starts / keeps its warm-up at
     ``seen`` (capped at the threshold), and a detection of the same tape cluster as the one that fed a track
     is accepted on it past the distance gate (the detector already linked the jump: a turn shows another
-    piece of tape).  Tracks store a plain copy."""
+    piece of tape) -- up to ``reach`` tracker px from the track (the pipeline: 1.5 x the detector's jump link).
+    Tracks store a plain copy."""
 
     def __array_finalize__(self, obj):
         self.seen = getattr(obj, "seen", 1)
         self.cluster = getattr(obj, "cluster", -1)
+        self.reach = getattr(obj, "reach", math.inf)
 
 
-def tag_marker(confidence, cluster: int, seen: int) -> "MarkerTag":
+def tag_marker(confidence, cluster: int, seen: int, reach: float = math.inf) -> "MarkerTag":
     """``confidence`` (values unchanged) tagged with the tape cluster ``cluster`` matched ``seen`` frames."""
     t = np.asarray(confidence).view(MarkerTag)
-    t.cluster, t.seen = int(cluster), max(1, int(seen))
+    t.cluster, t.seen, t.reach = int(cluster), max(1, int(seen)), float(reach)
     return t
 
 
@@ -125,9 +129,9 @@ class MarkerConfidence(MarkerTag):
     skeleton-based treats it as a synthetic detection.  Its type is the feed: what it feeds reads
     ``FEED_MARKER`` and is exempt from the frozen-ghost gate (``emission_gate``'s ``frames_since_marker``)."""
 
-    def __new__(cls, n: int = 17, seen: int = 1, cluster: int = -1):
+    def __new__(cls, n: int = 17, seen: int = 1, cluster: int = -1, reach: float = math.inf):
         obj = np.zeros(int(n), dtype=np.float64).view(cls)
-        obj.seen, obj.cluster = max(1, int(seen)), int(cluster)
+        obj.seen, obj.cluster, obj.reach = max(1, int(seen)), int(cluster), float(reach)
         return obj
 
 
@@ -575,8 +579,9 @@ class DancerTrack:
         self._feed_src = _feed_source_of(confidence)
         if self._feed_src == FEED_MARKER:
             self._frames_since_marker = 0
-        if isinstance(confidence, MarkerTag):      # #t-076: the tape it carries now
-            self._marker_cluster = int(confidence.cluster)
+        # #t-076: the tape it carries now; a detection without one (YOLO, a cold blob) ends the claim -- a stale
+        # cluster id must not pull this track onto that tape later
+        self._marker_cluster = int(confidence.cluster) if isinstance(confidence, MarkerTag) else -1
         if np.any(confidence > KEYPOINT_CONFIDENCE):
             self._frames_since_skeleton = 0  # real pose, not a cold-blob synthetic
             # Refresh the box-clamp output stage's size memory from this YOLO box.
@@ -2095,7 +2100,8 @@ class DancerTracker:
             # #t-076: the same costume tape the track carries (the marker detector linked it): accepted past
             # the gate -- a turn shows another piece of tape, the cluster's centroid jumps 100-200 px.
             same_tape = (isinstance(conf, MarkerTag) and conf.cluster >= 0
-                         and conf.cluster == getattr(track, "_marker_cluster", -1))
+                         and conf.cluster == getattr(track, "_marker_cluster", -1)
+                         and raw_dist <= float(getattr(conf, "reach", math.inf)))
             # Accept if cost < threshold OR track is physically very close
             if cost_val < dynamic_thresh or raw_dist < close_accept_dist or same_tape:
                 if self._is_suspicious_merge_candidate(track, bbox, det_centroid):

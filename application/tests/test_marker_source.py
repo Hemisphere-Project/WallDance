@@ -229,7 +229,55 @@ def test_a_marker_failure_turns_the_source_off_not_the_show(monkeypatch, capsys)
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     for n in range(5):
         _frame(p, n, tape_at=_path(n))
-    assert p._marker_failed and "off for this session" in capsys.readouterr().out
+    assert p._marker_failed and "off until the tick box" in capsys.readouterr().out
+
+
+def test_a_stopped_source_says_so_and_the_tick_box_restarts_it(monkeypatch):
+    """Review #4: the readiness row is a fail while it is stopped (not the « tape seen » of before), and the tick
+    box (off -> on: reset_marker_stats) tries again with a fresh detector."""
+    from core import marker_detector
+    p = _proc(True)
+    for n in range(30):
+        _frame(p, n, tape_at=_path(n))
+    assert p.marker_seen_frames > 0 and not p.marker_failed
+    real = marker_detector.MarkerDetector.update
+    monkeypatch.setattr(marker_detector.MarkerDetector, "update",
+                        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    _frame(p, 30, tape_at=_path(30))
+    assert p.marker_failed and "boom" in p.marker_error and p._marker_detector is None
+    r = check_markers(seen_frames=p.marker_seen_frames, points_frames=p.marker_points_frames,
+                      failed=p.marker_error)
+    assert r.status == "fail" and "boom" in r.detail
+    monkeypatch.setattr(marker_detector.MarkerDetector, "update", real)
+    for n in range(31, 40):                                       # still ticked: stays off, no retry per frame
+        _frame(p, n, tape_at=_path(n))
+    assert p.marker_failed and p._marker_detector is None
+    p.settings.marker_source = False                              # untick ...
+    _frame(p, 40, tape_at=_path(40))
+    p.settings.marker_source = True                               # ... tick (the app's _cb_marker_source)
+    p.reset_marker_stats()
+    assert not p.marker_failed and p.marker_error == ""
+    for n in range(41, 80):                                       # she dances again (a fresh detector proves
+        _frame(p, n, tape_at=_path(n - 41))                       # a tape that moves)
+    assert p._marker_detector is not None and p.marker_seen_frames > 0
+
+
+def test_a_gap_in_the_frames_forgets_the_tapes_not_the_lights():
+    """Review #1: STANDBY (frames go by unprocessed) -- the cluster tracks of before are stale (they would
+    prove whatever is born near them), the learned lights are not."""
+    p = _proc(True)
+    for n in range(60):
+        _frame(p, n, tape_at=_path(n), lamp=(420, 600))
+    det = p._marker_detector
+    assert det.last["proven"] == 1 and det.last["static_cells"] > 0
+    static = det.last["static_cells"]
+    _frame(p, 60 + 400, tape_at=_path(59))                         # RUN again 20 s later
+    assert det.last["proven"] == 0 and det.last["static_cells"] >= static - 2
+    _frame(p, 60 + 401, tape_at=_path(59))                         # consecutive again: no reset
+    assert det.n_tracks == 1
+    tid = det._tracks[0].tid
+    _frame(p, 60 + 401, tape_at=_path(59))                         # the same number (a paused playback): none
+    assert det.n_tracks == 1 and det._tracks[0].tid == tid
 
 
 def test_reset_output_forgets_the_tape():
@@ -247,6 +295,7 @@ def test_reset_output_forgets_the_tape():
 
 def test_readiness_row():
     assert check_markers(seen_frames=12, points_frames=500).status == "ok"
+    assert check_markers(seen_frames=12, points_frames=500, failed="RuntimeError: boom").status == "fail"
     assert check_markers(seen_frames=0, points_frames=0).status == "skip"
     assert check_markers(seen_frames=0, points_frames=99).status == "skip"
     r = check_markers(seen_frames=0, points_frames=100)
@@ -349,3 +398,57 @@ def test_the_static_map_follows_tonight_s_plate():
         sway = (420 + rng.uniform(-8, 8), 600 + rng.uniform(-8, 8))
         assert _frame(p, n, lamp=sway) == []
     assert p._marker_plate_seen is p._fg_detector.plate
+
+
+# ---------------------------------------------------------------------------
+# review #5: the same tape, bounded
+# ---------------------------------------------------------------------------
+
+def _tape_track(reach):
+    trk = DancerTracker()
+    trk.set_person_height(int(PH))
+    for f in range(30):
+        k, _c, b = _det(300 + 2 * f, 300)
+        trk.update([(k, MarkerConfidence(17, seen=20 + f, cluster=5, reach=reach), b)], frame_number=f)
+    return trk, trk.tracks[0].track_id
+
+
+def _jump(trk, tid, dx, reach, frame=30, cluster=5):
+    k, _c, b = _det(300 + 58 + dx, 300)
+    trk.update([(k, MarkerConfidence(17, seen=50, cluster=cluster, reach=reach), b)], frame_number=frame)
+    return [t for t in trk.tracks if t.track_id == tid][0]
+
+
+def test_the_same_tape_jumping_250_px_in_a_turn_is_still_taken():
+    reach = 1.5 * 250.0                                         # the pipeline's bound at scale 1
+    trk, tid = _tape_track(reach)
+    same = _jump(trk, tid, 250, reach)
+    assert same.time_since_update == 0 and len(trk.tracks) == 1
+
+
+def test_the_same_tape_far_beyond_a_turn_is_not_taken():
+    reach = 1.5 * 250.0
+    trk, tid = _tape_track(reach)
+    old = _jump(trk, tid, 600, reach)
+    assert old.time_since_update == 1 and len(trk.tracks) == 2
+
+
+def test_an_untagged_update_ends_the_tape_claim():
+    """A track fed by something else (YOLO without the tape, a cold blob) no longer carries the tape: the same
+    cluster id later is judged by the distance gate like any detection."""
+    from core.tracker import tag_marker
+    k, _c, b = _det(100, 100)
+    tr = DancerTrack(k, MarkerConfidence(17, cluster=5), b)
+    assert tr._marker_cluster == 5
+    tr.update(k, np.zeros(17), b)                               # a cold blob
+    assert tr._marker_cluster == -1
+    tr.update(k, tag_marker(np.full(17, 0.9), cluster=8, seen=3), b)
+    assert tr._marker_cluster == 8
+    tr.update(k, np.full(17, 0.9), b)                           # YOLO, no tape in its box
+    assert tr._marker_cluster == -1
+    reach = 1.5 * 250.0
+    trk, tid = _tape_track(reach)
+    k, _c, b = _det(300 + 58, 300)
+    trk.update([(k, np.zeros(17), b)], frame_number=30)        # a cold blob feeds it once
+    old = _jump(trk, tid, 200, reach, frame=31)
+    assert old._marker_cluster == -1 and old.time_since_update == 1 and len(trk.tracks) == 2

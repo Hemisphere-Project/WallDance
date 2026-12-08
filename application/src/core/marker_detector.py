@@ -77,7 +77,20 @@ class MarkerParams:
     online_alpha: float = 0.01      # EMA per frame: ~5 s of memory at 20 fps
     online_on: float = 0.30         # a cell lit this often turns static ...
     online_off: float = 0.10        # ... and is released below this
-    protect_px: float = 90.0        # disc around a proven cluster that is never learned
+    protect_px: float = 90.0        # disc around a proven cluster that is never learned ...
+    protect_frames: int = 800       # ... while it moved itself (prove_travel_px) within this many frames: 40 s at
+                                    # 20 fps -- a dancer holds still 10-30 s in the show, and the online map learns
+                                    # an unprotected light in ~36 frames (online_alpha 0.01 -> online_on 0.30).  A
+                                    # light proven by a merge with a dancer is learned this long after her last move.
+    birth_grace_frames: int = 40    # proven at birth near a live marker (another dancer, or a light lit beside her):
+                                    # protected this long only, unless it moves itself (2 s at 20 fps)
+    max_blobs: int = 400            # more tape-sized blobs than this (before the contrast test) is a flooded frame
+                                    # too (rain or glitter in the IR light): the cluster pass is O(n^2)
+    max_lit_px: int = 50000         # more lit points than this (detection scale, off the learned lights) is a
+                                    # flooded frame (glare, a flash, the camera blown out): no cluster, the online
+                                    # map only.  The nine 7/12 takes' worst: ~4200, on the WHOLE frame, lamps and
+                                    # trees included (the tape: a few blobs of 30-100 full px, ~10-25 points each):
+                                    # > 10x margin; the zone of 7/12 holds ~427 000 points: 50 000 = 12 %
 
 
 @dataclass
@@ -217,6 +230,10 @@ class OnlineStaticMap:
         hit = np.zeros((self.gh, self.gw), np.float32)
         if len(xs):
             hit[ys // self.cell, xs // self.cell] = 1.0
+        self.update_hits(hit, protect)
+
+    def update_hits(self, hit: np.ndarray, protect: Sequence[Tuple[float, float, float]] = ()) -> None:
+        """``hit``: float (gh, gw), 1 = the cell is lit this frame."""
         a = self.alpha
         if protect:
             keep = np.ones((self.gh, self.gw), bool)
@@ -256,6 +273,9 @@ class _CTrack:
     travel: float = 0.0
     proven: bool = False
     seen: int = 1                   # frames matched
+    moved_f: int = -(1 << 30)       # last frame it moved prove_travel_px from (ax, ay) by itself (re-anchored there)
+    ax: float = 0.0
+    ay: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +298,7 @@ class MarkerDetector:
         self._plate_key: Optional[tuple] = None
         self.online: Optional[OnlineStaticMap] = None
         self._tracks: List[_CTrack] = []
-        self._lost: List[Tuple[int, float, float, int]] = []   # (frame lost, x, y, seen) of proven tracks
+        self._lost: List[Tuple[int, float, float, int, int]] = []   # (frame lost, x, y, seen, moved_f): proven
         self._next_id = 1
         self.last: Dict[str, float] = {}            # per-call counters (diagnostics, readiness)
 
@@ -315,18 +335,23 @@ class MarkerDetector:
         """Discs (detection-scale px, zone-local) around proven clusters, alive or just lost."""
         s = float(self.p.step)
         r = self.p.protect_px / s
-        out = [((t.x - ox) / s, (t.y - oy) / s, r) for t in self._tracks if t.proven]
-        out += [((x - ox) / s, (y - oy) / s, r) for f, x, y, _n in self._lost
-                if self._frame - f <= self.p.inherit_frames]
+        f, keep = self._frame, self.p.protect_frames
+        out = [((t.x - ox) / s, (t.y - oy) / s, r) for t in self._tracks if t.proven and f - t.moved_f <= keep]
+        out += [((x - ox) / s, (y - oy) / s, r) for fl, x, y, _n, mf in self._lost
+                if f - fl <= self.p.inherit_frames and f - mf <= keep]
         return out
 
     # -- per frame -------------------------------------------------------------
     def reset(self) -> None:
         """Forget the cluster tracks and the online map (a new scene: ROI changed, project loaded)."""
-        self._tracks, self._lost = [], []
+        self.reset_tracks()
         self.online = None
         self._geom = None
         self._coarse = None
+
+    def reset_tracks(self) -> None:
+        """Forget the cluster tracks only, the learned lights kept (a gap in the frames: STANDBY, a stall)."""
+        self._tracks, self._lost = [], []
 
     def update(self, gray: np.ndarray, offset: Sequence[float] = (0, 0),
                frame_wh: Optional[Tuple[int, int]] = None) -> List[MarkerCluster]:
@@ -364,21 +389,57 @@ class MarkerDetector:
                 self.online.update(np.zeros(0, np.int64), np.zeros(0, np.int64), self._protect(ox, oy))
             self._step_tracks([])
             return []
-        pts = cv2.findNonZero(m).reshape(-1, 2)
+        learned = False
+        if p.max_lit_px > 0 and n_px > p.max_lit_px:
+            m = self._flood_check(m, ox, oy)
+            if m is None:                                 # flooded: no cluster this frame
+                self.last["flooded"] = 1
+                self._step_tracks([])
+                return []
+            learned = True                                # the online map took this frame from its cells
+        pts = cv2.findNonZero(m)
+        if pts is None:
+            self._step_tracks([])
+            return []
+        pts = pts.reshape(-1, 2)
         xs = pts[:, 0].astype(np.int64)
         ys = pts[:, 1].astype(np.int64)
-        if self.online is not None:
+        if self.online is not None and not learned:
             self.online.update(xs, ys, self._protect(ox, oy))
             live = ~self.online.lit_static(xs, ys)
             xs, ys = xs[live], ys[live]
             self.last["static_cells"] = self.online.n_cells
         blobs = self._blobs(h, xs, ys, ox, oy) if len(xs) else []
+        if blobs is None:
+            self.last["flooded"] = 1
+            self._step_tracks([])
+            return []
         self.last["blobs"] = len(blobs)
         clusters = [c for c in cluster_blobs(blobs, p.cluster_dx, p.cluster_dy) if c.area <= p.max_cluster_px]
         self._step_tracks(clusters)
         self.last["clusters"] = len(clusters)
         self.last["proven"] = sum(1 for c in clusters if c.proven)
         return clusters
+
+    def _flood_check(self, m: np.ndarray, ox: int, oy: int) -> Optional[np.ndarray]:
+        """A frame with more than ``max_lit_px`` lit points: the online map learns it from its cell grid (no
+        per-point work, the same cells a point-wise update hits).  Still more than ``max_lit_px`` off the learned
+        lights: flooded (glare, a flash, the camera blown out) -> None, no cluster this frame.  Else ``m`` without
+        the learned lights (a lasting flood, learned in ~36 frames: the frame is read again, cheaply)."""
+        om = self.online
+        if om is None:
+            return None
+        c = om.cell
+        hh, ww = m.shape
+        pad = np.zeros((om.gh * c, om.gw * c), np.uint8)
+        pad[:hh, :ww] = m
+        blocks = pad.reshape(om.gh, c, om.gw, c).transpose(0, 2, 1, 3)       # (gh, gw, c, c), a view of pad
+        om.update_hits((blocks.max(axis=(2, 3)) > 0).astype(np.float32), self._protect(ox, oy))
+        self.last["static_cells"] = om.n_cells
+        blocks[om.static] = 0                                                # the learned lights out
+        if int(np.count_nonzero(pad)) > self.p.max_lit_px:
+            return None
+        return np.ascontiguousarray(pad[:hh, :ww])
 
     def _blobs(self, h: np.ndarray, xs: np.ndarray, ys: np.ndarray, ox: int, oy: int) -> List[MarkerBlob]:
         p = self.p
@@ -387,11 +448,13 @@ class MarkerDetector:
         st = label_points(xs, ys, h[ys, xs], cell=max(1, p.join_cell), shape=h.shape, sat_level=p.sat_level)
         out: List[MarkerBlob] = []
         co = self._coarse
-        for i in range(len(st["area"])):
-            area = int(st["area"][i]) * a2
-            nsat = int(st["n_sat"][i]) * a2
-            if area < p.min_area_px or area > p.max_blob_px or nsat < p.min_sat_px:
-                continue
+        areas, nsats = st["area"] * a2, st["n_sat"] * a2
+        cand = np.nonzero((areas >= p.min_area_px) & (areas <= p.max_blob_px) & (nsats >= p.min_sat_px))[0]
+        if p.max_blobs > 0 and len(cand) > p.max_blobs:
+            return None                                   # glitter, not a costume: the frame is flooded
+        for i in cand:
+            area = int(areas[i])
+            nsat = int(nsats[i])
             cx, cy = float(st["cx"][i]), float(st["cy"][i])
             mean = float(st["sw"][i]) / max(1, int(st["area"][i]))
             bg = 0.0
@@ -430,6 +493,8 @@ class MarkerDetector:
             t.seen += 1
             t.travel = max(t.travel, math.hypot(c.x - t.bx, c.y - t.by))
             t.proven = t.proven or t.travel >= p.prove_travel_px
+            if math.hypot(c.x - t.ax, c.y - t.ay) >= p.prove_travel_px:
+                t.moved_f, t.ax, t.ay = f, c.x, c.y       # it moved by itself: protected from the online map
             c.track, c.proven, c.seen = t.tid, t.proven, t.seen
         # the same tape jumped: a proven track seen last frame and left unmatched, a cluster left unmatched
         # within ``inherit_px`` (a turn shows another piece of tape: the centroid moves 100-200 px at once)
@@ -449,19 +514,29 @@ class MarkerDetector:
             c_used.add(ci)
             t, c = self._tracks[ti], clusters[ci]
             t.x, t.y, t.last = c.x, c.y, f
+            t.ax, t.ay = c.x, c.y                         # the jump is not a move of its own: moved_f kept
             t.seen += 1
             c.track, c.proven, c.seen = t.tid, True, t.seen
         # proven anchors for inheritance: proven tracks (alive) + proven tracks lost recently
         self._lost = [a for a in self._lost if f - a[0] <= p.inherit_frames]
-        anchors = ([(t.x, t.y, t.seen) for t in self._tracks if t.proven]
-                   + [(x, y, n) for _, x, y, n in self._lost])
+        # (x, y, seen, moved_f, its tape unseen this frame: lost, or alive and left unmatched)
+        anchors = ([(t.x, t.y, t.seen, t.moved_f, t.last < f) for t in self._tracks if t.proven]
+                   + [(x, y, n, mf, True) for _, x, y, n, mf in self._lost])
         for ci, c in enumerate(clusters):
             if ci in c_used:
                 continue
-            near = [n for ax, ay, n in anchors if math.hypot(c.x - ax, c.y - ay) <= p.inherit_px]
+            near = [(math.hypot(c.x - a[0], c.y - a[1]), a) for a in anchors]
+            near = [(d, a) for d, a in near if d <= p.inherit_px]
             proven = bool(near)
+            moved_f = -(1 << 30)
+            if near:
+                _d, a = min(near, key=lambda z: z[0])
+                # born near a tape that is not seen this frame: that tape back (a turn, an occlusion) -- its own
+                # history.  Beside a tape seen this frame (another dancer, or a light lit beside her): a short
+                # grace, then it must move by itself to stay out of the online map
+                moved_f = a[3] if a[4] else f - p.protect_frames + p.birth_grace_frames
             t = _CTrack(tid=self._next_id, x=c.x, y=c.y, bx=c.x, by=c.y, last=f, proven=proven,
-                        seen=max(near) if near else 1)
+                        seen=max(a[2] for _d, a in near) if near else 1, moved_f=moved_f, ax=c.x, ay=c.y)
             self._next_id += 1
             self._tracks.append(t)
             c.track, c.proven, c.seen = t.tid, proven, t.seen
@@ -469,7 +544,7 @@ class MarkerDetector:
         for t in self._tracks:
             if f - t.last > p.max_gap:
                 if t.proven:
-                    self._lost.append((t.last, t.x, t.y, t.seen))
+                    self._lost.append((t.last, t.x, t.y, t.seen, t.moved_f))
             else:
                 keep.append(t)
         self._tracks = keep

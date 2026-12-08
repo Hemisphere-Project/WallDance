@@ -530,6 +530,8 @@ class FrameProcessor:
         self._marker_plate_seen = None       # identity of the plate the detector holds
         self._marker_failed = False
         self._marker_was_on = False          # the key on the previous frame: an off -> on edge starts afresh
+        self._marker_last_frame = None       # (frame number, monotonic s) of the last frame it read: a gap -> afresh
+        self.marker_error = ""               # why it stopped (readiness row), "" while it runs
         self.marker_seen_frames = 0          # frames with a marker detection since the key went on
         self.marker_points_frames = 0        # frames with points out while the key is on
         self.marker_last: List[tuple] = []   # this frame's marker detections: (x, y) original px
@@ -1269,11 +1271,32 @@ class FrameProcessor:
         self._marker_plate = plate
 
     def reset_marker_stats(self) -> None:
+        """The key turned on (the tick box, a project load): counters from zero, and a source a failure had
+        stopped is tried again (a fresh detector, built on the processing thread)."""
         self.marker_seen_frames = 0
         self.marker_points_frames = 0
+        self._marker_failed = False
+        self.marker_error = ""
+
+    @property
+    def marker_failed(self) -> bool:
+        return bool(self._marker_failed)
+
+    def _marker_gap(self, frame_number) -> bool:
+        """A gap since the last frame the source read (STANDBY, a stall, a seek): > 20 frame numbers (1 s at 20
+        fps), a number going back, or > 1 s on the clock when there is no number.  The same number again (a
+        paused playback) is no gap."""
+        now = time.monotonic()
+        last, self._marker_last_frame = self._marker_last_frame, (frame_number, now)
+        if last is None:
+            return False
+        lf, lt = last
+        if frame_number is not None and lf is not None:
+            return not (0 <= int(frame_number) - int(lf) <= 20)
+        return now - lt > 1.0
 
     def _marker_detections(self, detections, space: _TrackerSpace, original_w: int, original_h: int,
-                           timing: Dict[str, float]) -> list:
+                           timing: Dict[str, float], frame_number=None) -> list:
         """This frame's marker detections in tracker space: (keypoints (17, 2) all at the centroid,
         ``MarkerConfidence`` zeros + the tape's cluster id and matched frames, body-sized bbox [x, y, w, h])
         per proven tape cluster (core/marker_detector.py) of the raw ROI gray.  A cluster inside a YOLO box
@@ -1298,6 +1321,12 @@ class FrameProcessor:
                 # stale -- start afresh (here, on the processing thread, never from the GUI's)
                 det.reset()
                 print("[Markers] marker source on")
+            elif self._marker_gap(frame_number):
+                # frames went by unread (STANDBY, a stall): the tapes it tracked are stale, the lights it
+                # learned are not
+                det.reset_tracks()
+            if not self._marker_was_on:
+                self._marker_last_frame = (frame_number, time.monotonic())
             self._marker_was_on = True
             fgd = self._fg_detector if self._fg_detector is not None else self._ensure_plate()
             plate = getattr(fgd, "plate", None) if fgd is not None else self._marker_plate
@@ -1310,7 +1339,9 @@ class FrameProcessor:
             clusters = det.update(gray, (ox, oy), (original_w, original_h))
         except Exception as exc:  # noqa: BLE001 - never stop the show
             self._marker_failed = True
-            print(f"[Markers] marker source failed, off for this session ({type(exc).__name__}: {exc})")
+            self._marker_detector = None          # untick + tick builds a fresh one
+            self.marker_error = f"{type(exc).__name__}: {exc}"
+            print(f"[Markers] marker source failed, off until the tick box is ticked again ({self.marker_error})")
             return []
         s, px, py = float(space.scale), float(space.pad_x), float(space.pad_y)
         off_x = 0.0 if space.roi_local else float(space.roi_x)
@@ -1321,6 +1352,7 @@ class FrameProcessor:
             boxes.append((bx - 0.125 * bw, by - 0.125 * bh, bx + 1.125 * bw, by + 1.125 * bh))
         out = []
         p = det.p
+        reach = 1.5 * float(p.inherit_px) * s      # the tracker takes the same tape this far (a turn: <= inherit_px)
         for c in clusters:
             if not c.proven:
                 continue
@@ -1334,12 +1366,12 @@ class FrameProcessor:
                             + (boxes[j][1] + boxes[j][3] - 2 * cy) ** 2)
                     k, cf, b = detections[i]
                     if not isinstance(cf, MarkerTag) or cf.seen < c.seen:
-                        detections[i] = (k, tag_marker(cf, c.track, c.seen), b)
+                        detections[i] = (k, tag_marker(cf, c.track, c.seen, reach), b)
                 continue
             _bx, _by, bw, bh = c.box(p.box_w, p.box_h)
             w, h = bw * s, bh * s
             out.append((np.full((17, 2), (cx, cy), dtype=np.float64),
-                        MarkerConfidence(17, seen=c.seen, cluster=c.track),
+                        MarkerConfidence(17, seen=c.seen, cluster=c.track, reach=reach),
                         np.array([cx - w / 2.0, cy - h / 2.0, w, h], dtype=np.float64)))
             self.marker_last.append((float(c.x), float(c.y)))
         if any(c.proven for c in clusters):
@@ -1462,7 +1494,7 @@ class FrameProcessor:
         # judge YOLO boxes).  Key off: nothing is called, the list is untouched.
         if self.settings.marker_source:
             detections = detections + self._marker_detections(detections, space, original_w, original_h,
-                                                               timing)
+                                                               timing, frame_number)
         else:
             self._marker_was_on = False
 

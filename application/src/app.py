@@ -2652,7 +2652,9 @@ class WallDanceApp:
         if self.settings.marker_source:                # #t-076: a row only while the key is on
             from core.ops_monitor import check_markers
             results.append(check_markers(seen_frames=int(self.processor.marker_seen_frames),
-                                         points_frames=int(self.processor.marker_points_frames)))
+                                         points_frames=int(self.processor.marker_points_frames),
+                                         failed=(str(getattr(self.processor, "marker_error", "") or "error")
+                                                 if getattr(self.processor, "marker_failed", False) else "")))
         try:
             _roi_w, _roi_h = self.roi.state.stored_roi()[2:4]
         except Exception:

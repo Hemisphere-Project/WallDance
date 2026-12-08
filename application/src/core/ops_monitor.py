@@ -350,12 +350,17 @@ MARKERS_WARN_POINTS_FRAMES = 100     # ~5 s of points out with no tape seen: the
 
 
 def check_markers(*, seen_frames: int, points_frames: int,
-                  warn_points_frames: int = MARKERS_WARN_POINTS_FRAMES) -> CheckResult:
+                  warn_points_frames: int = MARKERS_WARN_POINTS_FRAMES, failed: str = "") -> CheckResult:
     """#t-076: the marker source (project key ``marker_source``; the row exists only while it is on).
     ``seen_frames``: frames the costume's tape was seen since the key went on; ``points_frames``: frames
     points went out meanwhile.  Tape seen: ok.  Nothing seen and nothing out (an empty wall, STANDBY): not
     checked.  Points out for ``warn_points_frames`` frames and never the tape: warn -- the dancers are
-    followed without it (another costume, the tape hidden or off the lit band)."""
+    followed without it (another costume, the tape hidden or off the lit band).  ``failed``: the error that
+    stopped it (the pipeline's ``marker_error``): fail, whatever it saw before."""
+    if failed:
+        return CheckResult("markers", "fail",
+                           f"stopped after an error ({failed}) - the dancers are followed without it; "
+                           "untick and tick Markers to retry")
     if seen_frames > 0:
         return CheckResult("markers", "ok", f"on, costume tape seen ({seen_frames} frames)")
     if points_frames >= warn_points_frames:

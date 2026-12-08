@@ -229,3 +229,115 @@ def test_leaf_flicker_specks_are_not_tape():
             y, x = rng.integers(10, H - 10), rng.integers(10, W - 10)
             g[y:y + 3, x:x + 3] = 255
         assert det.update(g, (OX, OY), FRAME) == []
+
+
+# ---------------------------------------------------------------------------
+# review 08/12: a light is never kept by a dancer's protection; a still dancer always is; floods
+# ---------------------------------------------------------------------------
+
+def test_a_dancer_still_for_30_s_stays_a_marker():
+    det = MarkerDetector()
+    for i in range(30):                                 # she arrives, dancing
+        det.update(tape(facade(seed=i), 200 + 5 * i, 600), (OX, OY), FRAME)
+    x = 200 + 5 * 29
+    for i in range(30 * FPS):                           # then holds still 30 s
+        cl = det.update(tape(facade(seed=2000 + i), x, 600), (OX, OY), FRAME)
+        pr = proven(cl)
+        assert len(pr) == 1 and abs(pr[0].x - x) < 2, i
+    assert det.last["static_cells"] == 0
+    assert det.p.protect_frames >= 30 * FPS + 100        # the 30 s hold sits inside the protection, with margin
+
+
+def _sway(i, x0=250, y0=600):
+    return x0 + 8 * math.sin(i / 5), y0 + 6 * math.cos(i / 7)
+
+
+def test_a_lamp_lit_beside_a_moving_dancer_is_learned_not_followed():
+    """A light switched on 150 px from a dancer is born « proven » (near a marker) -- it used to keep that for
+    good, shielded from the online map by its own protection.  Now: a short grace, then it is learned."""
+    det = MarkerDetector()
+    lamp = (400, 600)
+    lamp_proven = []
+    for i in range(400):
+        g = facade(seed=i)
+        tape(g, *_sway(i))
+        if i >= 60:
+            tape(g, *lamp, pieces=((0, 0),), diameter=12.0)
+        cl = det.update(g, (OX, OY), FRAME)
+        on_lamp = [c for c in proven(cl) if math.hypot(c.x - lamp[0], c.y - lamp[1]) < 15]
+        lamp_proven.append(bool(on_lamp))
+        if i >= 20:
+            assert any(math.hypot(c.x - _sway(i)[0], c.y - _sway(i)[1]) < 15 for c in proven(cl)), i
+    last = max(i for i, v in enumerate(lamp_proven) if v)
+    assert last - 60 <= det.p.birth_grace_frames + 60    # grace + ~36 frames to learn + the track's max_gap
+    assert not any(lamp_proven[300:])
+    assert det.last["static_cells"] > 0
+
+
+def test_a_lamp_merged_with_a_dancer_lets_go_after_the_protection():
+    """Ticked on with a lamp 60 px from her (a fresh map: nothing learned): her tape and the lamp are one
+    cluster.  When she leaves, the lamp may keep the cluster's track -- it is released once the protection of
+    her last move runs out (protect_frames, short here) and the map learns it."""
+    det = MarkerDetector(MarkerParams(protect_frames=120))
+    lamp = (310, 630)
+    lamp_proven = []
+    for i in range(700):
+        g = facade(seed=i)
+        if i < 200:
+            x, y = _sway(i)
+            g = tape(g, x, y, pieces=((-12, 0), (0, 4), (12, 0)), diameter=12.0)
+        tape(g, *lamp, pieces=((0, 0),), diameter=8.0)
+        cl = det.update(g, (OX, OY), FRAME)
+        lamp_proven.append(any(math.hypot(c.x - lamp[0], c.y - lamp[1]) < 20 for c in proven(cl)))
+    assert not any(lamp_proven[200 + 120 + 60:])
+
+
+def test_reset_tracks_keeps_the_learned_lights():
+    det = MarkerDetector()
+    for i in range(80):
+        det.update(tape(facade(seed=i), 200, 300, pieces=((0, 0),), diameter=12.0), (OX, OY), FRAME)
+    n = det.online.n_cells
+    assert n > 0
+    det.reset_tracks()
+    assert det.n_tracks == 0 and det.online.n_cells == n
+    assert det.update(tape(facade(seed=99), 200, 300, pieces=((0, 0),), diameter=12.0), (OX, OY), FRAME) == []
+
+
+def test_a_flooded_frame_gives_nothing_and_stays_cheap():
+    det = MarkerDetector()
+    assert det.p.max_lit_px > 0
+    for i in range(30):                                 # a dancer, then the camera blinded for 1 s
+        det.update(tape(facade(seed=i), 200 + 5 * i, 600), (OX, OY), FRAME)
+    sat = np.full((H, W), 255, np.uint8)
+    t0 = time.perf_counter()
+    for i in range(20):
+        assert det.update(sat, (OX, OY), FRAME) == []
+    assert (time.perf_counter() - t0) / 20 < 0.03       # loose: a few ms a frame (was ~100 ms before the cap)
+    assert det.last.get("flooded") == 1
+    for i in range(60):                                 # the flood is over: the tape comes back
+        cl = det.update(tape(facade(seed=500 + i), 400 + 5 * i, 600), (OX, OY), FRAME)
+    assert len(proven(cl)) == 1
+
+
+def test_a_lasting_glare_is_learned_and_the_tape_beside_it_read():
+    det = MarkerDetector()
+    for i in range(120):
+        g = facade(seed=i)
+        g[:, : W // 2] = 255                            # half the zone blown out, for good
+        cl = det.update(tape(g, OX + W // 2 + 120 + i, 600), (OX, OY), FRAME)
+    assert len(proven(cl)) == 1 and det.last.get("flooded") is None
+
+
+def test_glitter_is_a_flooded_frame_not_a_slow_one():
+    """Hundreds of tape-sized sparks (rain or glitter in the IR light): the cluster pass is O(n^2) -- the frame
+    gives nothing, quickly."""
+    det = MarkerDetector()
+    g = facade()
+    for y in range(20, H - 20, 30):
+        for x in range(20, W - 20, 30):
+            g[y:y + 8, x:x + 8] = 255
+    t0 = time.perf_counter()
+    for _ in range(10):
+        assert det.update(g, (OX, OY), FRAME) == []
+    assert (time.perf_counter() - t0) / 10 < 0.03
+    assert det.last.get("flooded") == 1
