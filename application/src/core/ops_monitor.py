@@ -1539,9 +1539,14 @@ def _rank(name: str) -> int:
     return HEALTH_PRIORITY.index(name) if name in HEALTH_PRIORITY else len(HEALTH_PRIORITY)
 
 
+SETUP_ROWS = ("enhancement", "ROI", "plate exposure")    # H3's setup rows (in the line when they fail)
+
+
 def health_line(rows) -> HealthLineState:
     """The worst row wins (``worst_status``); between rows of that state, ``HEALTH_PRIORITY`` picks.  Green
-    only when every row is ok: a row not checked is never green, no rows is not checked."""
+    only when every row is ok: a row not checked is never green, no rows is not checked.  A setup row
+    (``SETUP_ROWS``) names the line only while no row ranked before it warns or fails: that row names it, the
+    line keeps the worst state (7/12: the red enhancement row hid « camera stalls » all evening)."""
     rows = list(rows)
     state = worst_status(r.status for r in rows)
     if not rows:
@@ -1552,6 +1557,10 @@ def health_line(rows) -> HealthLineState:
         return HealthLineState("ok", f"OK - all {len(rows)} checks fine ({shown})", rows=rows)
     worst = [r for r in rows if r.status == state] or [r for r in rows if r.status not in _STATUS_ORDER]
     top = min(worst, key=lambda r: (not isinstance(r, CauseResult), _rank(r.name)))   # H4: a cause first
+    if top.name in SETUP_ROWS:
+        live = [r for r in rows if r.status in ("warn", "fail") and _rank(r.name) < min(map(_rank, SETUP_ROWS))]
+        top = min(live, key=lambda r: (-_STATUS_ORDER[r.status], not isinstance(r, CauseResult), _rank(r.name)),
+                  default=top)
     others = [r.name for r in sorted(rows, key=lambda r: (-_STATUS_ORDER.get(r.status, 3), _rank(r.name)))
               if r is not top and r.status != "ok"]
     more = f"   (+{len(others)}: {', '.join(others[:3])}{', ...' if len(others) > 3 else ''})" if others else ""

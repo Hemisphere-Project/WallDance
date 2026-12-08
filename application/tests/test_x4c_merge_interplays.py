@@ -280,7 +280,9 @@ def test_the_empty_wall_check_with_the_enhancement_on_still_gives_the_card_its_v
     x2b._calibrate(r)
     syncs = [e.value for e in r.events if isinstance(e, r.api.ControlSync) and e.name == "enhance"]
     assert syncs[:1] == [True]                         # X4: ON while the check tests its settings
-    assert r.app.settings.enhance_enabled is (off_by != "hand")   # by hand: off again; the step's none: stays on
+    w = r.flows._wall_result                           # the check chose a setting that changes the picture: it
+    assert w is not None and w.person is None and abs(w.gamma - 1.0) > 1e-3     # stays on, by hand too (7/12)
+    assert r.app.settings.enhance_enabled is True
     cards = x2b._every_card_has_one_line(r)
     (line,) = x2b._light_lines(cards[-1])
     assert line == x2b._row_line(r) and line.startswith("Wall light: RED - ")

@@ -1301,9 +1301,11 @@ class CalibrationFlows:
 
     def _dancer_wall_start(self) -> None:
         """Calibrate's empty-wall check tests enhancement settings, so it runs with the enhancement ON (off, each rung
-        is the same picture and the first one passes).  Off by hand: off again when the check ends.  Off by the
-        dancer step's choice of none: that choice stood on the old ceiling -- it stays on at the new one and the
-        next dancer step decides again (a cancelled Calibrate puts it back: A6's snapshot)."""
+        is the same picture and the first one passes).  Off by hand: off again when the check ends, unless the
+        check leaves a setting that changes the picture -- then it stays on (7/12: off, the readiness row was red
+        all evening).  Off by the dancer step's choice of none: that choice stood on the old ceiling -- it stays on
+        at the new one and the next dancer step decides again (a cancelled Calibrate puts it back: A6's
+        snapshot)."""
         self._wall_enh = None
         if getattr(self.settings, "enhance_enabled", True):
             return
@@ -1323,6 +1325,13 @@ class CalibrationFlows:
             self._dancer_none_chosen()
             print("[EmptyWall] the enhancement stays on at the check's setting: the dancer step decides again")
             return
+        if found:                                  # the readiness row's own test (ops_monitor.check_enhancement)
+            g, c = float(chk.result.gamma), float(chk.result.clahe)
+            lite = bool(getattr(self.settings, "enhance_lite", False))
+            if abs(g - 1.0) > 1e-3 or (not lite and c > 1.0):
+                print(f"[EmptyWall] the enhancement stays on: Calibrate chose gamma {g:.2f} / CLAHE {c:.1f}, which "
+                      "changes the picture (it was off by hand)")
+                return
         self._dancer_set_enabled(False)
 
     # ------------------------------------------------------------------

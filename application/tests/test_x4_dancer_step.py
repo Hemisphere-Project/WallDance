@@ -713,16 +713,68 @@ def test_the_empty_wall_check_runs_with_the_enhancement_on_and_puts_a_hand_off_b
     flows, proc, settings = _flows(_helps, enabled=False)
     _calibrate_flows(flows)
     flows._pre_enhancement = None
+    flows.enhancer = _Enhancer(1.0, 1.0)                                # the check leaves a neutral setting
     flows._snapshot = flows._take_snapshot()
     assert flows._start_wall_check() and settings.enhance_enabled is True
     _run_wall_check(flows)
-    assert settings.enhance_enabled is False                            # off by hand: off again
+    assert (flows._wall_result.gamma, flows._wall_result.clahe) == (1.0, 1.0)
+    assert settings.enhance_enabled is False                            # off by hand, neutral: off again
     flows._snapshot = flows._take_snapshot()
     flows.calibration_state["dancer_step"] = {"enh": "none", "epoch": 3.0}
     assert flows._start_wall_check() and settings.enhance_enabled is True
     flows._end_wall_check(cancelled=True)
     flows._restore_snapshot()
     assert settings.enhance_enabled is False                            # a cancelled Calibrate puts it back
+
+
+def test_a_hand_off_stays_on_when_the_check_chose_a_setting_that_changes_the_picture(capsys):
+    """7/12: a project copied from one with the enhancement off by hand ended Calibrate OFF although the check chose
+    a gamma / CLAHE that changes the picture -- the readiness row red all evening.  Now it stays on and says so; a
+    check stopped by a person, or a cancelled Calibrate, still puts it back (A6)."""
+    from core.ops_monitor import check_enhancement
+    flows, proc, settings = _flows(_helps, enabled=False)              # the enhancer at 0.8 / 1.0: it changes
+    _calibrate_flows(flows)
+    flows._pre_enhancement = None
+    flows._snapshot = flows._take_snapshot()
+    assert flows._start_wall_check() and settings.enhance_enabled is True
+    _run_wall_check(flows)
+    r = flows._wall_result
+    assert (r.gamma, r.clahe) == (0.8, 1.0) and r.person is None
+    assert settings.enhance_enabled is True
+    assert ("[EmptyWall] the enhancement stays on: Calibrate chose gamma 0.80 / CLAHE 1.0, which changes the "
+            "picture (it was off by hand)") in capsys.readouterr().out
+    row = check_enhancement(enabled=settings.enhance_enabled, gamma=flows.enhancer.gamma,
+                            clahe=flows.enhancer.clahe_clip, calibrated="2026-12-12 19:40")
+    assert row.status == "ok"                                           # the readiness row is not red
+    for end in ("cancelled", "a person"):
+        settings.enhance_enabled = False
+        flows._snapshot = flows._take_snapshot()
+        assert flows._start_wall_check() and settings.enhance_enabled is True
+        if end == "cancelled":
+            flows._end_wall_check(cancelled=True)
+            flows._restore_snapshot()
+        else:
+            _run_wall_check(flows, ghost=lambda g, c: 0.9)              # someone on the wall: Calibrate stops
+            assert flows._wall_check is None and flows.last_stop.startswith("Someone is in view")
+        assert settings.enhance_enabled is False, end
+
+
+@pytest.mark.parametrize("gamma,clahe,lite", [(1.0, 1.0, False), (1.0, 0.5, False), (1.0, 2.5, False),
+                                              (1.0, 2.5, True), (0.8, 1.0, False), (1.21, 2.5, True),
+                                              (1.0005, 1.0, False), (1.002, 1.0, False)])
+def test_a_hand_off_stays_on_exactly_when_off_would_turn_the_readiness_row_red(gamma, clahe, lite):
+    from core.ops_monitor import check_enhancement
+    flows, _proc, settings = _flows(_helps, enabled=True)               # ON: the check turned it on
+    settings.enhance_lite = lite
+    done = SimpleNamespace(result=SimpleNamespace(gamma=gamma, clahe=clahe, person=None))
+    flows._wall_enh = "hand"
+    flows._dancer_wall_end(done, cancelled=False)
+    red = check_enhancement(enabled=False, gamma=gamma, clahe=clahe, lite=lite, calibrated="2026-12-07 20:10")
+    assert settings.enhance_enabled is (red.status == "fail")
+    flows._wall_enh = "hand"
+    settings.enhance_enabled = True
+    flows._dancer_wall_end(done, cancelled=True)                        # cancelled: off again, whatever it chose
+    assert settings.enhance_enabled is False
 
 
 def test_a_project_switch_drops_the_step_and_its_card_putting_nothing_back():
