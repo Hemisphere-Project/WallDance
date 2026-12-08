@@ -25,6 +25,45 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
+## Séance des 7 et 8 décembre 2026 — la répétition, les gels de la caméra, la check-list du 12/12 <!-- src: hub log 2026-12-08 ; hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+En bref : la répétition du 7 décembre montre que les gels venaient du lien de la caméra, et que la bande réfléchissante du costume est le signal le plus fort de l'image. Le lendemain, la limite de débit corrige les gels ; les vidéos de la répétition, rejouées, fixent les réglages du 12/12. <!-- src: hub log 2026-12-08 -->
+
+### Où on en était
+
+- Le montage de répétition tournait dans la copie de test du portable. Le 7 décembre, de 18 h 10 à 20 h 35, première répétition avec une danseuse sur la façade. <!-- src: hub log 2026-12-08 -->
+
+### Ce qu'on a observé
+
+- **Les gels** : 994 arrêts de la caméra en 2 h 25, de 1,67 s chacun. Elle tournait à son propre débit, 162 MB/s ; la limite de 124 MB/s mesurée au banc n'était pas appliquée. <!-- src: hub log 2026-12-08 -->
+- **La danseuse mesure 60 à 90 px** à l'image, en costume ample. Le détecteur de corps l'a vue sur 2 à 12 % des images ; le suivi par le mouvement a porté le point. <!-- src: hub log 2026-12-08 -->
+- **La bande réfléchissante du costume** est saturée sous le projecteur IR : c'est le signal le plus fort de l'image. <!-- src: hub log 2026-12-08 -->
+- **Les réglages du soir** : la zone du 8 octobre, aux deux tiers de ciel, d'où l'exposition et le gain au maximum. La taille restée à 150, pour environ 70. <!-- src: hub log 2026-12-08 -->
+- L'amélioration d'image était coupée : sa ligne rouge a tenu le bandeau d'état rouge toute la soirée et caché `camera stalls`. TouchDesigner n'écoutait pas avant 19 h 22 environ. <!-- src: hub log 2026-12-08 ; hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+### Ce qu'on a fait
+
+- **La limite de 124 MB/s** est sauvegardée dans les 18 projets du portable, et devient la valeur par défaut de la copie de test. Tests verts sur le portable et sur le banc. <!-- src: hub log 2026-12-08 -->
+- **Les six vidéos avec danseuse, rejouées**, un seul changement à la fois. Pour chacune : le point sur elle une fois trouvé, puis le plus long trou. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - réglages du 7 décembre : 97,2 %, 143 images (environ 10 s). <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - même zone, plus `Use it` (1920 × 1056) : 99,0 %, 41 images (environ 3 s). <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - amélioration d'image allumée : sans effet sur le point. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - `Max dancers` à 2 avec une seule danseuse : aucun point en trop. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - taille à 75 px : jusqu'à 53 s sans point. Zone retracée sur la seule façade : pas mieux. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+- **Les réglages du 12/12** : le projet et la zone du 7 décembre, `Use it`, l'amélioration d'image allumée et sauvegardée dans le projet, pas de calibrage danseur. <!-- src: hub log 2026-12-08 -->
+- **La check-list du 12/12**, sur ce site, dans l'ordre des onglets de l'écran. <!-- src: hub log 2026-12-08 -->
+
+### Ce que ça apporte
+
+- Les gels du 7 décembre ont leur cause et leur réglage, sauvegardé dans chaque projet du portable. <!-- src: hub log 2026-12-08 -->
+- Le bandeau d'état peut de nouveau montrer `camera stalls`, la seule ligne à surveiller en jeu. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+### Limites et ce qui reste
+
+- Les vidéos rejouées mesurent le point par rapport à la bande réfléchissante, pas au corps entier.
+- `Use it` coûte 51,5 ms par image, mesurées le 26 novembre à côté de TouchDesigner. Le patch du 12/12 peut peser plus : `FPS:` rouge, et on relance sans sauvegarder. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+- En cours : un détecteur de la bande réfléchissante. Il ne sera installé avant le 12/12 que s'il passe ses épreuves et que Thomas le décide. <!-- src: hub log 2026-12-08 -->
+
 ## Séance du 28 au 30 novembre 2026 — le conseil et son bouton, l'image ajustée à la zone, les mesures sur le portable <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->
 
 En bref : l'essai automatique devient un conseil, puis reçoit un bouton pour l'appliquer, gardé pour un soir de représentation. Le détecteur reçoit une image à la forme de la zone. Le 30 novembre, le portable enfin libre, tout est mesuré à côté de TouchDesigner : tout tient le minimum de 15 images par seconde. <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->

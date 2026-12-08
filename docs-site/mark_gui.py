@@ -25,7 +25,7 @@ LABELS = {
     "Apply", "Apply …", "Apply x @ 1920 x 1056", "Dismiss", "Cancel swipe",
     "LIVE", "LIVE (camera)", "REC", "IMPORT", "ISSUE",
     "Launch", "New", "Create", "Cancel", "Rename", "Delete",
-    "Edit", "Clear all", "Reset", "Capture empty wall", "Rebuild TRT", "Build TensorRT (5-10 min)", "Use PyTorch",
+    "Use it", "Edit", "Clear all", "Reset", "Capture empty wall", "Rebuild TRT", "Build TensorRT (5-10 min)", "Use PyTorch",
     "Enable", "Mirror", "Rotate", "J'ai lu", "Keep local version", "Phone Monitor", "Phone monitor",
     # checkboxes
     "Enable OSC", "Enable ROI", "Use empty wall", "Allow remote control during RUN",

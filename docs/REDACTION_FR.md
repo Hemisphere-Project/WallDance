@@ -15,6 +15,7 @@ every document at once.
 | Document | Its job | It does NOT |
 |---|---|---|
 | **La fiche** | the checklist at the régie: start, calage ①–⑤, one action per orange/red message, the fallback | explain |
+| **La check-list du 12/12** (`CHECKLIST_1212_FR.md`) | that evening's steps on that wall, in the order of the screen's tabs | explain, restate the fiche's messages (it links to §3) |
 | **Le guide** | a quick way into the interface: what each zone is, the calage, en jeu, entre deux pièces, the fallback | list every message, explain internals, tell history |
 | **Les messages** (`MESSAGES_FR.md`) | THE reference of every message the app can show: cause, action en jeu / entre deux pièces — looked up, not read | explain procedures (it links to the guide) |
 | **Le livret *Situations*** | each case seen on the façade: the screen, the cause, the fix, the screen fixed | restate a procedure: it links to the guide's |
