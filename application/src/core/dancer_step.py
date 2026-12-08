@@ -59,6 +59,12 @@ PRESENT_MIN_SHARE = 0.25     # her presence: a person seen in at least this shar
 TWO_MIN_SHARE = 0.30         # two people: two persons apart in at least this share of the frames
 PAIR_MIN = 10                # box/group pairs needed to put a group alone in box units (else taken as it is)
 PAIR_RANGE = (0.6, 1.7)      # a box/group ratio outside this is not one body seen twice (a split or a merged group)
+FG_REF_SHARE = 0.5           # the detector misses her (fewer than PAIR_MIN boxes): her foreground alone measures her
+FG_REF_SPREAD = 0.3          # when ONE whole group (not cut by the analysed area's border) is there in at least this
+                             # share of the frames and its height holds within this IQR / median (walldance#t-077:
+                             # 7/12 facade, 0-16 % boxes, one group on her in 100 % of the frames, spread 0.03-0.15)
+FG_REF_MOVE = 0.25           # ... and when that group moves: its centre spans (p10-p90, x or y) at least this x its
+                             # height (7/12: 0.4-4.7; a still difference from the plate, a lamp, stays where it is)
 BODY_RANGE = (0.4, 2.0)      # a group alone counts as someone when its height (box units) is within this x the
                              # median box height of the window (the detector's own size gate is 0.3-2.5 x): a
                              # broad difference from the plate (a plate of another exposure, light) is no body
@@ -147,6 +153,7 @@ class Person:
     box: Optional[Box] = None
     group: Optional[Rect] = None
     glare: Optional[float] = None        # share of her body box that is belt glare; None: not measured
+    cut: bool = False                    # a group alone touching the analysed area's border: part of her may be out
 
     @property
     def body(self) -> Rect:
@@ -274,6 +281,39 @@ def glare_share(gray: Optional[np.ndarray], body: Rect) -> Optional[float]:
     return float(np.count_nonzero(glare)) / float(max(1, sub.size))
 
 
+def _cut(fg, r: Rect) -> bool:
+    """A group touching the border of the analysed area (the foreground mask, original px): part of the body may
+    lie outside it (08/10 mur2 4: she hangs at the top edge, a 30 px sliver), so its height is no measure."""
+    m = getattr(fg, "mask", None)
+    if m is None:
+        return False
+    ds = float(getattr(fg, "ds", 4) or 4)
+    x0, y0 = float(fg.x0), float(fg.y0)
+    x1, y1 = x0 + m.shape[1] * ds, y0 + m.shape[0] * ds
+    return r[0] <= x0 + ds or r[1] <= y0 + ds or r[2] >= x1 - ds or r[3] >= y1 - ds
+
+
+def fg_ref(rows: Sequence[Sequence[Person]], k: float = 1.0, share: float = FG_REF_SHARE,
+           spread: float = FG_REF_SPREAD) -> Optional[float]:
+    """Her height (box units) from her foreground alone, for a dancer the detector misses: the frames where she is
+    ONE whole group and nothing else (no box, no other group) are at least ``share`` of the frames and that group's
+    height holds (IQR / median <= ``spread``) and it moves (``FG_REF_MOVE``); then the median x ``k``.  Else None (a
+    sliver at an edge, groups that come and go, two people, a still difference from the plate: no yardstick)."""
+    n = len(rows)
+    gs = [p.group for row in rows if len(row) == 1 for p in row if p.box is None and p.group is not None and not p.cut]
+    if n == 0 or len(gs) < max(PAIR_MIN, share * n):
+        return None
+    q = lambda v, f: sorted(v)[int(f * (len(v) - 1))]
+    hs = [g[3] - g[1] for g in gs]
+    med = q(hs, 0.5)
+    if med <= 0 or (q(hs, 0.75) - q(hs, 0.25)) / med > spread:
+        return None
+    xs, ys = [g[0] + g[2] for g in gs], [g[1] + g[3] for g in gs]                # twice the centre
+    if max(q(xs, 0.9) - q(xs, 0.1), q(ys, 0.9) - q(ys, 0.1)) / 2 < FG_REF_MOVE * med:
+        return None
+    return float(med) * k
+
+
 def observe(boxes: Sequence[Sequence[float]], fg=None, *, conf: float, lb_scale: float = 0.0,
             gray: Optional[np.ndarray] = None, zone_ok=None) -> DancerObs:
     """One processed frame as the step and the band see it.  ``boxes``: (x0, y0, x1, y1, conf) in original px
@@ -312,7 +352,7 @@ def observe(boxes: Sequence[Sequence[float]], fg=None, *, conf: float, lb_scale:
     rest = _merge_groups([tuple(bl.bbox) for i, bl in enumerate(blobs) if i not in used])
     for r in rest:                                   # a group no box covers: someone the detector misses
         if r[3] - r[1] >= 8:
-            persons.append(Person(group=r))
+            persons.append(Person(group=r, cut=_cut(fg, r) if valid else False))
     if gray is not None:                             # her body box: the detector's, else her group's (a blinded
         for p in persons:                            # frame has no box); a broad region is no body (not judged)
             if p.box is not None or p.height <= GLARE_MAX_BODY:
@@ -384,6 +424,7 @@ class DancerResult:
     fg_frames: int = 0                  # frames with a valid foreground
     group_scale: float = 1.0            # box units per group unit (``box_per_group``)
     unseen: bool = False                # nobody measured, but foreground groups moved: the detector misses her
+    by_foreground: bool = False         # measured on her foreground alone (the detector saw her in < PAIR_MIN frames)
     two: float = 0.0                    # share of frames with two people apart
 
     @property
@@ -524,8 +565,15 @@ class DancerStep:
         k, ref = box_per_group(self._pairs), body_ref(self._box_h)
         # a group alone is her only against the boxes' yardstick: with fewer than PAIR_MIN boxes in the 10 s the
         # detector does not see her, and a group alone (a sliver at the frame's edge, a shadow) measures nothing
-        # (08/10 mur2 4: she hangs at the top edge, 4 boxes in 200 frames, 30 px groups read as her height)
-        rows = [[p for p in row if p.box is not None or (ref is not None and body_sized(p.height * k, ref))]
+        # (08/10 mur2 4: she hangs at the top edge, 4 boxes in 200 frames, 30 px groups read as her height) --
+        # unless her foreground alone is a yardstick (``fg_ref``: one whole, steady group in most frames; the 7/12
+        # facade dancer, whom the detector saw in 0-16 % of the frames)
+        by_fg = False
+        if ref is None:
+            ref = fg_ref(self._rows, k)
+            by_fg = ref is not None
+        rows = [[p for p in row if p.box is not None or (ref is not None and not (by_fg and p.cut)
+                                                          and body_sized(p.height * k, ref))]
                 for row in self._rows]
         present = sum(1 for row in rows if row) / n
         two = sum(1 for row in rows if DancerObs(row).apart() >= 2) / n
@@ -544,7 +592,7 @@ class DancerStep:
             else:
                 r.why = "nobody seen on the wall"
             return r
-        r.group_scale = k
+        r.group_scale, r.by_foreground = k, by_fg
         kept = [p for row in rows for p in row]
         r.height_px = med([p.height if p.box is not None else p.height * k for p in kept])
         groups = [p.group_h for p in kept if p.group is not None]

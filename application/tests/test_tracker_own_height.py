@@ -132,3 +132,83 @@ def test_a_well_configured_height_keeps_the_tuned_gates():
     t = _tracker(150)                                     # 150 vs an own size of ~122: 1.23 x
     trk = _establish(t)
     assert t._track_height(trk) == 150.0 and t._track_match_gate(trk) == t.distance_threshold
+
+
+# --------------------------------------------------------------------------------------- the reach floor (t-077)
+# walldance#t-077 (7/12 facade): the dancer's measured height (~75-120 px) shrank every distance gate with it; a
+# 1.7 s camera stall teleports a swinging dancer 100-190 px in one frame, her track was cut at each stall and the
+# identity slots never re-bind a track born from motion blobs.  The distance gates are a reach with a floor
+# (config.TRACKER_REACH_MIN_PX at the network's scale); the frozen-ghost speed keeps the measured height.
+
+def _blob(x, y=400.0, h=54.0):
+    """A cold-blob synthetic detection (all-zero keypoint confidence, the blob's box)."""
+    return np.full((17, 2), (x, y)), np.zeros(17), np.array([x - 0.2 * h, y - h / 2, 0.4 * h, h])
+
+
+def test_the_reach_floor_keeps_the_gates_of_the_floor_height():
+    small, ref = _tracker(54), _tracker(108)
+    floored = DancerTracker()
+    floored.set_person_height(54, min_reach=108)
+    assert (floored.distance_threshold, floored.new_track_min_distance, floored.duplicate_distance) == (
+        ref.distance_threshold, ref.new_track_min_distance, ref.duplicate_distance)
+    assert floored.distance_threshold > small.distance_threshold
+    assert floored._person_height_px == 108 and floored._body_height_px == 54   # the frozen gate's height
+    above = DancerTracker()                                # at or above the floor nothing changes
+    above.set_person_height(150, min_reach=108)
+    plain = _tracker(150)
+    assert (above._person_height_px, above._body_height_px, above.distance_threshold) == (
+        150, None, plain.distance_threshold)
+
+
+def _teleport(min_reach):
+    """A dancer YOLO never sees (blob-fed track, 54 px), then a stall: she lands 40 px away in one frame."""
+    t = DancerTracker()
+    t.logger.start_session(tempfile.mkdtemp())
+    t.set_person_height(54, min_reach=min_reach)
+    for i in range(40):
+        t.update([_blob(800.0 + 0.5 * i)], frame_number=i)
+    trk = max(t.tracks, key=lambda x: x.hits)
+    t.update([_blob(860.0)], frame_number=40)
+    return t, trk
+
+
+def test_a_stall_jump_keeps_her_track_with_the_reach_floor():
+    t, trk = _teleport(min_reach=108)
+    assert t.tracks == [trk] and abs(trk.get_last_known_position()[0] - 860.0) < 5
+    t0, trk0 = _teleport(min_reach=0)                      # the gates at her own 54 px: a new track takes her
+    assert abs(trk0.get_last_known_position()[0] - 820.0) < 5 and trk0.time_since_update == 1
+    assert any(abs(x.get_last_known_position()[0] - 860.0) < 5 for x in t0.tracks if x is not trk0)
+
+
+def test_a_dancer_the_detector_sees_keeps_her_own_tight_gates_under_the_floor():
+    """The floor is a reach for dancers whose size the tracker cannot see: a track with its own confident torso
+    (~55 px here) still narrows its gates to its own size (own height x 2 < the floored 150)."""
+    t = DancerTracker()
+    t.logger.start_session(tempfile.mkdtemp())
+    t.set_person_height(54, min_reach=150)
+    trk = _establish(t, h=54.0)
+    assert t._track_height(trk) < 60 and t._track_match_gate(trk) < t.distance_threshold
+
+
+def test_the_pipeline_floors_the_reach_at_the_network_scale(monkeypatch):
+    from core.config import TRACKER_REACH_MIN_PX
+    from core.pipeline import FrameProcessor, ProcessingSettings
+    s = ProcessingSettings(confidence=0.3, imgsz=640, use_fp16=False, enhance_enabled=False, enhance_lite=False,
+                           enhance_force=False, person_height_px=75, use_gpu_path=False)
+    proc = FrameProcessor(model=None, settings=s)
+    asked = []                                             # cold motion blobs: (height, smallest blob ratio)
+    detect = lambda m, h, **kw: asked.append((h, kw.get("min_height_ratio", 0.3))) or []
+    monkeypatch.setattr(FrameProcessor, "bridge_motion_detector",
+                        property(lambda self: type("M", (), {"detect": detect})()))
+    space = {"person_height": 52, "scale": 0.7, "pad_x": 0.0, "pad_y": 0.0, "roi_x": 0, "roi_y": 0,
+             "frame_width": 896}
+    proc.replay_gpu_cached([], space, None, 1260, 1824, 0, {})
+    assert proc.tracker._person_height_px == int(TRACKER_REACH_MIN_PX * 0.7)
+    assert proc.tracker._body_height_px == 52
+    (h, r), = asked                                        # blobs at her size, specks below the floor's share out
+    assert h == 75 and abs(h * r - 0.3 * TRACKER_REACH_MIN_PX) < 1e-6
+    big = dict(space, person_height=140)                  # 200 px at 0.7: above the floor, untouched
+    s.person_height_px = 200
+    proc.replay_gpu_cached([], big, None, 1260, 1824, 1, {})
+    assert proc.tracker._person_height_px == 140 and proc.tracker._body_height_px is None
+    assert asked[-1][0] == 200 and abs(asked[-1][1] - 0.3) < 1e-9

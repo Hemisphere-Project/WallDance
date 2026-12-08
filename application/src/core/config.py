@@ -617,6 +617,23 @@ TRACKER_OWN_HEIGHT_TRIGGER = 2.0
 TRACKER_OWN_HEIGHT_GATES = True
 TRACKER_OWN_HEIGHT_WINDOW = 200
 TRACKER_OWN_HEIGHT_MIN_SAMPLES = 20
+# Reach floor (walldance#t-077, 2026-12-08): the tracker's distance gates (match, displacement, new-track,
+# duplicate, motion bridge: ratios x the person height) and the smallest cold motion blob admitted never scale
+# below this height (original px; the pipeline applies the network's scale).  The gates are a REACH -- how far a
+# body may land from its track between two processed frames -- not a size: an aerial dancer swings, and a
+# camera stall (1.7 s, 7/12) teleports her 100-190 px in one frame.  At her measured height (7/12 facade:
+# 70-120 px) the gates shrank to 36-70 px, every stall cut her track, and the identity slots never re-bind a
+# track born from motion blobs alone (no skeleton): the point was lost until the detector saw her again
+# (person height 75: on her 80 % of the marker frames against 90 % at 150, a 777-frame dropout).  The
+# smallest blob (0.3 x the height) follows the floor because a long reach fed with small motion specks walks
+# off with her: 7/12 take 2 s3 at 75 with specks down to her size, her slot followed them 150-800 px off her
+# for 500 frames (on her 86.8 % against 98.4 % at 150).  Cost: a person sitting (TOGO day, 123) loses a few
+# small blobs (corpus outdoor-sitter: drop 6.1 -> 7.1 %, still passes).
+# What keeps the measured height: the largest blob and the blob merge gap, the detector-box size gates, the
+# crossval cells, the frozen-ghost speed; a track with its own confident torso still narrows its gates to its
+# own size (TRACKER_OWN_HEIGHT_*).
+# At or above this height nothing changes.  0 = off.
+TRACKER_REACH_MIN_PX = 150
 TRACKER_TORSO_KPT_CONF = 0.5
 TRACKER_TORSO_TO_HEIGHT = 3.4
 TRACKER_CLOSE_ACCEPT_RATIO = 0.20        # Unconditional match acceptance: if

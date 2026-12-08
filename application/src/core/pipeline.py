@@ -27,6 +27,7 @@ from core.config import (
     PERSON_HEIGHT_MAX_RATIO,
     PERSON_HEIGHT_MIN_RATIO,
     TRACKER_MAX_AGE,
+    TRACKER_REACH_MIN_PX,
     YOLO_IOU_THRESHOLD,
     USE_GPU_PATH,
     SHADOW_QUALITY_MIN_KEYPOINTS,
@@ -1503,10 +1504,12 @@ class FrameProcessor:
         # then mapped into tracker space.
         eager_blobs = None
         if self.bridge_motion_detector is not None:
+            ph = max(1, self.settings.person_height_px)
             eager_blobs = self.bridge_motion_detector.detect(
-                self.settings.person_height_px,
+                ph,
                 aspect_range=MOTION_FIRST_ASPECT_RANGE,
                 include_shadows=MOTION_FIRST_INCLUDE_SHADOWS,
+                min_height_ratio=0.3 * max(1.0, TRACKER_REACH_MIN_PX / ph),   # specks: the floor (config)
             )
             eager_blobs = self._gate_cold_blobs(eager_blobs)
             eager_blobs = space.blobs_to_tracker(eager_blobs)
@@ -1515,7 +1518,8 @@ class FrameProcessor:
         t0 = time.perf_counter()
         self.tracker.set_frame_dimensions(space.frame_width,
                                           pad_x=int(space.pad_x))
-        self.tracker.set_person_height(space.person_height)
+        self.tracker.set_person_height(space.person_height,
+                                       min_reach=int(TRACKER_REACH_MIN_PX * space.scale))
 
         t_trk = time.perf_counter()
         tracked = self.tracker.update(

@@ -1009,6 +1009,7 @@ class DancerTracker:
         self.swap_correctors = TRACKER_SWAP_CORRECTORS
         self._smoothing_depth = 1  # Temporal confidence smoothing depth
         self._person_height_px = 150  # updated via set_person_height()
+        self._body_height_px = None   # the height itself when the reach floor raised the gates (set_person_height)
         self.own_height_gates = TRACKER_OWN_HEIGHT_GATES   # config key tracker_own_height_gates
 
         # Scale-dependent thresholds — all derived from person_height_px.
@@ -1067,7 +1068,7 @@ class DancerTracker:
     # ------------------------------------------------------------------
     # Person-height master dial
     # ------------------------------------------------------------------
-    def set_person_height(self, height_px: int):
+    def set_person_height(self, height_px: int, min_reach: int = 0):
         """Derive all scale-dependent thresholds from expected person height.
 
         This is the **single knob** that adjusts tracker behaviour for
@@ -1076,7 +1077,17 @@ class DancerTracker:
         * distance_threshold      = height × TRACKER_MATCH_GATE_RATIO
         * new_track_min_distance  = height × TRACKER_NEW_TRACK_GATE_RATIO
         * duplicate_distance      = height × TRACKER_DUPLICATE_GATE_RATIO
+
+        ``min_reach`` (tracker px; 0 = none): the association reach floor
+        (config.TRACKER_REACH_MIN_PX at the network's scale).  The gates above
+        and every other reach of the tracker scale with max(height,
+        min_reach); the frozen-ghost speed cutoff keeps the height itself (a
+        speed in body heights, ``_body_height_px``).
         """
+        self._body_height_px = None
+        if min_reach and height_px < min_reach:
+            self._body_height_px = max(1, height_px)
+            height_px = int(min_reach)
         self._person_height_px = max(1, height_px)
         # Floor clamps are proportional so they never dominate the ratios
         floor = max(5, height_px // 10)  # 10 % of person height
@@ -3442,7 +3453,7 @@ class DancerTracker:
                 frame_count=self.frame_count,
                 integral_ok=integral_ok, slow_ok=slow_ok,
                 frames_since_skeleton=track._frames_since_skeleton,
-                speed=speed, person_height_px=self._person_height_px,
+                speed=speed, person_height_px=self._body_height_px or self._person_height_px,
                 ghost_skeleton_age=self.ghost_skeleton_age,
                 requires_skeleton=TRACKER_REPORT_REQUIRES_SKELETON,
                 frozen_speed_ratio=TRACKER_GHOST_FROZEN_SPEED_RATIO,

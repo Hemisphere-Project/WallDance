@@ -151,6 +151,38 @@ def test_groups_the_detector_never_confirms_set_nothing():
     assert r.nobody and not r.unseen
 
 
+def test_a_dancer_the_detector_misses_is_measured_on_her_foreground():
+    # walldance#t-077 (7/12 facade): the detector saw her in 0-16 % of the frames, her foreground group was there in
+    # every frame and held its height -- her foreground alone is the yardstick: she is measured, not « unseen »
+    swing = [(180.0 + d, 300.0, 220.0 + d, 400.0 + (i % 3)) for i, d in enumerate((0, 30, 60, 30))]
+    r = _run_step(lambda i, e: observe([_box(DANCER, 0.3)] if i % 40 == 0 else [], _fg([swing[i % 4]]),
+                                       conf=0.15, lb_scale=0.7), cands=candidates((1.21, 2.5)))
+    assert r.people == 1 and r.by_foreground and not r.unseen
+    assert r.height_px == pytest.approx(101.0, abs=1.5) and r.n_box == 5 and r.n_group == 200
+    assert r.net_px == pytest.approx(0.7 * r.height_px)
+
+
+def test_a_foreground_that_does_not_hold_is_no_yardstick():
+    # groups that come and go (her in a third of the frames), or one whose height does not hold (a shadow that
+    # stretches): without the detector's boxes nothing is measured -- the step says the detector misses her
+    moved = lambda r, i: (r[0] + 20 * (i % 4), r[1], r[2] + 20 * (i % 4), r[3])
+    rare = _run_step(lambda i, e: observe([], _fg([moved(DANCER, i)] if i % 3 == 0 else []), conf=0.15,
+                                          lb_scale=1.0))
+    assert rare.nobody and rare.unseen and rare.height_px is None
+    stretch = _run_step(lambda i, e: observe([], _fg([moved((180.0, 300.0, 220.0, 340.0 + 2 * i % 160), i)]),
+                                             conf=0.15, lb_scale=1.0))
+    assert stretch.nobody and stretch.unseen and stretch.height_px is None
+    two = _run_step(lambda i, e: observe([], _fg([DANCER, (40.0, 600.0, 80.0, 700.0)]), conf=0.15,
+                                         lb_scale=1.0))
+    assert two.nobody and two.unseen                       # two groups in every frame: whose height? none
+    still = _run_step(lambda i, e: observe([], _fg([(180.0 + i % 2, 300.0, 220.0, 400.0)]), conf=0.15,
+                                           lb_scale=1.0))
+    assert still.nobody and still.height_px is None        # a group that never moves (a still plate difference)
+    edge = _run_step(lambda i, e: observe([], _fg([moved((180.0, 0.0, 220.0, 30.0), i)]), conf=0.15,
+                                          lb_scale=1.0))
+    assert edge.nobody and edge.height_px is None          # 08/10 mur2 4: a sliver at the analysed area's top edge
+
+
 def test_two_people_are_said_and_set_nothing():
     # the step is for ONE dancer alone: with two people her size and the enhancement chosen on her would stand
     # on both (08/10 mur 4, mur2 5-7: two dancers in every frame) -- it says so and sets nothing
