@@ -149,15 +149,36 @@ def test_the_reach_floor_keeps_the_gates_of_the_floor_height():
     small, ref = _tracker(54), _tracker(108)
     floored = DancerTracker()
     floored.set_person_height(54, min_reach=108)
-    assert (floored.distance_threshold, floored.new_track_min_distance, floored.duplicate_distance) == (
-        ref.distance_threshold, ref.new_track_min_distance, ref.duplicate_distance)
-    assert floored.distance_threshold > small.distance_threshold
+    # the reach (the match gate) is the floor's; the separation gates (« two bodies this close are one ») stay
+    # her own height's: the new-track gate, the duplicate drop, and _sep_gate (merges, shadow kill, resurrection)
+    assert floored.distance_threshold == ref.distance_threshold > small.distance_threshold
+    assert (floored.new_track_min_distance, floored.duplicate_distance, floored._sep_gate()) == (
+        small.new_track_min_distance, small.duplicate_distance, small.distance_threshold)
+    assert floored._sep_height() == 54 and small._sep_gate() == small.distance_threshold
     assert floored._person_height_px == 108 and floored._body_height_px == 54   # the frozen gate's height
     above = DancerTracker()                                # at or above the floor nothing changes
     above.set_person_height(150, min_reach=108)
     plain = _tracker(150)
     assert (above._person_height_px, above._body_height_px, above.distance_threshold) == (
         150, None, plain.distance_threshold)
+    assert (above.new_track_min_distance, above.duplicate_distance, above._sep_gate()) == (
+        plain.new_track_min_distance, plain.duplicate_distance, plain.distance_threshold)
+
+
+def test_under_the_floor_the_creation_gate_separates_beside_a_fed_track_and_reaches_beside_an_unfed_one():
+    """The creation gate is both (t-077 review): beside a track another detection fed this frame, a second body is
+    a new person at her own height; beside a track nothing fed, the dancer herself landing far (a stall, a swing,
+    a gate the assignment refused) is forced back onto her own track, at the floor (7/12 lundi0712262 s3 at 75 px:
+    at her own height a new track took her and the slots lost her for 190 frames)."""
+    small, ref = _tracker(54), _tracker(108)
+    floored = DancerTracker()
+    floored.set_person_height(54, min_reach=108)
+    edge = np.array([5.0, 400.0])                          # at the frame edge: no centre multiplier
+    fed, _ = floored._get_creation_gate(edge, None, near_fed=True)
+    unfed, _ = floored._get_creation_gate(edge, None, near_fed=False)
+    assert fed == small.new_track_min_distance and unfed == ref.new_track_min_distance > fed
+    plain = _tracker(150)                                  # without a floor (or above it) both are the same gate
+    assert plain._get_creation_gate(edge, None, near_fed=False) == plain._get_creation_gate(edge, None, near_fed=True)
 
 
 def _teleport(min_reach):
@@ -207,8 +228,166 @@ def test_the_pipeline_floors_the_reach_at_the_network_scale(monkeypatch):
     assert proc.tracker._body_height_px == 52
     (h, r), = asked                                        # blobs at her size, specks below the floor's share out
     assert h == 75 and abs(h * r - 0.3 * TRACKER_REACH_MIN_PX) < 1e-6
+    assert proc.tracker.new_track_min_distance == int(52 * 0.55)   # the separation gates: her own height
     big = dict(space, person_height=140)                  # 200 px at 0.7: above the floor, untouched
     s.person_height_px = 200
     proc.replay_gpu_cached([], big, None, 1260, 1824, 1, {})
     assert proc.tracker._person_height_px == 140 and proc.tracker._body_height_px is None
     assert asked[-1][0] == 200 and abs(asked[-1][1] - 0.3) < 1e-9
+
+
+# ------------------------------------------------------------------- two dancers under the floor (review of t-077)
+# The floor is a REACH.  Floored, the separation gates (« two bodies this close are one ») merged a second dancer
+# into the first: at 45-87 px, two dancers 0.5-0.9 heights apart for 8 frames lost one track, and a tape-only
+# dancer beside a dancer the detector sees was absorbed by the takeover merge (synthetics, review 08/12).
+
+def _pair(h, sep, frames=150, b_kind="yolo", min_reach=150):
+    """Two dancers side by side (centres ``sep`` apart, a small sway), both seen every frame; B is a skeleton
+    or the costume's tape (a marker detection).  -> (tracker, the two ids B was reported under, merges)."""
+    from core.tracker import MarkerConfidence
+    t = DancerTracker()
+    t.logger.start_session(tempfile.mkdtemp())
+    t.set_frame_dimensions(1600, pad_x=0)
+    t.set_person_height(h, min_reach=min_reach)
+    merges = []
+    log = t.logger.log
+    t.logger.log = lambda name, data=None, *a, **k: (merges.append(data) if name == "TRACK_MERGED" else None,
+                                                    log(name, data, *a, **k))[1]
+    for i in range(frames):
+        s = 3 * h if i < 40 else max(sep, 3 * h - (3 * h - sep) * (i - 40) / 20)
+        sw = 3 * np.sin(i / 5)
+        ax, bx = 700 - s / 2 + sw, 700 + s / 2 - sw
+        if b_kind == "tape":
+            b = (np.full((17, 2), (bx, 400.0)), MarkerConfidence(17, seen=50 + i, cluster=7, reach=375.0),
+                 np.array([bx - 0.2 * h, 400 - 0.25 * h, 0.4 * h, 0.5 * h]))
+        else:
+            b = _det(bx, h=h)
+        t.update([_det(ax, h=h), b], frame_number=i)
+    return t, merges
+
+
+def test_two_small_dancers_in_contact_keep_two_tracks_under_the_floor():
+    for h, sep in ((52, 0.7), (75, 0.5), (87, 0.5), (45, 0.9)):
+        t, merges = _pair(float(h), sep * h)
+        assert not merges, (h, sep, merges)
+        live = [x for x in t.tracks if x.time_since_update == 0]
+        assert len(live) == 2, (h, sep)
+
+
+def test_a_tape_only_dancer_beside_a_seen_one_is_not_absorbed_under_the_floor():
+    for h, sep in ((75, 0.8), (75, 1.0), (108, 0.8), (52, 1.0)):
+        t, merges = _pair(float(h), sep * h, b_kind="tape")
+        assert not merges, (h, sep, merges)
+        assert any(getattr(x, "_marker_cluster", -1) == 7 and x.time_since_update == 0 for x in t.tracks), (h, sep)
+
+
+def test_the_reach_floor_is_a_project_key():
+    from core.config import TRACKER_REACH_BLOB_MAX_RATIO, TRACKER_REACH_MIN_PX
+    from core.config_schema import validate_flat as validate
+    from core.pipeline import ProcessingSettings, cold_blob_min_ratio
+    assert ProcessingSettings(confidence=0.3, imgsz=640, use_fp16=False, enhance_enabled=False,
+                              enhance_lite=False, enhance_force=False, person_height_px=75).reach_floor_px == TRACKER_REACH_MIN_PX
+    out, _w = validate({"reach_floor_px": 99999})
+    assert out["reach_floor_px"] == 1500
+    out, _w = validate({"reach_floor_px": 0})
+    assert out["reach_floor_px"] == 0
+    # the smallest cold blob: 0.3 of her height, raised to 0.3 x the floor, capped at 0.65 of her height
+    assert cold_blob_min_ratio(200, 150) == 0.3 and cold_blob_min_ratio(75, 150) == 0.6
+    assert abs(cold_blob_min_ratio(70, 150) - 0.3 * 150 / 70) < 1e-9          # the 7/12 gate's heights untouched
+    assert cold_blob_min_ratio(45, 150) == TRACKER_REACH_BLOB_MAX_RATIO == cold_blob_min_ratio(10, 150)
+    assert cold_blob_min_ratio(45, 0) == 0.3                                    # key off: as before t-077
+
+
+def test_the_pipeline_without_the_floor_is_r2_1208b(monkeypatch):
+    from core.pipeline import FrameProcessor, ProcessingSettings
+    s = ProcessingSettings(confidence=0.3, imgsz=640, use_fp16=False, enhance_enabled=False, enhance_lite=False,
+                           enhance_force=False, person_height_px=75, use_gpu_path=False)
+    s.reach_floor_px = 0                                   # the project key off
+    proc = FrameProcessor(model=None, settings=s)
+    asked = []
+    detect = lambda m, h, **kw: asked.append((h, kw.get("min_height_ratio", 0.3))) or []
+    monkeypatch.setattr(FrameProcessor, "bridge_motion_detector",
+                        property(lambda self: type("M", (), {"detect": detect})()))
+    space = {"person_height": 52, "scale": 0.7, "pad_x": 0.0, "pad_y": 0.0, "roi_x": 0, "roi_y": 0,
+             "frame_width": 896}
+    proc.replay_gpu_cached([], space, None, 1260, 1824, 0, {})
+    assert proc.tracker._person_height_px == 52 and proc.tracker._body_height_px is None
+    assert asked == [(75, 0.3)]
+
+
+def test_under_the_floor_a_cold_blob_near_her_tape_is_dropped_one_near_a_yolo_body_is_kept():
+    """The cold-blob overlap gate: a YOLO box centre is her body's, so a blob more than 0.3 of HER height away is
+    another body and stays a detection; a marker box is centred on the tape on her hem, a reach away from her
+    body: a blob within the floor's 0.3 is her (t-077 review: 7/12 s4, markers on, split her into two tracks)."""
+    from core.motion_detector import MotionBlob
+    from core.tracker import MarkerConfidence
+    t = DancerTracker()
+    t.set_person_height(54, min_reach=108)                 # her overlap 16 px, the floor's 32 px
+    blob = MotionBlob(bbox=np.array([785.0, 349.0, 30.0, 54.0]), centroid=np.array([800.0, 376.0]), area=900.0)
+    tape = (np.full((17, 2), (800.0, 400.0)), MarkerConfidence(17, seen=50, cluster=3),
+            np.array([770.0, 350.0, 60.0, 100.0]))          # box centred on the tape, 24 px below the blob
+    yolo_k, yolo_c, _ = _det(800.0, y=400.0, h=54.0)
+    yolo = (yolo_k, yolo_c, np.array([770.0, 350.0, 60.0, 100.0]))
+    for _ in range(4):                                     # the cold-blob persistence
+        by_tape = t._fuse_motion_blobs([tape], [blob])
+    assert len(by_tape) == 1                               # her own blob: dropped
+    t2 = DancerTracker()
+    t2.set_person_height(54, min_reach=108)
+    for _ in range(4):
+        by_yolo = t2._fuse_motion_blobs([yolo], [blob])
+    assert len(by_yolo) == 2                               # 24 px > 0.3 x 54 from a body centre: another body
+
+
+def test_under_the_floor_her_own_tape_beside_her_blob_fed_track_starts_no_track_another_tape_does():
+    """The creation gate beside a track fed this frame separates at her height -- unless the detection carries the
+    tape cluster that track carried a moment ago: her hem tape, a reach from her body's centre (t-077 review:
+    7/12 lundi0712262 s3, markers on, a cold blob fed her and her own tape beside it started a track)."""
+    from core.tracker import MarkerConfidence
+    h, floor = 54, 108
+
+    def run(cluster_late):
+        t = DancerTracker()
+        t.set_frame_dimensions(1600, pad_x=0)
+        t.set_person_height(h, min_reach=floor)
+        for i in range(40):                                    # her tape (cluster 3) feeds her track
+            x = 600.0 + 0.5 * i
+            t.update([(np.full((17, 2), (x, 400.0)), MarkerConfidence(17, seen=50 + i, cluster=3),
+                       np.array([x - 30.0, 350.0, 60.0, 100.0]))], frame_number=i)
+        x, ty = 620.0, 400.0 + 0.9 * h                         # her gate at her height x 1.5 (centre): 43 px
+        blob_k, blob_c, blob_b = _det(x, y=400.0, h=h)
+        blob = (blob_k, np.zeros(17), blob_b)                  # a cold blob on her body feeds her track
+        tape = (np.full((17, 2), (x, ty)), MarkerConfidence(17, seen=90, cluster=cluster_late),
+                np.array([x - 30.0, ty - 50.0, 60.0, 100.0]))  # a tape 0.9 h (49 px) below: inside the floor's 88
+        before = {tr.track_id for tr in t.tracks}
+        t.update([blob, tape], frame_number=40)
+        return {tr.track_id for tr in t.tracks} - before
+
+    assert run(3) == set()                                     # her own tape: no second track
+    assert len(run(9)) == 1                                    # another dancer's tape: her own track
+
+
+def test_under_the_floor_a_cold_blob_beside_her_tape_fed_track_starts_no_track_beside_a_body_fed_one_it_does():
+    """A track her tape alone fed sits on her hem; the cold blob of her body 0.5-0.9 heights above it is her
+    (t-077 review: 7/12 lundi0712262 s3, markers on: a second track, then 2 frames lost).  Beside a track a
+    skeleton fed, the same blob is a second body: its own track, at her height (the two-dancer separation)."""
+    from core.tracker import MarkerConfidence
+    h, floor = 54, 108
+
+    def run(by_tape):
+        t = DancerTracker()
+        t.set_frame_dimensions(1600, pad_x=0)
+        t.set_person_height(h, min_reach=floor)
+        def feed(x):
+            if by_tape:
+                return (np.full((17, 2), (x, 400.0)), MarkerConfidence(17, seen=50, cluster=3),
+                        np.array([x - 30.0, 350.0, 60.0, 100.0]))
+            return _det(x, y=400.0, h=h)
+        for i in range(40):
+            t.update([feed(600.0 + 0.5 * i)], frame_number=i)
+        bk, _bc, bb = _det(620.0, y=400.0 - 0.9 * h, h=h)  # 49 px: past her gate (43), inside the floor's (88)
+        before = {tr.track_id for tr in t.tracks}
+        t.update([feed(620.0), (bk, np.zeros(17), bb)], frame_number=40)
+        return {tr.track_id for tr in t.tracks} - before
+
+    assert run(by_tape=True) == set()
+    assert len(run(by_tape=False)) == 1

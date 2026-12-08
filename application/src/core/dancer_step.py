@@ -1,7 +1,9 @@
 """X4 (hub walldance#t-055): the dancer step -- ONE dancer stands on the wall for 10 s and the app sets what
 depends on her.  And the band (#t-050 ②): her height at the network, live, on the Live panel.
 
-The third setup step, after the frame and the empty wall (roadmap 2026-11-25, §3 « A dancer »).  Pure logic: the
+The third setup step, after the frame and the empty wall (roadmap 2026-11-25, §3 « A dancer »).  She stands upright
+and moves slowly side to side (``STEP_ASK``): a still body is what a lamp or a stain on the plate looks like, so her
+foreground alone measures her only when it moves (``fg_ref``, walldance#t-077).  Pure logic: the
 caller (runtime/calibration_flows.py) forces detection on for the step's frames, sets the enhancement the step
 asks for before each frame (``DancerStep.current``) and feeds each processed frame (``observe``).  Three things:
 
@@ -47,6 +49,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 import numpy as np
 
 # --- the step -----------------------------------------------------------------------------------------------
+STEP_ASK = "ONE dancer alone on the wall, upright, moving slowly side to side, for 10 s"   # the toast / tooltip
 STEP_FRAMES = 200            # 10 s at 20 fps
 STEP_MIN_FRAMES = 100        # a step cut short (playback ended) still decides on this many
 STEP_STALL_S = 5.0           # no frame for this long: the step is cut short (the source stopped, or never started)
@@ -65,6 +68,8 @@ FG_REF_SPREAD = 0.3          # when ONE whole group (not cut by the analysed are
                              # 7/12 facade, 0-16 % boxes, one group on her in 100 % of the frames, spread 0.03-0.15)
 FG_REF_MOVE = 0.25           # ... and when that group moves: its centre spans (p10-p90, x or y) at least this x its
                              # height (7/12: 0.4-4.7; a still difference from the plate, a lamp, stays where it is)
+CHECK_RATIO = 1.5            # a height this far (either way) from the one in use, or from the last one kept, is
+                             # checked before Keep (``result_checks``), as is any height from her foreground alone
 BODY_RANGE = (0.4, 2.0)      # a group alone counts as someone when its height (box units) is within this x the
                              # median box height of the window (the detector's own size gate is 0.3-2.5 x): a
                              # broad difference from the plate (a plate of another exposure, light) is no body
@@ -604,6 +609,35 @@ class DancerStep:
             r.why = "no clean empty-wall check on record: the enhancement is left as it is"
         r.glare = _glare([(p.glare, p.box is not None) for p in kept if p.glare is not None])
         return r
+
+
+def result_checks(r: "DancerResult", current_px: Optional[float] = None,
+                  kept_px: Optional[float] = None) -> List[str]:
+    """What the technician checks on the picture before Keep (walldance#t-077 review): a height measured on her
+    foreground alone (the detector saw her in fewer than PAIR_MIN frames: a shadow attached to her, a second body
+    merged with hers, a light that moves, a dark half of her body change that height and nothing here can tell), and
+    a height more than ``CHECK_RATIO`` x away, either way, from the one in use (``current_px``) or the last one kept
+    (``kept_px``).  [] when there is nothing to check (or nothing was measured)."""
+    h = r.height_px
+    if not h or r.sets_nothing:
+        return []
+    out: List[str] = []
+    if r.by_foreground:
+        out.append(f"measured on her outline alone (the detector saw her in {r.n_box} of {r.frames} frames): "
+                   "her shadow, a second body or a moving light in it changes the height")
+    seen = set()
+    for what, ref in (("the height in use", current_px), ("the last height kept", kept_px)):
+        try:
+            ref = float(ref)
+        except (TypeError, ValueError):
+            continue
+        if ref <= 0 or round(ref) in seen:
+            continue
+        seen.add(round(ref))
+        q = h / ref
+        if q > CHECK_RATIO or q < 1.0 / CHECK_RATIO:
+            out.append(f"{h:.0f} px is {q:.1f} x {what} ({ref:.0f} px)")
+    return out
 
 
 def _glare(rows: Sequence[Tuple[float, bool]]) -> Glare:

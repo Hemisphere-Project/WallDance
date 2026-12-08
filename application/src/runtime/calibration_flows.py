@@ -36,7 +36,8 @@ from core.calibration import (ExposureServo, SceneCalibrator,
 from core.config import (AUTOCAL_BLUR_BUDGET_MS, AUTOCAL2_FRAME_SAMPLES,
                          AUTOCAL2_NOISE_REUSE_S, AUTOCAL2_WINDOW_FRAMES,
                          AUTOCAL_SERVO_GAIN_MAX_DB, EMPTY_WALL_CHECK, MODELS_DIR)
-from core.dancer_step import DancerStep, Enh, candidates as dancer_candidates, observe as dancer_observe
+from core.dancer_step import DancerStep, Enh, STEP_ASK, candidates as dancer_candidates, observe as dancer_observe
+from core.dancer_step import result_checks as dancer_result_checks
 from core.empty_wall import EmptyWallCheck, NEUTRAL_GAMMA, PERSON_SETTLE, PersonWatch
 from core.empty_wall import MaskedBoxes, OBJECT_WAYS_OUT   # X3m: the Exclusion Mask honoured, as RUN does
 
@@ -943,7 +944,7 @@ class CalibrationFlows:
         self._calibrating = True                   # detection forced on; the loop steps us; readiness waits
         if self.ui.available:
             self.ui.set_calibrate_status("A dancer, 10 s: 0%")
-            self.ui.show_toast("A dancer, 10 s: ONE dancer standing on the wall, still, for 10 s",
+            self.ui.show_toast(f"A dancer, 10 s: {STEP_ASK}",
                                duration=4.0, color=(160, 200, 255))
         print(f"[Dancer] step started: {len(self._dancer.cands)} enhancement(s) to try "
               f"({', '.join(c.label for c in self._dancer.cands) or 'none: no clean empty-wall check on record'})")
@@ -1058,8 +1059,8 @@ class CalibrationFlows:
         """The ONE line saying what the step set, and the manual way."""
         if r.nobody and getattr(r, "unseen", False):
             return (f"A dancer, 10 s: someone moves on the wall but the detector saw her in {r.n_box} of "
-                    f"{r.frames} frames - nothing set. Her whole body in the frame and lit, then A DANCER, 10 s "
-                    "again (or set the person height by hand, expert).")
+                    f"{r.frames} frames - nothing set. Her whole body in the frame and lit, upright, moving slowly "
+                    "side to side, then A DANCER, 10 s again (or set the person height by hand, expert).")
         if r.nobody:
             return ("A dancer, 10 s: nobody seen on the wall - nothing set. One dancer standing on the wall, then "
                     "A DANCER, 10 s again.")
@@ -1080,6 +1081,15 @@ class CalibrationFlows:
         else:
             enh = "enhancement off (none helps her)"
         return f"Set: {size}; {enh}; {r.glare.line()}. {self.DANCER_BY_HAND[0].upper()}{self.DANCER_BY_HAND[1:]}."
+
+    def _dancer_check(self, r) -> str:
+        """The card's orange line: what to check on the picture before Keep (core/dancer_step ``result_checks``
+        against the height in use before the step and the last one kept), "" when nothing."""
+        snap = self._dancer_snap or {}
+        kept = ((snap.get("state") or {}).get("dancer_step") or {}).get("height_px")
+        checks = dancer_result_checks(r, snap.get("height"), kept)
+        return ("CHECK before Keep: " + "; ".join(checks) + ". Her box on the picture must hold her whole body, "
+                "alone - else Cancel and set the person height by hand (expert).") if checks else ""
 
     def _dancer_details(self, r) -> str:
         if r.nobody or r.people >= 2:
@@ -1104,7 +1114,10 @@ class CalibrationFlows:
         self._calibrating = False
         r = st.result()
         line = self._dancer_line(r)
+        check = "" if r.sets_nothing else self._dancer_check(r)
         print(f"[Dancer] {line}")
+        if check:
+            print(f"[Dancer] {check}")
         print("[Dancer] " + self._dancer_details(r).replace("\n", " | "))
         if r.sets_nothing:                         # nobody, or two people: it says so and sets nothing
             self._dancer_restore()
@@ -1130,17 +1143,21 @@ class CalibrationFlows:
                 height_px=round(float(r.height_px), 1), net_px=round(float(r.net_px), 1) if r.net_px else None,
                 lb_scale=round(float(r.lb_scale), 5), samples=int(r.samples), people=int(r.people),
                 enh=r.chosen.key() if r.chosen is not None else None,
-                glare_blinds=bool(r.glare.blinds),
+                glare_blinds=bool(r.glare.blinds), by_foreground=bool(getattr(r, "by_foreground", False)),
+                checked=bool(check),
                 upper=next(([c.gamma, c.clahe] for c in st.cands if c.enabled), None))   # what it was offered
             self._dancer_none_chosen()
             self.request_reprocess()
-            self._dancer_pending = (r, line)
+            self._dancer_pending = (r, line, check)
             if self.ui.available:
                 self.ui.set_calibrate_status(None)
                 self.ui.update_aim_calib_state(self._aim_calib_line())
                 show = getattr(self.ui, "show_dancer_card", None)
                 if callable(show):
-                    show(line, self._dancer_details(r))
+                    if check:
+                        show(line, self._dancer_details(r), check=check)
+                    else:
+                        show(line, self._dancer_details(r))
         hook = self.on_dancer_step_done
         if callable(hook):                         # one setup moment: the warmup swipe follows here, later
             try:
@@ -1156,7 +1173,7 @@ class CalibrationFlows:
         if self._dancer_moved():                   # a card of another project: neither saved nor put back here
             self._dancer_drop("the project changed")
             return
-        r, line = pending
+        r, line = pending[0], pending[1]
         cause = self._dancer_plate_cause() if keep else None     # X4h: confirmed since the step: never saved
         if cause is not None:
             self._dancer_restore()

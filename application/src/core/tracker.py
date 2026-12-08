@@ -15,6 +15,7 @@ from core.motion_detector import MotionBlob
 from core.config import (
     MAX_PERSONS,
     TRACKER_MAX_AGE, TRACKER_MIN_HITS, TRACKER_DISTANCE_THRESHOLD,
+    TRACKER_TAPE_MEMORY_FRAMES,
     TRACKER_DORMANT_MAX_AGE,
     TRACKER_VELOCITY_WEIGHT, TRACKER_PROCESS_NOISE, TRACKER_MEASUREMENT_NOISE,
     MOTION_MEASUREMENT_NOISE_MULT,
@@ -338,6 +339,10 @@ class DancerTrack:
         # Frames since a marker detection fed this track (#t-076; 999 = never): the
         # frozen-ghost gate spares a marker-fed track as it spares a skeleton-fed one.
         self._frames_since_marker: int = 0 if self._feed_src == FEED_MARKER else 999
+        # The last tape cluster that fed it, kept across feeds without one, and the frames since (t-077 review:
+        # only the creation gate reads it -- a tape it carried a moment ago beside it is hers, not a second body).
+        self._tape_cluster: int = self._marker_cluster
+        self._frames_since_tape: int = 0 if self._marker_cluster >= 0 else 999
 
         self._last_match_frame = -1
         self._last_occluded_frame = -1
@@ -469,6 +474,8 @@ class DancerTrack:
         self._frames_since_skeleton = other._frames_since_skeleton
         self._frames_since_marker = other._frames_since_marker
         self._marker_cluster = other._marker_cluster
+        self._tape_cluster = other._tape_cluster
+        self._frames_since_tape = other._frames_since_tape
         self._occluded = other._occluded
         self.is_bridged = other.is_bridged
         self.bridge_frames = other.bridge_frames
@@ -498,6 +505,7 @@ class DancerTrack:
         # frozen-ghost report gate.
         self._frames_since_skeleton += 1
         self._frames_since_marker += 1
+        self._frames_since_tape += 1
         self._feed_src = FEED_COAST   # until a match / bridge this frame says otherwise
         # Add slight friction to missing tracks so they don't accelerate away,
         # but let them coast through occlusions so they emerge on the correct side!
@@ -582,6 +590,8 @@ class DancerTrack:
         # #t-076: the tape it carries now; a detection without one (YOLO, a cold blob) ends the claim -- a stale
         # cluster id must not pull this track onto that tape later
         self._marker_cluster = int(confidence.cluster) if isinstance(confidence, MarkerTag) else -1
+        if self._marker_cluster >= 0:
+            self._tape_cluster, self._frames_since_tape = self._marker_cluster, 0
         if np.any(confidence > KEYPOINT_CONFIDENCE):
             self._frames_since_skeleton = 0  # real pose, not a cold-blob synthetic
             # Refresh the box-clamp output stage's size memory from this YOLO box.
@@ -1010,6 +1020,8 @@ class DancerTracker:
         self._smoothing_depth = 1  # Temporal confidence smoothing depth
         self._person_height_px = 150  # updated via set_person_height()
         self._body_height_px = None   # the height itself when the reach floor raised the gates (set_person_height)
+        self._sep_distance = None     # distance_threshold at that height: the separation gates (_sep_gate)
+        self._reach_new_track = None  # the creation gate at the floor: a detection near her UNFED track (_get_creation_gate)
         self.own_height_gates = TRACKER_OWN_HEIGHT_GATES   # config key tracker_own_height_gates
 
         # Scale-dependent thresholds — all derived from person_height_px.
@@ -1079,12 +1091,25 @@ class DancerTracker:
         * duplicate_distance      = height × TRACKER_DUPLICATE_GATE_RATIO
 
         ``min_reach`` (tracker px; 0 = none): the association reach floor
-        (config.TRACKER_REACH_MIN_PX at the network's scale).  The gates above
-        and every other reach of the tracker scale with max(height,
-        min_reach); the frozen-ghost speed cutoff keeps the height itself (a
-        speed in body heights, ``_body_height_px``).
+        (the project key ``reach_floor_px`` at the network's scale).  Only the
+        REACHES scale with max(height, min_reach): how far one body may land
+        from its own track between two processed frames (the match gate and
+        what derives from it: displacement, dynamic threshold, close accept,
+        the motion bridge), the cold blobs' persistence cells (a moving body
+        crosses them; each blob stays its own detection) and the creation
+        gate beside a track nothing fed this frame (``_get_creation_gate``).
+        The SEPARATION gates -- « two bodies this close are one » -- keep
+        the height itself (``_body_height_px``): the creation gate beside a
+        track fed this frame, the duplicate drop, the duplicate and takeover
+        merges, the shadow kill, the resurrection gate, the cold-blob overlap
+        gate around a YOLO body (around a tape it is a reach: the tape sits
+        on her hem), the frozen-ghost speed (review of t-077: at 75 px a floored
+        merge gate absorbed a second dancer 0.5 heights away; at her height
+        the cells and the creation gate lost a lone dancer on 7/12).
         """
         self._body_height_px = None
+        self._sep_distance = None
+        self._reach_new_track = None
         if min_reach and height_px < min_reach:
             self._body_height_px = max(1, height_px)
             height_px = int(min_reach)
@@ -1092,8 +1117,22 @@ class DancerTracker:
         # Floor clamps are proportional so they never dominate the ratios
         floor = max(5, height_px // 10)  # 10 % of person height
         self.distance_threshold = max(floor, int(height_px * TRACKER_MATCH_GATE_RATIO))
-        self.new_track_min_distance = max(floor // 2, int(height_px * TRACKER_NEW_TRACK_GATE_RATIO))
-        self.duplicate_distance = max(floor // 5, int(height_px * TRACKER_DUPLICATE_GATE_RATIO))
+        body = self._body_height_px or self._person_height_px
+        bfloor = max(5, body // 10)
+        if self._body_height_px is not None:
+            self._sep_distance = max(bfloor, int(body * TRACKER_MATCH_GATE_RATIO))
+            self._reach_new_track = max(floor // 2, int(height_px * TRACKER_NEW_TRACK_GATE_RATIO))
+        self.new_track_min_distance = max(bfloor // 2, int(body * TRACKER_NEW_TRACK_GATE_RATIO))
+        self.duplicate_distance = max(bfloor // 5, int(body * TRACKER_DUPLICATE_GATE_RATIO))
+
+    def _sep_height(self) -> float:
+        """The height the separation gates scale with: the measured one (= the person height without a floor)."""
+        return float(self._body_height_px or self._person_height_px)
+
+    def _sep_gate(self) -> float:
+        """``distance_threshold`` at the measured height, for the separation gates (= distance_threshold
+        whenever the reach floor is not raising it)."""
+        return float(self.distance_threshold if self._sep_distance is None else self._sep_distance)
 
     def get_person_height(self) -> int:
         """Return current person height in pixels."""
@@ -2317,7 +2356,7 @@ class DancerTracker:
             dist = np.linalg.norm(det_centroid - projected)
 
             # Widen gate for recently-dormant or occluded tracks:
-            base_gate = self.distance_threshold
+            base_gate = self._sep_gate()       # separation: another dancer's id is not taken from afar
             multiplier = 1.0
             if snap.age < 30:
                 multiplier += 0.5
@@ -2658,7 +2697,10 @@ class DancerTracker:
 
                 # Gate 1: far enough from every track → new person (or resurrect)
                 # Center detections need a tighter gate to avoid ghost splits
-                creation_gate, is_edge_det = self._get_creation_gate(det_centroid, closest.track)
+                creation_gate, is_edge_det = self._get_creation_gate(
+                    det_centroid, closest.track,
+                    near_fed=closest.idx in matched_trk and not self._her_own_tape(conf, closest.track)
+                    and not self._her_body_by_her_tape(conf, closest.track))
                 if closest.min_dist > creation_gate:
                     resurrected = self._try_resurrect(
                         kpts, conf, bbox, det_centroid, frame_ctx)
@@ -2715,6 +2757,23 @@ class DancerTracker:
                     if TRACKER_DEBUG:
                         print(f"[TRACKER] Ignoring ambiguous det near track "
                               f"#{closest.track.track_id if closest.track else 'None'}: dist={closest.min_dist:.1f}")
+
+    @staticmethod
+    def _her_own_tape(conf, track) -> bool:
+        """A tape detection carrying the cluster ``track`` carried within TRACKER_TAPE_MEMORY_FRAMES: her own
+        tape (t-077 review) -- beside her track the creation gate is a reach for it, as beside an unfed track."""
+        return (track is not None and isinstance(conf, MarkerTag) and int(conf.cluster) >= 0
+                and getattr(track, "_tape_cluster", -1) == int(conf.cluster)
+                and getattr(track, "_frames_since_tape", 1 << 30) <= TRACKER_TAPE_MEMORY_FRAMES)
+
+    @staticmethod
+    def _her_body_by_her_tape(conf, track) -> bool:
+        """A cold blob (no skeleton, no tape) beside a track her tape alone fed this frame: that track sits on the
+        tape, on her hem, and the blob is her body a reach above it (t-077 review: 7/12 lundi0712262 s3, markers on,
+        her body's blob 0.5 heights from her tape started a second track that later cost her 2 frames).  A second
+        dancer in costume carries her own tape (another cluster: ``_her_own_tape`` is False for it)."""
+        return (track is not None and getattr(track, "_feed_src", None) == FEED_MARKER
+                and _feed_source_of(conf) == FEED_SYNTHETIC)
 
     def _find_closest_track(self, det_centroid: np.ndarray) -> ClosestTrackResult:
         """Return the active track whose last known position is nearest a detection."""
@@ -2823,16 +2882,28 @@ class DancerTracker:
         return False
 
     def _get_creation_gate(self, det_centroid: np.ndarray,
-                           near_track: DancerTrack | None = None) -> tuple[int, bool]:
+                           near_track: DancerTrack | None = None,
+                           near_fed: bool = True) -> tuple[int, bool]:
         """Return new-track creation gate and whether the detection is at an edge.
 
         Inside the gate an unmatched detection is not a new person: it is FORCED onto the nearest
         unmatched track (FORCE_UPDATE) whatever the cost / Mahalanobis gates said.  Around an
         established track the gate therefore scales with that track's own size (see _track_height):
         with the night project's walk-in height a false person 2 heights from a bridged dancer was
-        forced onto it (s6 28.0 s: 270 px in a 322 px gate for a 124 px dancer)."""
+        forced onto it (s6 28.0 s: 270 px in a 322 px gate for a 124 px dancer).
+
+        Under the reach floor the gate is both things (t-077 review): beside a track another detection fed
+        this frame (``near_fed``) it SEPARATES -- a second body there is a new person, at her height --
+        and beside a track nothing fed it is a REACH -- the dancer herself landing far after a stall or a
+        swing is forced back onto her own track, at the floor (7/12 lundi0712262 s3: at her height a
+        new track took her and the slots lost her for 190 frames).  A tape detection of the cluster that
+        track carried a moment ago (``_her_own_tape``), and a cold blob beside a track her tape alone fed
+        (``_her_body_by_her_tape``: the track sits on her hem), are hers: a reach too (markers on, the same
+        take: her body's blob beside her tape-fed track started a second track)."""
         is_edge_det = self._is_near_edge(float(det_centroid[0]))
         creation_gate = self.new_track_min_distance
+        if not near_fed and self._reach_new_track is not None:
+            creation_gate = self._reach_new_track
         if near_track is not None and self.own_height_gates:
             h = self._track_height(near_track)
             if h < self._person_height_px:
@@ -2908,14 +2979,20 @@ class DancerTracker:
         if not motion_blobs:
             return detections
 
-        overlap_gate = self._person_height_px * MOTION_FIRST_BLOB_OVERLAP_RATIO
+        overlap_gate = self._sep_height() * MOTION_FIRST_BLOB_OVERLAP_RATIO
         # Every detection's box centre: YOLO and marker detections (#t-076) alike, so a
-        # cold blob on a dancer the tape already gives is dropped.
+        # cold blob on a dancer the tape already gives is dropped.  A YOLO box centre is her
+        # body's: the gate is her own height's (a second body beside her keeps its blob).  A
+        # marker box is centred on the TAPE, on her hem, a reach away from her body's centre:
+        # its gate keeps the reach floor's height (t-077 review: at hers, 7/12 s4 with the
+        # markers on split her into a tape track and a blob track).
+        tape_gate = self._person_height_px * MOTION_FIRST_BLOB_OVERLAP_RATIO
         yolo_centroids = []
         for kpts, conf, bbox in detections:
             cx = bbox[0] + bbox[2] / 2.0
             cy = bbox[1] + bbox[3] / 2.0
-            yolo_centroids.append(np.array([cx, cy]))
+            yolo_centroids.append((np.array([cx, cy]),
+                                   tape_gate if isinstance(conf, MarkerConfidence) else overlap_gate))
 
         blob_persistence = self._update_motion_blob_persistence(motion_blobs)
         cell_size = max(16, int(self._person_height_px * MOTION_FIRST_SYNTHETIC_CELL_RATIO))
@@ -2927,8 +3004,8 @@ class DancerTracker:
             )
             # Check if blob overlaps any YOLO detection
             overlaps_yolo = False
-            for yc in yolo_centroids:
-                if float(np.linalg.norm(blob.centroid - yc)) < overlap_gate:
+            for yc, gate in yolo_centroids:
+                if float(np.linalg.norm(blob.centroid - yc)) < gate:
                     overlaps_yolo = True
                     break
             if overlaps_yolo:
@@ -3453,7 +3530,7 @@ class DancerTracker:
                 frame_count=self.frame_count,
                 integral_ok=integral_ok, slow_ok=slow_ok,
                 frames_since_skeleton=track._frames_since_skeleton,
-                speed=speed, person_height_px=self._body_height_px or self._person_height_px,
+                speed=speed, person_height_px=self._sep_height(),
                 ghost_skeleton_age=self.ghost_skeleton_age,
                 requires_skeleton=TRACKER_REPORT_REQUIRES_SKELETON,
                 frozen_speed_ratio=TRACKER_GHOST_FROZEN_SPEED_RATIO,
@@ -3620,7 +3697,7 @@ class DancerTracker:
         Tracks that satisfy all four for SHADOW_TRACK_FRAMES consecutive
         frames are removed.
         """
-        shadow_proximity = self.distance_threshold * SHADOW_PROXIMITY_RATIO
+        shadow_proximity = self._sep_gate() * SHADOW_PROXIMITY_RATIO
         to_kill = set()
         incremented = set()  # tracks whose shadow streak was bumped this frame
 
@@ -3645,7 +3722,7 @@ class DancerTracker:
 
                 # Need both to be moving to check correlation
                 # Min speed scales with distance_threshold (~person height)
-                min_speed = self.distance_threshold * 0.01
+                min_speed = self._sep_gate() * 0.01
                 if speed_a < min_speed or speed_b < min_speed:
                     continue
 
@@ -3708,7 +3785,7 @@ class DancerTracker:
         the D1/D7-style problem where motion-first spawns a duplicate
         that YOLO later promotes to established.
         """
-        merge_dist = self.distance_threshold * TRACKER_DUPLICATE_MERGE_PROXIMITY
+        merge_dist = self._sep_gate() * TRACKER_DUPLICATE_MERGE_PROXIMITY
         absorbed = set()
         # Track which pairs were close this frame so we can reset streaks
         close_this_frame: dict[int, set[int]] = {}
@@ -3811,7 +3888,7 @@ class DancerTracker:
         """
         established = [t for t in self.tracks if t.is_established]
         if len(established) >= 2:
-            prox = self._person_height_px * TRACKER_DUP_TAKEOVER_PROXIMITY_RATIO
+            prox = self._sep_height() * TRACKER_DUP_TAKEOVER_PROXIMITY_RATIO
             absorbed = set()
             for i, ta in enumerate(established):
                 if ta.track_id in absorbed:

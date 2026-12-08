@@ -61,7 +61,7 @@ from core.config import (
     SHOW_ID,
     SHOW_KEYPOINTS,
     SHOW_SKELETON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, TRACKER_REACH_MIN_PX,
     PLATE_CAPTURE_FRAMES,
     SHOW_BALL,
     SHOW_TRAILS,
@@ -306,9 +306,10 @@ class _CalibrationUiAdapter:
     def sync_checkbox(self, name: str, value):
         self._app.bus.publish(api.ControlSync("checkbox", name, value))
 
-    def show_dancer_card(self, line: str, details: str = ""):
-        """X4: the dancer step's card (Keep / Cancel answer with a DancerStepDecision)."""
-        self._app.bus.publish(api.DancerStepCard(line, details))
+    def show_dancer_card(self, line: str, details: str = "", check: str = ""):
+        """X4: the dancer step's card (Keep / Cancel answer with a DancerStepDecision); ``check``: what to check
+        before Keep (orange), "" when nothing."""
+        self._app.bus.publish(api.DancerStepCard(line, details, check))
 
     def show_calib2_dialog(self, rows, proposal: str):
         self._app.bus.publish(api.Calib2PoolChanged(rows, proposal))
@@ -1475,6 +1476,7 @@ class WallDanceApp:
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
             "marker_source": self.settings.marker_source,      # #t-076
+            "reach_floor_px": self.settings.reach_floor_px,    # t-077 (no GUI: a project key, 0 = off)
             "camera_stall_hold": self.settings.camera_stall_hold,
             "swipe_collect": self.settings.swipe_collect,
             # P6: written whatever the mode (28/11): off chosen stays off at the next load, whatever the default
@@ -1712,6 +1714,11 @@ class WallDanceApp:
             self._cb_foreground(bool(config.get("fg_enabled", FOREGROUND_ENABLED)))
         if "marker_source" in config or full_config:         # #t-076 (project key + the 3 Live tick box)
             self._cb_marker_source(bool(config.get("marker_source", MARKER_SOURCE)))
+        if "reach_floor_px" in config or full_config:        # t-077 (no GUI: a project key; absent = 150, 0 = off)
+            try:
+                self.settings.reach_floor_px = max(0, int(config.get("reach_floor_px", TRACKER_REACH_MIN_PX)))
+            except (TypeError, ValueError):
+                self.settings.reach_floor_px = TRACKER_REACH_MIN_PX
         if "fg_clip_aware" in config or full_config:         # F1 (no GUI: a project key)
             self.settings.fg_clip_aware = bool(config.get("fg_clip_aware", FOREGROUND_CLIP_AWARE))
         if "swipe_collect" in config or full_config:         # P5 (no GUI: a project key)

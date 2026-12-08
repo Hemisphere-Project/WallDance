@@ -998,13 +998,15 @@ def build_dancer_step(gui: Any):
                          callback=getattr(gui, "_on_dancer_step", None))
     dpg.bind_item_theme(btn, gui._btn_standby_theme)
     with dpg.tooltip(btn):
-        dpg.add_text("After CALIBRATE on the empty wall: ONE dancer stands on the wall,\n"
-                     "still, for 10 s (no RUN needed).  Sets her height and the\n"
-                     "enhancement that helps her, checks the belt glare, then a card:\n"
-                     "Keep (saved to the project) or Cancel (all put back).\n"
+        dpg.add_text("After CALIBRATE on the empty wall: ONE dancer alone on the wall,\n"
+                     "upright, moving slowly side to side, for 10 s (no RUN needed).\n"
+                     "Sets her height and the enhancement that helps her, checks the\n"
+                     "belt glare, then a card: Keep (saved to the project) or Cancel\n"
+                     "(all put back).\n"
                      "Press again to cancel.  Each value stays settable by hand\n"
                      "in expert mode (Advanced > Detection, Enhancement).")
-    dpg.add_text("Then: one dancer on the wall, still, 10 s.", color=TEXT_DIM, wrap=scaled(_PHASE_WRAP))
+    dpg.add_text("Then: one dancer on the wall, upright, moving slowly side to side, 10 s.", color=TEXT_DIM,
+                 wrap=scaled(_PHASE_WRAP))
 
 
 def build_dancer_tools(gui: Any):

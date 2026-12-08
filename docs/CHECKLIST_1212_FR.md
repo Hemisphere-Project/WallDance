@@ -19,44 +19,44 @@ line by « src: <path>:<line> «snippet» » (paths relative to application/src)
 ## Lancer
 
 1. Ouvrir « WallDance (répétition) », pas « WallDance » (le secours).
-2. Nouveau lieu : <kbd>`New`</kbd>, nom = lieu + date, <kbd>`Create`</kbd>. Même lieu, autre soir : son projet, <kbd>`Launch`</kbd>. <!-- src: gui.py:2586 «New» ; gui_builder.py:312 «Create» ; gui.py:2579 «Launch» -->
+2. Nouveau lieu : <kbd>`New`</kbd>, nom = lieu + date, <kbd>`Create`</kbd>. Même lieu, autre soir : son projet, <kbd>`Launch`</kbd>. <!-- src: gui.py:2589 «New» ; gui_builder.py:312 «Create» ; gui.py:2582 «Launch» -->
 
 ## ① <kbd>`1 Rig`</kbd> <!-- src: gui_builder.py:643 «1 Rig» -->
 
 3. Mise au point sous le projecteur IR (<kbd>`Phone monitor`</kbd>). <!-- src: gui_builder.py:860 «Phone monitor» -->
-4. <kbd>`Region of Interest`</kbd>, <kbd>`Enable ROI`</kbd>, double-clic sur l'image : tracer le mur dansé + une marge. Autre soir : vérifier qu'elle couvre encore le mur. <!-- src: gui_builder.py:2101 «Region of Interest» ; gui_builder.py:2104 «Enable ROI» -->
-5. Masque, seulement où personne ne danse jamais : <kbd>`Exclusion Mask`</kbd>, <kbd>`Edit`</kbd>. Dans le doute, rien. <!-- src: gui_builder.py:2055 «Exclusion Mask» ; gui_builder.py:2062 «Edit» -->
+4. <kbd>`Region of Interest`</kbd>, <kbd>`Enable ROI`</kbd>, double-clic sur l'image : tracer le mur dansé + une marge. Autre soir : vérifier qu'elle couvre encore le mur. <!-- src: gui_builder.py:2103 «Region of Interest» ; gui_builder.py:2106 «Enable ROI» -->
+5. Masque, seulement où personne ne danse jamais : <kbd>`Exclusion Mask`</kbd>, <kbd>`Edit`</kbd>. Dans le doute, rien. <!-- src: gui_builder.py:2057 «Exclusion Mask» ; gui_builder.py:2064 «Edit» -->
 6. <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:396 «Ctrl+S» -->
-7. Sous la zone, `Network input … fits your zone: … press 'Use it' (STANDBY)` : <kbd>`Use it`</kbd>. Quelques secondes sans suivi. <!-- src: core/fit_input.py:393 «press 'Use it' (STANDBY)» ; gui_builder.py:2082 «Use it» -->
-   - Bon quand : `Network input … runs now - Save the project to keep it`, l'image bouge de nouveau, `FPS:` pas rouge. La sauvegarde vient en ②. <!-- src: app.py:2998 « runs now - Save the project to keep it» ; gui_builder.py:453 «FPS:» -->
-   - `FPS:` rouge → **relancer WallDance sans sauvegarder, son projet, <kbd>`Launch`</kbd>, sans <kbd>`Use it`</kbd>.** <!-- src: gui_builder.py:453 «FPS:» ; gui.py:2579 «Launch» ; gui_builder.py:2082 «Use it» -->
+7. Sous la zone, `Network input … fits your zone: … press 'Use it' (STANDBY)` : <kbd>`Use it`</kbd>. Quelques secondes sans suivi. <!-- src: core/fit_input.py:393 «press 'Use it' (STANDBY)» ; gui_builder.py:2084 «Use it» -->
+   - Bon quand : `Network input … runs now - Save the project to keep it`, l'image bouge de nouveau, `FPS:` pas rouge. La sauvegarde vient en ②. <!-- src: app.py:3005 « runs now - Save the project to keep it» ; gui_builder.py:453 «FPS:» -->
+   - `FPS:` rouge → **relancer WallDance sans sauvegarder, son projet, <kbd>`Launch`</kbd>, sans <kbd>`Use it`</kbd>.** <!-- src: gui_builder.py:453 «FPS:» ; gui.py:2582 «Launch» ; gui_builder.py:2084 «Use it» -->
 
 ## ② <kbd>`2 Calibrate`</kbd> <!-- src: gui_builder.py:644 «2 Calibrate» -->
 
-8. Mur vide, personne dans l'image : <kbd>`CALIBRATE`</kbd> (20 à 30 s). Carte `Scene Calibration` : <kbd>`Save to project`</kbd>, attendre `Saved to project.`, <kbd>`Close`</kbd>. <!-- src: gui_builder.py:892 «CALIBRATE» ; gui.py:3149 «Scene Calibration» ; gui.py:3169 «Save to project» ; gui.py:2465 «Saved to project.» ; gui.py:1752 «Close» -->
-   - `Stopped: someone in view, …` → **vider le mur, <kbd>`CALIBRATE`</kbd>.** <!-- src: runtime/calibration_flows.py:720 «Stopped: someone in view, » ; gui_builder.py:892 «CALIBRATE» -->
-9. Enregistrer le mur vide : <kbd>`REC`</kbd>, un emplacement libre (1 à 9), 15 s, <kbd>`REC`</kbd>. Noter l'emplacement. <!-- src: gui_builder.py:1455 «REC» -->
-10. <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, entier, immobile 10 s au fond du mur. Jusqu'à nouvel ordre : <kbd>`Cancel - put back`</kbd>, pas <kbd>`Keep and save`</kbd>. <!-- src: gui_builder.py:990 «A DANCER, 10 s» ; gui.py:1000 «Cancel - put back» ; gui.py:997 «Keep and save» -->
+8. Mur vide, personne dans l'image : <kbd>`CALIBRATE`</kbd> (20 à 30 s). Carte `Scene Calibration` : <kbd>`Save to project`</kbd>, attendre `Saved to project.`, <kbd>`Close`</kbd>. <!-- src: gui_builder.py:892 «CALIBRATE» ; gui.py:3152 «Scene Calibration» ; gui.py:3172 «Save to project» ; gui.py:2468 «Saved to project.» ; gui.py:1755 «Close» -->
+   - `Stopped: someone in view, …` → **vider le mur, <kbd>`CALIBRATE`</kbd>.** <!-- src: runtime/calibration_flows.py:721 «Stopped: someone in view, » ; gui_builder.py:892 «CALIBRATE» -->
+9. Enregistrer le mur vide : <kbd>`REC`</kbd>, un emplacement libre (1 à 9), 15 s, <kbd>`REC`</kbd>. Noter l'emplacement. <!-- src: gui_builder.py:1457 «REC» -->
+10. <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, entier, debout, qui se déplace lentement de côté 10 s au fond du mur. Jusqu'à nouvel ordre : <kbd>`Cancel - put back`</kbd>, pas <kbd>`Keep and save`</kbd>. <!-- src: gui_builder.py:990 «A DANCER, 10 s» ; gui.py:1003 «Cancel - put back» ; gui.py:1000 «Keep and save» -->
 11. <kbd>`Check readiness`</kbd>. Bon quand : <!-- src: gui_builder.py:929 «Check readiness» -->
     - `camera` : `link limit 124 MB/s`, sans `below the 15 FPS show floor` ; sinon → **noter, continuer.** <!-- src: core/ops_monitor.py:135 «camera» ; core/ops_monitor.py:163 «link limit » ; core/ops_monitor.py:144 « FPS show floor» -->
     - `osc` vert ; rouge `nothing listening on …` → **ouvrir TouchDesigner, puis <kbd>`Check readiness`</kbd>.** <!-- src: core/ops_monitor.py:278 «osc» ; core/ops_monitor.py:263 «nothing listening on » ; gui_builder.py:929 «Check readiness» -->
-    - `enhancement` vert ; sinon → **<kbd>`Ctrl+Shift+E`</kbd>, <kbd>`Advanced`</kbd>, <kbd>`Enhancement`</kbd>, <kbd>`Enable`</kbd>, <kbd>`Ctrl+S`</kbd>.** <!-- src: core/ops_monitor.py:567 «enhancement» ; gui.py:423 «Ctrl+Shift+E» ; gui_builder.py:687 «Advanced» ; gui_builder.py:695 «Enhancement» ; gui_builder.py:1712 «Enable» ; gui_builder.py:396 «Ctrl+S» -->
-    - `ROI` et `plate exposure` pas rouges ; rouge → **reprendre la zone (①), puis <kbd>`CALIBRATE`</kbd>.** <!-- src: core/ops_monitor.py:596 «ROI» ; app.py:3112 «plate exposure» ; gui_builder.py:892 «CALIBRATE» -->
+    - `enhancement` vert ; sinon → **<kbd>`Ctrl+Shift+E`</kbd>, <kbd>`Advanced`</kbd>, <kbd>`Enhancement`</kbd>, <kbd>`Enable`</kbd>, <kbd>`Ctrl+S`</kbd>.** <!-- src: core/ops_monitor.py:567 «enhancement» ; gui.py:423 «Ctrl+Shift+E» ; gui_builder.py:687 «Advanced» ; gui_builder.py:695 «Enhancement» ; gui_builder.py:1714 «Enable» ; gui_builder.py:396 «Ctrl+S» -->
+    - `ROI` et `plate exposure` pas rouges ; rouge → **reprendre la zone (①), puis <kbd>`CALIBRATE`</kbd>.** <!-- src: core/ops_monitor.py:596 «ROI» ; app.py:3119 «plate exposure» ; gui_builder.py:892 «CALIBRATE» -->
     - `dancer size` non vérifié : normal. <!-- src: core/ops_monitor.py:395 «dancer size» -->
 
 ## ③ <kbd>`3 Live`</kbd> <!-- src: gui_builder.py:645 «3 Live» -->
 
-12. <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur. <!-- src: gui_builder.py:1253 «Max dancers» -->
-13. <kbd>`Markers`</kbd> coché, puis <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:1312 «Markers» ; gui_builder.py:396 «Ctrl+S» -->
-14. <kbd>`RUN`</kbd>, et rester en <kbd>`RUN`</kbd>. <!-- src: gui_builder.py:1160 «RUN» -->
+12. <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur. <!-- src: gui_builder.py:1255 «Max dancers» -->
+13. <kbd>`Markers`</kbd> coché, puis <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:1314 «Markers» ; gui_builder.py:396 «Ctrl+S» -->
+14. <kbd>`RUN`</kbd>, et rester en <kbd>`RUN`</kbd>. <!-- src: gui_builder.py:1162 «RUN» -->
 
 ## En jeu
 
 - Bandeau d'état : une ligne à surveiller, `camera stalls`. Orange ou rouge → **noter l'heure ; entre deux pièces, rebrancher à fond le câble USB de la caméra, aux deux bouts ; toujours orange : l'autre câble.** <!-- src: core/ops_monitor.py:1199 «camera stalls» -->
-- Le point saute sur une lampe ou une fenêtre → **décocher <kbd>`Markers`</kbd>, noter l'heure.** <!-- src: gui_builder.py:1312 «Markers» -->
+- Le point saute sur une lampe ou une fenêtre → **décocher <kbd>`Markers`</kbd>, noter l'heure.** <!-- src: gui_builder.py:1314 «Markers» -->
 - Autre orange : **noter, continuer.** Autre rouge : [la fiche, §3](FICHE_TECHNICIEN_FR.md#3-orange-ou-rouge-quoi-faire).
 - Point à bord orange : point maintenu, la danseuse n'est pas vue.
 
 ## Enregistrer chaque pièce
 
-<kbd>`REC`</kbd> → `REC ARMED - Select slot` → un emplacement libre (1 à 9) → `SLOT …` rouge. <kbd>`REC`</kbd> à la fin de la pièce. Noter : l'emplacement, la pièce, l'heure. `SLOT …` bleu = une relecture → **<kbd>`LIVE`</kbd>, tout de suite.** <!-- src: gui_builder.py:1455 «REC» ; gui.py:1455 «REC ARMED - Select slot» ; gui.py:1458 «SLOT » ; gui_builder.py:514 «LIVE» -->
+<kbd>`REC`</kbd> → `REC ARMED - Select slot` → un emplacement libre (1 à 9) → `SLOT …` rouge. <kbd>`REC`</kbd> à la fin de la pièce. Noter : l'emplacement, la pièce, l'heure. `SLOT …` bleu = une relecture → **<kbd>`LIVE`</kbd>, tout de suite.** <!-- src: gui_builder.py:1457 «REC» ; gui.py:1458 «REC ARMED - Select slot» ; gui.py:1461 «SLOT » ; gui_builder.py:514 «LIVE» -->

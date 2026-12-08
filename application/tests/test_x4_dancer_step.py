@@ -859,3 +859,82 @@ def test_a_step_whose_frames_stop_ends():
     assert not flows._calibrating and not flows.dancer_busy
     assert settings.enhance_enabled is False and (flows.enhancer.gamma, flows.enhancer.clahe_clip) == (0.8, 1.0)
     assert "no frames for 5 s" in flows.ui.show_toast.call_args[0][0]
+
+
+# ------------------------------------------------------------------ t-077 review: the card asks for a check
+# Her foreground alone cannot tell her from her shadow attached to her, a second body merged with hers, a light that
+# moves, or the lit half of her: each is measured (a steady, moving, whole group) -- none is refused, each is flagged
+# on the card (orange) before Keep, and a height far from the one in use is flagged as well.
+
+def _sway(r, i, amp=25.0):
+    d = amp * np.sin(i / 6.0)
+    return (r[0] + d, r[1], r[2] + d, r[3])
+
+
+def _fg_alone(rect_of):
+    return _run_step(lambda i, e: observe([], _fg([rect_of(i)]), conf=0.15, lb_scale=1.0))
+
+
+def test_the_four_wrong_heights_of_a_foreground_alone_are_flagged_not_refused():
+    from core.dancer_step import result_checks
+    cases = {                                         # a 100 px dancer, as the step sees each
+        "shadow attached": (_fg_alone(lambda i: _sway((180.0, 300.0, 240.0, 460.0), i)), 160.0),
+        "stacked duo merged": (_fg_alone(lambda i: _sway((180.0, 150.0, 220.0, 350.0), i, 45.0)), 200.0),
+        "a moving light": (_fg_alone(lambda i: _sway((300.0, 400.0, 360.0, 460.0), i, 80.0)), 60.0),
+        "dark legs": (_fg_alone(lambda i: _sway((180.0, 300.0, 220.0, 350.0), i)), 50.0),
+    }
+    for name, (r, h) in cases.items():
+        assert r.people == 1 and r.by_foreground and r.height_px == pytest.approx(h), name   # measured
+        checks = result_checks(r, current_px=150.0)
+        assert checks and "outline alone" in checks[0], name                                 # flagged
+    far = {name: result_checks(r, current_px=150.0)[1:] for name, (r, _h) in cases.items()}
+    assert far["a moving light"] == ["60 px is 0.4 x the height in use (150 px)"]
+    assert far["dark legs"] == ["50 px is 0.3 x the height in use (150 px)"]
+    assert far["shadow attached"] == [] and far["stacked duo merged"] == []                 # within 1.5 x of 150
+    assert result_checks(cases["dark legs"][0], current_px=150.0, kept_px=100.0)[1:] == [
+        "50 px is 0.3 x the height in use (150 px)", "50 px is 0.5 x the last height kept (100 px)"]
+
+
+def test_a_height_from_her_boxes_close_to_the_one_in_use_needs_no_check():
+    from core.dancer_step import result_checks
+    r = _run_step(lambda i, e: observe([_box(DANCER, 0.6)], _fg([DANCER]), conf=0.15, lb_scale=1.0))
+    assert not r.by_foreground and r.height_px == pytest.approx(100.0)
+    assert result_checks(r, current_px=100.0) == [] and result_checks(r, current_px=140.0) == []
+    assert result_checks(r, current_px=160.0) == ["100 px is 0.6 x the height in use (160 px)"]
+    assert result_checks(r, current_px=None, kept_px=0) == []
+    nobody = _run_step(lambda i, e: observe([], _fg([]), conf=0.15, lb_scale=1.0))
+    assert result_checks(nobody, current_px=150.0) == []
+
+
+def test_the_card_shows_the_check_in_orange_and_keep_still_saves():
+    # the detector never sees her; her outline moves: measured on her foreground alone, the card says so
+    i = {"n": 0}
+
+    def scene(settings, enhancer):
+        i["n"] += 1
+        return [], [_sway(DANCER, i["n"])]
+    flows, proc, settings = _flows(scene)
+    flows._cb_dancer_step()
+    _main_loop(flows, proc, settings)
+    assert settings.person_height_px == 100
+    (line, details), kw = flows.ui.show_dancer_card.call_args
+    assert line.startswith("Set: person height 100 px")
+    assert kw["check"].startswith("CHECK before Keep: measured on her outline alone (the detector saw her in 0 of ")
+    assert "Her box on the picture must hold her whole body, alone" in kw["check"]
+    st = flows.calibration_state["dancer_step"]
+    assert st["by_foreground"] is True and st["checked"] is True
+    flows._cb_dancer_decision(True)                        # Keep stays the technician's: it saves
+    flows.configs._cb_save_config.assert_called_once()
+
+
+def test_the_step_asks_her_to_move_slowly_side_to_side():
+    from core.dancer_step import STEP_ASK
+    assert "moving slowly side to side" in STEP_ASK and "still" not in STEP_ASK
+    flows, proc, settings = _flows(_helps)
+    flows._cb_dancer_step()
+    assert STEP_ASK in flows.ui.show_toast.call_args[0][0]
+    flows._cb_dancer_step()                                # cancel
+    flows2, proc2, settings2 = _flows(lambda s, e: ([], [(180.0 + (s is None), 300.0, 220.0, 400.0)]))
+    flows2._cb_dancer_step()
+    _main_loop(flows2, proc2, settings2)                   # a still group: no yardstick, the message says move
+    assert "moving slowly side to side" in flows2.ui.show_toast.call_args[0][0]

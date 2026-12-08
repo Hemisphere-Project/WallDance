@@ -1041,6 +1041,7 @@ class DancerStepCard(Event):
     answers with a DancerStepDecision."""
     line: str
     details: str = ""
+    check: str = ""      # t-077: what to check on the picture before Keep (orange on the card); "" = nothing
 
 
 @dataclass(frozen=True)

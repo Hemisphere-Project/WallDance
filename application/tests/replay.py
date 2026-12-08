@@ -312,8 +312,9 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
     settings.fg_plate_path = str(config.get("fg_plate_path", "") or "")
     # #t-076 marker source (project key, off by default); its static map takes the project's plate as the
     # app does (plates/latest.npz, resolved by main() into "marker_plate_path"), the foreground untouched
-    from core.config import MARKER_SOURCE
+    from core.config import MARKER_SOURCE, TRACKER_REACH_MIN_PX
     settings.marker_source = bool(config.get("marker_source", MARKER_SOURCE))
+    settings.reach_floor_px = int(config.get("reach_floor_px", TRACKER_REACH_MIN_PX))   # t-077 (project key)
     settings.roi_enabled = bool(config.get("roi_enabled", False))
     settings.roi_x = int(config.get("roi_x", 0))
     settings.roi_y = int(config.get("roi_y", 0))

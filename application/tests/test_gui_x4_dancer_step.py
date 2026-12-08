@@ -74,8 +74,13 @@ def test_the_card_keeps_or_cancels_through_its_buttons():
         _press("dancer_step_keep_btn")
         assert decisions == [True] and not dpg.does_item_exist("dancer_step_modal")
         WallDanceGUI.show_dancer_step_card(me, "Set: ...", "")
+        assert not dpg.does_item_exist("dancer_step_check")          # nothing to check: no orange line
         _press("dancer_step_cancel_btn")
         assert decisions == [True, False] and not dpg.does_item_exist("dancer_step_modal")
+        WallDanceGUI.show_dancer_step_card(me, "Set: ...", "Her height", check="CHECK before Keep: outline alone")
+        assert dpg.get_value("dancer_step_check") == "CHECK before Keep: outline alone"   # t-077: orange, before Keep
+        _press("dancer_step_keep_btn")
+        assert decisions == [True, False, True] and not dpg.does_item_exist("dancer_step_check")
     finally:
         dpg.destroy_context()
 
@@ -133,3 +138,6 @@ def test_the_adapter_sends_the_step_and_the_decision_and_paints_its_events():
     handlers[api.DancerStepCard](api.DancerStepCard("Set: ...", ""))
     handlers[api.DancerBand](api.DancerBand("warn", "dancer ~75 px"))
     assert painted == [("card", "Set: ..."), ("band", "warn")]
+    gui.show_dancer_step_card = lambda line, details, check="": painted.append(("check", check))   # t-077
+    handlers[api.DancerStepCard](api.DancerStepCard("Set: ...", "", "CHECK before Keep: x"))
+    assert painted[-1] == ("check", "CHECK before Keep: x")

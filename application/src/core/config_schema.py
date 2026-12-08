@@ -60,6 +60,7 @@ _RANGES = {
     "ids_ratio": (0.5, 2.0),                 # the apply path float()s it: junk is dropped here
     "ids_throughput_limit_mbps": (0.0, 1000.0),   # shared key, 0 = the camera's own; absent = 124 (config.py)
     "person_height_px": (10, 1500),
+    "reach_floor_px": (0, 1500),             # t-077: the tracker's reach floor (0 = off; absent = 150, config.py)
     "person_height_min_ratio": (0.05, 1.0),
     "person_height_max_ratio": (1.0, 10.0),
     "tracker_max_age": (1, 300),

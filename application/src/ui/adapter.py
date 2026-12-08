@@ -436,7 +436,8 @@ class DpgUiAdapter:
                 None if self.wizard.on_pool_changed(e.rows, e.proposal)
                 else self.gui.show_calib2_dialog(e.rows, e.proposal)),
             api.Calib2ProposalUpdated: lambda e: self.gui.update_calib2_proposal(e.proposal),
-            api.DancerStepCard: lambda e: self.gui.show_dancer_step_card(e.line, e.details),   # X4
+            api.DancerStepCard: lambda e: self.gui.show_dancer_step_card(e.line, e.details,    # X4
+                                                                         **({"check": e.check} if e.check else {})),
             api.DancerBand: lambda e: self.gui.show_dancer_band(e.state, e.text),              # #t-050 ②
             api.FittedInput: lambda e: self.gui.show_fitted_input(e.state, e.text, e.use),     # #t-070 F2a
             api.AimCalibStateChanged: lambda e: self.gui.update_aim_calib_state(e.text),

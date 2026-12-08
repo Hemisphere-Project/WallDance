@@ -969,9 +969,9 @@ class WallDanceGUI:
         if 'on_dancer_step' in self.callbacks:
             self.callbacks['on_dancer_step']()
 
-    def show_dancer_step_card(self, line: str, details: str = ""):
+    def show_dancer_step_card(self, line: str, details: str = "", check: str = ""):
         """X4: the dancer step's card -- what it set (applied to this session already), Keep (saved to the
-        project) or Cancel (everything put back)."""
+        project) or Cancel (everything put back); ``check`` (orange): what to look at before Keep (t-077)."""
         tag = "dancer_step_modal"
         if dpg.does_item_exist(tag):
             dpg.delete_item(tag)
@@ -989,6 +989,9 @@ class WallDanceGUI:
                         no_collapse=True):
             dpg.add_spacer(height=scaled(6))
             dpg.add_text(line, wrap=scaled(490), color=TEXT_NORMAL)
+            if check:
+                dpg.add_spacer(height=scaled(6))
+                dpg.add_text(check, wrap=scaled(490), color=WARN_ORANGE, tag="dancer_step_check")
             if details:
                 dpg.add_spacer(height=scaled(6))
                 dpg.add_text(details, wrap=scaled(490), color=TEXT_DIM)

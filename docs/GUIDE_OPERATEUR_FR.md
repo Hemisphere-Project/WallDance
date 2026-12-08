@@ -78,25 +78,25 @@ Caler (§5), mettre en jeu, surveiller le bandeau d'état (§6), faire l'action 
 |---|---|---|---|---|
 | ① | Le cadrage | <kbd>`1 Rig`</kbd> | tracer la zone de détection ; le nombre de danseurs | la zone entoure le mur dansé <!-- src: gui_builder.py:643 «1 Rig» --> |
 | ② | Le calibrage à vide | <kbd>`2 Calibrate`</kbd> | mur vide, <kbd>`CALIBRATE`</kbd>, <kbd>`Save to project`</kbd> | la carte `Scene Calibration` est sauvegardée <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui.py:3164 «Save to project» ; gui.py:3144 «Scene Calibration» --> |
-| ③ | Le calibrage danseur | <kbd>`2 Calibrate`</kbd> | <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, immobile 10 s ; <kbd>`Keep and save`</kbd> | au contrôle, `dancer size` `OK` <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui.py:993 «Keep and save» ; core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
+| ③ | Le calibrage danseur | <kbd>`2 Calibrate`</kbd> | <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, debout, qui se déplace lentement de côté, 10 s ; <kbd>`Keep and save`</kbd> | au contrôle, `dancer size` `OK` <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui.py:993 «Keep and save» ; core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
 | ④ | Le contrôle | <kbd>`2 Calibrate`</kbd> | lire <kbd>`Check readiness`</kbd> | `READY` <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:929 «Check readiness» ; core/ops_monitor.py:59 «READY» @«"READY"» --> |
-| ⑤ | La mise en jeu | <kbd>`3 Live`</kbd> | <kbd>`RUN`</kbd>, puis ne plus toucher | bandeau d'état vert (`OK`) <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
+| ⑤ | La mise en jeu | <kbd>`3 Live`</kbd> | <kbd>`RUN`</kbd>, puis ne plus toucher | bandeau d'état vert (`OK`) <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1162 «RUN» @«label="RUN"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/run_vert.jpg" width="100%" alt="La fenêtre WallDance en RUN, la ligne de santé verte"><figcaption style="font-size: 0.9em; color: #444;">En RUN, le bandeau d'état vert. Image de banc : [CV] au lieu de [IDS].</figcaption></figure>
 
 ### Les règles d'or
 
 1. **Un seul WallDance ouvert** : un seul logiciel tient la caméra.
-2. **En jeu, un seul réglage : <kbd>`Max dancers`</kbd>**, et ce qu'un message demande (§6.3). <!-- src: gui_builder.py:1246 «Max dancers» -->
+2. **En jeu, un seul réglage : <kbd>`Max dancers`</kbd>**, et ce qu'un message demande (§6.3). <!-- src: gui_builder.py:1248 «Max dancers» -->
 3. **Après chaque changement, <kbd>`Ctrl+S`</kbd>** : sinon une relance l'oublie. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
-4. **Jamais un emplacement (1 à 9) cliqué en <kbd>`RUN`</kbd>** : les visuels suivraient l'enregistrement (§6.4). <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» -->
+4. **Jamais un emplacement (1 à 9) cliqué en <kbd>`RUN`</kbd>** : les visuels suivraient l'enregistrement (§6.4). <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 ## 2. Matériel et branchements
 
 - **Le portable** (Windows, carte NVIDIA) : WallDance et TouchDesigner **[à compléter par Thomas : le même portable le 7/12 et le 12/12]**. Sur secteur, arrière surélevé, aérations dégagées, capot ouvert, bouton d'alimentation intouché. Aucun autre logiciel de caméra.
 - **La caméra** IDS : câble USB3 enfoncé à fond des deux côtés, alimentation branchée **[à compléter par Thomas : la caméra a-t-elle une alimentation à part]**. Objectif 6 mm, filtre infrarouge, montage vertical **[à compléter par Thomas : même caméra, même objectif, même montage]**. La brancher avant WallDance, sinon `[CV]` au lieu de `[IDS]`. <!-- src: gui.py:2055 «[CV]» @«"[CV]"» ; gui.py:2052 «[IDS]» @«"[IDS]"» -->
 - **Le projecteur IR** : à moins de 10 cm de l'objectif, vers le mur, allumé avant <kbd>`CALIBRATE`</kbd>. Aucune lampe dans l'image. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
-- **Les ceintures IR** : portées, <kbd>`IR belt`</kbd> coché (<kbd>`3 Live`</kbd>) **[à compléter par Thomas : ceintures portées le 7/12 et le 12/12]**. <!-- src: gui_builder.py:1293 «IR belt» @«label="IR belt"» ; gui_builder.py:645 «3 Live» -->
+- **Les ceintures IR** : portées, <kbd>`IR belt`</kbd> coché (<kbd>`3 Live`</kbd>) **[à compléter par Thomas : ceintures portées le 7/12 et le 12/12]**. <!-- src: gui_builder.py:1295 «IR belt» @«label="IR belt"» ; gui_builder.py:645 «3 Live» -->
 - **Le réseau** : 7–8/12, le portable en 4G pour l'assistance à distance **[à compléter par Thomas : la 4G du portable ou un routeur 4G]**.
 
 **Avant WallDance, dans l'ordre :** secteur, caméra, projecteur IR, TouchDesigner avec le projet des visuels, la 4G (7–8/12), puis WallDance (§3).
@@ -116,7 +116,7 @@ Caler (§5), mettre en jeu, surveiller le bandeau d'état (§6), faire l'action 
 2. `WallDance - Select Project` : cliquer le projet du lieu, puis <kbd>`Launch`</kbd>. Pas de projet ici : le créer (ci-dessous). <!-- src: gui.py:2562 «WallDance - Select Project» ; gui.py:2574 «Launch» @«label="Launch"» -->
 3. `Model Loading` : attendre qu'elle se ferme. <!-- src: gui.py:2911 «Model Loading» -->
 
-**C'est bon quand :** le badge du haut dit <kbd>`RUN`</kbd> ; le contrôle se lance seul (§5.4). <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» -->
+**C'est bon quand :** le badge du haut dit <kbd>`RUN`</kbd> ; le contrôle se lance seul (§5.4). <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/choix_projet.jpg" width="60%" alt="La fenêtre WallDance - Select Project"><figcaption style="font-size: 0.9em; color: #444;">Le choix du projet : le dernier sauvegardé en tête, surligné.</figcaption></figure>
 
@@ -153,7 +153,7 @@ Ce secours n'a ni ③, ni <kbd>`Try other settings`</kbd>, ni bandeau d'état, n
 
 ### Arrêter WallDance
 
-1. <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» -->
+1. <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» -->
 2. <kbd>`Ctrl+S`</kbd> si un réglage a changé. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 3. Fermer `WallDance Control Panel` par sa croix. <!-- src: gui.py:3525 «WallDance Control Panel» -->
 
@@ -168,7 +168,7 @@ Les huit zones de la fenêtre, de §4.1 à §4.7 (zones 5 et 6 : §4.5).
 ### 4.1 La barre du haut
 
 - <kbd>`Project:`</kbd> et le projet ; la disquette sauvegarde (<kbd>`Ctrl+S`</kbd>). <!-- src: gui_builder.py:377 «Project:» @«"Project:"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
-- <kbd>`RUN`</kbd> (vert) : détection et envoi des points ; <kbd>`STANDBY`</kbd> (jaune) : rien n'est envoyé. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» -->
+- <kbd>`RUN`</kbd> (vert) : détection et envoi des points ; <kbd>`STANDBY`</kbd> (jaune) : rien n'est envoyé. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» -->
 - `CAM:` `ON` `[IDS]` : la bonne caméra ; `[CV]` : une autre. `OSC:` `ON` : les points partent. `REMOTE` : l'assistance à distance est là. <!-- src: gui_builder.py:415 «CAM:» @«"CAM:"» ; gui.py:2045 «ON» @«"ON" if camera_running» ; gui.py:2072 «ON» @«"ON" if osc_enabled» ; gui.py:2052 «[IDS]» @«"[IDS]"» ; gui.py:2055 «[CV]» @«"[CV]"» ; gui_builder.py:431 «OSC:» @«"OSC:"» ; gui_builder.py:435 «REMOTE» @«"REMOTE"» -->
 - `[TRT]` : moteur de détection normal ; `[PT]` : lent. `FPS:` : images par seconde, vert à 19 et plus, rouge à 10 et moins. <!-- src: gui.py:2275 «[TRT]» @«"[TRT]"» ; gui_builder.py:444 «[PT]» @«"[PT]"» ; gui_builder.py:453 «FPS:» @«"FPS:"» -->
 
@@ -185,8 +185,8 @@ Les huit zones de la fenêtre, de §4.1 à §4.7 (zones 5 et 6 : §4.5).
 
 ### 4.4 Le panneau de droite
 
-- <kbd>`1 Rig`</kbd> ouvre <kbd>`1 - Rig & Frame`</kbd> (§5.1) ; <kbd>`2 Calibrate`</kbd>, <kbd>`2 - Calibrate (empty wall)`</kbd> (§5.2 à §5.4, §5.6) ; <kbd>`3 Live`</kbd>, <kbd>`6 - Go Live`</kbd> (§5.5). <!-- src: gui_builder.py:643 «1 Rig» ; gui_builder.py:764 «1 - Rig & Frame» ; gui_builder.py:644 «2 Calibrate» ; gui_builder.py:884 «2 - Calibrate (empty wall)» ; gui_builder.py:645 «3 Live» ; gui_builder.py:1141 «6 - Go Live» -->
-- Dans <kbd>`3 Live`</kbd>, `ids: …` donne l'état de chaque point : `live`, vu ; `held on the foreground`, `held on the belt`, `held on a weak detection`, maintenu ; `coasting`, sur sa lancée ; `lost`, plus envoyé. `(nothing sent)` : <kbd>`STANDBY`</kbd> ou OSC coupé. <!-- src: gui_builder.py:645 «3 Live» ; core/points_report.py:75 «ids: » @«return "ids: "» ; core/points_report.py:14 «live» @«"live": "live"» ; core/points_report.py:15 «held on the foreground» ; core/points_report.py:16 «held on the belt» ; core/points_report.py:17 «held on a weak detection» ; core/points_report.py:18 «coasting» @«"coasting": "coasting"» ; core/points_report.py:19 «lost» @«"lost": "lost"» ; core/points_report.py:62 «(nothing sent)» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» -->
+- <kbd>`1 Rig`</kbd> ouvre <kbd>`1 - Rig & Frame`</kbd> (§5.1) ; <kbd>`2 Calibrate`</kbd>, <kbd>`2 - Calibrate (empty wall)`</kbd> (§5.2 à §5.4, §5.6) ; <kbd>`3 Live`</kbd>, <kbd>`6 - Go Live`</kbd> (§5.5). <!-- src: gui_builder.py:643 «1 Rig» ; gui_builder.py:764 «1 - Rig & Frame» ; gui_builder.py:644 «2 Calibrate» ; gui_builder.py:884 «2 - Calibrate (empty wall)» ; gui_builder.py:645 «3 Live» ; gui_builder.py:1143 «6 - Go Live» -->
+- Dans <kbd>`3 Live`</kbd>, `ids: …` donne l'état de chaque point : `live`, vu ; `held on the foreground`, `held on the belt`, `held on a weak detection`, maintenu ; `coasting`, sur sa lancée ; `lost`, plus envoyé. `(nothing sent)` : <kbd>`STANDBY`</kbd> ou OSC coupé. <!-- src: gui_builder.py:645 «3 Live» ; core/points_report.py:75 «ids: » @«return "ids: "» ; core/points_report.py:14 «live» @«"live": "live"» ; core/points_report.py:15 «held on the foreground» ; core/points_report.py:16 «held on the belt» ; core/points_report.py:17 «held on a weak detection» ; core/points_report.py:18 «coasting» @«"coasting": "coasting"» ; core/points_report.py:19 «lost» @«"lost": "lost"» ; core/points_report.py:62 «(nothing sent)» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» -->
 - **Un point maintenu** reste au plus 30 s. Sur un mur vide : regarder ce qui bouge là (rideau, corde).
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/panneau_live.jpg" width="42%" alt="Le panneau 3 Live en entier"><figcaption style="font-size: 0.9em; color: #444;">Le panneau 3 Live en STANDBY : ids: finit par (nothing sent).</figcaption></figure>
@@ -197,7 +197,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 
 ### 4.6 La barre des enregistrements
 
-<kbd>`LIVE`</kbd> (la caméra), <kbd>`REC`</kbd> (enregistrer, §5.2), les emplacements 1 à 9 (gris vide, bleu plein, rouge en enregistrement). **Un clic sur un emplacement lance sa lecture** (§6.4). <kbd>`IMPORT`</kbd>, <kbd>`ISSUE`</kbd> : outils experts, non. <!-- src: gui_builder.py:1448 «LIVE» @«label="LIVE"» ; gui.py:1448 «LIVE» @«"rec_status_text", "LIVE"» ; gui_builder.py:1455 «REC» @«label="REC"» ; gui_builder.py:1475 «IMPORT» @«label="IMPORT"» ; gui_builder.py:1525 «ISSUE» @«label="ISSUE"» -->
+<kbd>`LIVE`</kbd> (la caméra), <kbd>`REC`</kbd> (enregistrer, §5.2), les emplacements 1 à 9 (gris vide, bleu plein, rouge en enregistrement). **Un clic sur un emplacement lance sa lecture** (§6.4). <kbd>`IMPORT`</kbd>, <kbd>`ISSUE`</kbd> : outils experts, non. <!-- src: gui_builder.py:1448 «LIVE» @«label="LIVE"» ; gui.py:1448 «LIVE» @«"rec_status_text", "LIVE"» ; gui_builder.py:1457 «REC» @«label="REC"» ; gui_builder.py:1475 «IMPORT» @«label="IMPORT"» ; gui_builder.py:1525 «ISSUE» @«label="ISSUE"» -->
 
 ### 4.7 La barre du bas
 
@@ -223,7 +223,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 5. Tirer un rectangle autour du mur dansé, avec une marge pour les entrées et sorties.
 6. Double-cliquer (`ROI edit mode: off`). <!-- src: ui/roi_mask_editor.py:674 «ROI edit mode: off» -->
 7. Le masque (<kbd>`Exclusion Mask`</kbd>), seulement où personne ne danse et où WallDance voit quelqu'un (affiche, reflet) : <kbd>`Edit`</kbd>, cliquer les cases, <kbd>`Edit`</kbd>. Dans le doute, rien. <!-- src: gui_builder.py:2043 «Exclusion Mask» @«label="Exclusion Mask"» ; gui_builder.py:2050 «Edit» @«label="Edit"» -->
-8. <kbd>`3 Live`</kbd> → <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur, au plus (1 à 8). <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1246 «Max dancers» -->
+8. <kbd>`3 Live`</kbd> → <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur, au plus (1 à 8). <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1248 «Max dancers» -->
 9. <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 **C'est bon quand :** le rectangle entoure le mur dansé, rien d'autre de large.
@@ -252,7 +252,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 **C'est bon quand :** `Saved to project.` ; `Wall light:` `ok` ; le contrôle se relance seul (§5.4). <!-- src: gui.py:2460 «Saved to project.» ; core/light_verdict.py:84 «Wall light: » ; core/light_verdict.py:83 «ok» @«"ok": "ok"» -->
 
 - **`Wall light:` `CHECK` ou `RED`** : déplacer le projecteur IR comme dit la consigne, une correction à la fois, puis <kbd>`CALIBRATE`</kbd>. Rouge malgré tout, plus le temps : continuer, noter. En images : [la lumière inégale](SITUATIONS_FR.md#wall_light_uneven). <!-- src: core/light_verdict.py:84 «Wall light: » ; core/light_verdict.py:83 «CHECK» @«"CHECK"» ; core/light_verdict.py:83 «RED» @«"RED"» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
-- **`Stopped: someone in view, …`** : <kbd>`CALIBRATE`</kbd> n'a rien changé et dit où (§9). Une personne : la faire sortir. Un objet : le masquer (§5.1), <kbd>`Ctrl+S`</kbd>. Puis <kbd>`CALIBRATE`</kbd>. En images : [quelqu'un sur le mur](SITUATIONS_FR.md#calibrate_with_dancer). <!-- src: runtime/calibration_flows.py:720 «Stopped: someone in view, » ; core/empty_wall.py:122 «top» @«("top", "middle", "bottom")» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
+- **`Stopped: someone in view, …`** : <kbd>`CALIBRATE`</kbd> n'a rien changé et dit où (§9). Une personne : la faire sortir. Un objet : le masquer (§5.1), <kbd>`Ctrl+S`</kbd>. Puis <kbd>`CALIBRATE`</kbd>. En images : [quelqu'un sur le mur](SITUATIONS_FR.md#calibrate_with_dancer). <!-- src: runtime/calibration_flows.py:721 «Stopped: someone in view, » ; core/empty_wall.py:122 «top» @«("top", "middle", "bottom")» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 - Les autres lignes de la carte : [Messages §4](MESSAGES_FR.md#4-limage-de-fond-la-lumiere-lexposition).
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/calibrate_calcul.jpg" width="45%" alt="Le panneau 2 Calibrate pendant le calcul"><figcaption style="font-size: 0.9em; color: #444;">Pendant le calcul : la ligne bleue, le bouton CANCEL. Image de banc : sans caméra.</figcaption></figure>
@@ -261,19 +261,19 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 
 #### L'enregistrement du mur vide
 
-**Quand :** après ②, pour recalibrer plus tard sans vider le mur (§7.2). **Faire :** <kbd>`REC`</kbd> ; cliquer un emplacement libre (gris) ; 15 s de mur vide ; <kbd>`REC`</kbd>. Noter au cahier de régie l'emplacement, l'heure, l'éclairage. <!-- src: gui_builder.py:1455 «REC» @«label="REC"» -->
+**Quand :** après ②, pour recalibrer plus tard sans vider le mur (§7.2). **Faire :** <kbd>`REC`</kbd> ; cliquer un emplacement libre (gris) ; 15 s de mur vide ; <kbd>`REC`</kbd>. Noter au cahier de régie l'emplacement, l'heure, l'éclairage. <!-- src: gui_builder.py:1457 «REC» @«label="REC"» -->
 
 ### 5.3 Le calibrage danseur — <kbd>`A DANCER, 10 s`</kbd> <!-- src: gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» -->
 
 WallDance règle sur un danseur la taille des danseurs et l'amélioration d'image.
 
-**Quand :** après chaque ②, avant ④, sans besoin de <kbd>`RUN`</kbd>. **Jamais en jeu** : le contraste change. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» -->
+**Quand :** après chaque ②, avant ④, sans besoin de <kbd>`RUN`</kbd>. **Jamais en jeu** : le contraste change. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 **Faire :**
 
-1. Un seul danseur : entier dans l'image, debout, dans l'IR, ceinture portée, au plus loin de la caméra. Personne d'autre.
+1. Un seul danseur : entier dans l'image, debout, dans l'IR, ceinture portée, au plus loin de la caméra. Personne d'autre. Pendant les 10 s, il se déplace lentement de côté (un pas, un balancement) : immobile, le détecteur qui ne le voit pas ne peut pas le mesurer.
 2. <kbd>`2 Calibrate`</kbd> : cliquer <kbd>`A DANCER, 10 s`</kbd>. <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» -->
-3. `A dancer, 10 s: 0%` monte pendant 10 s environ. Ne rien toucher. <!-- src: runtime/calibration_flows.py:945 «A dancer, 10 s: 0%» -->
+3. `A dancer, 10 s: 0%` monte pendant 10 s environ. Ne rien toucher. <!-- src: runtime/calibration_flows.py:946 «A dancer, 10 s: 0%» -->
 4. La carte `A dancer, 10 s` : <kbd>`Keep and save`</kbd>. <kbd>`Cancel - put back`</kbd> remet tout comme avant. <!-- src: gui.py:983 «A dancer, 10 s» @«label="A dancer, 10 s"» ; gui.py:993 «Keep and save» ; gui.py:996 «Cancel - put back» -->
 
 **C'est bon quand :** au contrôle, `dancer size` `OK`. <!-- src: core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» -->
@@ -293,7 +293,7 @@ Les autres lignes de l'étape : [Messages §5](MESSAGES_FR.md#5-le-cadrage-limag
 
 ### 5.4 Le contrôle — <kbd>`Check readiness`</kbd> <!-- src: gui_builder.py:929 «Check readiness» -->
 
-**Quand :** il se lance seul au démarrage, après chaque <kbd>`CALIBRATE`</kbd> et au passage en <kbd>`RUN`</kbd>. Le bouton <kbd>`Check readiness`</kbd> le relance, sans rien arrêter. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:929 «Check readiness» -->
+**Quand :** il se lance seul au démarrage, après chaque <kbd>`CALIBRATE`</kbd> et au passage en <kbd>`RUN`</kbd>. Le bouton <kbd>`Check readiness`</kbd> le relance, sans rien arrêter. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:929 «Check readiness» -->
 
 **Faire :**
 
@@ -301,23 +301,23 @@ Les autres lignes de l'étape : [Messages §5](MESSAGES_FR.md#5-le-cadrage-limag
 2. Chaque ligne non verte : **l'action est à la fin**, après le dernier « - » ou « : ». Le sens : la page [Messages](MESSAGES_FR.md).
 3. Faire l'action, puis <kbd>`Check readiness`</kbd>. <!-- src: gui_builder.py:929 «Check readiness» -->
 
-**C'est bon quand :** `READY`. Le contrôle n'empêche rien : <kbd>`RUN`</kbd> reste possible. <!-- src: core/ops_monitor.py:59 «READY» @«"READY"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+**C'est bon quand :** `READY`. Le contrôle n'empêche rien : <kbd>`RUN`</kbd> reste possible. <!-- src: core/ops_monitor.py:59 «READY» @«"READY"» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/bilan.jpg" width="50%" alt="Le bilan : le verdict en tête et les quinze lignes"><figcaption style="font-size: 0.9em; color: #444;">Le contrôle : le verdict, puis les quinze lignes. Image de banc : [CV], rien n'écoutait l'OSC.</figcaption></figure>
 
-### 5.5 La mise en jeu — <kbd>`RUN`</kbd> <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» -->
+### 5.5 La mise en jeu — <kbd>`RUN`</kbd> <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 **Quand :** après ④.
 
 **Faire :**
 
-1. <kbd>`3 Live`</kbd> : <kbd>`RUN`</kbd>, qui passe au vert. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
-2. En haut : <kbd>`RUN`</kbd>, `CAM:` `ON` `[IDS]`, `OSC:` `ON`, `[TRT]`. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:415 «CAM:» @«"CAM:"» ; gui.py:2045 «ON» @«"ON" if camera_running» ; gui.py:2072 «ON» @«"ON" if osc_enabled» ; gui.py:2052 «[IDS]» @«"[IDS]"» ; gui_builder.py:431 «OSC:» @«"OSC:"» ; gui.py:2275 «[TRT]» @«"[TRT]"» -->
-3. Dans le panneau : <kbd>`Max dancers`</kbd> = le nombre de danseurs ; <kbd>`Use empty wall`</kbd> coché ; `empty wall: ready`. <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:1246 «Max dancers» ; gui_builder.py:1343 «Use empty wall» @«label="Use empty wall"» ; app.py:2095 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
+1. <kbd>`3 Live`</kbd> : <kbd>`RUN`</kbd>, qui passe au vert. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
+2. En haut : <kbd>`RUN`</kbd>, `CAM:` `ON` `[IDS]`, `OSC:` `ON`, `[TRT]`. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:415 «CAM:» @«"CAM:"» ; gui.py:2045 «ON» @«"ON" if camera_running» ; gui.py:2072 «ON» @«"ON" if osc_enabled» ; gui.py:2052 «[IDS]» @«"[IDS]"» ; gui_builder.py:431 «OSC:» @«"OSC:"» ; gui.py:2275 «[TRT]» @«"[TRT]"» -->
+3. Dans le panneau : <kbd>`Max dancers`</kbd> = le nombre de danseurs ; <kbd>`Use empty wall`</kbd> coché ; `empty wall: ready`. <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:1248 «Max dancers» ; gui_builder.py:1343 «Use empty wall» @«label="Use empty wall"» ; app.py:2095 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 **C'est bon quand :** le bandeau d'état est vert (`OK - all … checks fine (…)`), un point sur chaque danseur. <!-- src: core/ops_monitor.py:1552 «checks fine (» @«f"OK - all {len(rows)} checks fine ({shown})"» -->
 
-Le reste du panneau (<kbd>`Detection`</kbd>, <kbd>`Stability`</kbd>, <kbd>`Hold (s)`</kbd>…) : ne pas le changer. <!-- src: gui_builder.py:1172 «Detection» @«add_text("Detection"» ; gui_builder.py:1263 «Stability» @«label="Stability"» ; gui_builder.py:1277 «Hold (s)» @«label="Hold (s)"» -->
+Le reste du panneau (<kbd>`Detection`</kbd>, <kbd>`Stability`</kbd>, <kbd>`Hold (s)`</kbd>…) : ne pas le changer. <!-- src: gui_builder.py:1172 «Detection» @«add_text("Detection"» ; gui_builder.py:1265 «Stability» @«label="Stability"» ; gui_builder.py:1279 «Hold (s)» @«label="Hold (s)"» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/run_actif.jpg" width="42%" alt="Le panneau 3 Live, RUN actif"><figcaption style="font-size: 0.9em; color: #444;">Le panneau 3 Live, RUN actif en vert.</figcaption></figure>
 
@@ -325,7 +325,7 @@ Le reste du panneau (<kbd>`Detection`</kbd>, <kbd>`Stability`</kbd>, <kbd>`Hold 
 
 Le bouton compare le réglage en cours (modèle de détection, taille d'entrée) aux autres, sur les danseurs vus, et **conseille** : rien ne change seul. Facultatif.
 
-**Quand :** à l'échauffement, en <kbd>`RUN`</kbd>, danseurs sur le mur, après <kbd>`CALIBRATE`</kbd>. Jamais en jeu. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
+**Quand :** à l'échauffement, en <kbd>`RUN`</kbd>, danseurs sur le mur, après <kbd>`CALIBRATE`</kbd>. Jamais en jeu. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
 
 **Faire :**
 
@@ -340,9 +340,9 @@ Le bouton compare le réglage en cours (modèle de détection, taille d'entrée)
 
 **Faire :**
 
-1. <kbd>`Apply …`</kbd> (rien après le nom) : cliquer, en <kbd>`RUN`</kbd> aussi. <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
-2. `Apply … (STANDBY: a few seconds without tracking)` ou `Apply … (STANDBY)` : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, cliquer, attendre `Running …`, puis <kbd>`RUN`</kbd>. <!-- src: app.py:3508 «(STANDBY: a few seconds without tracking)» @«"apply_label": f"Apply {winner.label} (STANDBY: a few seconds without tracking)"» ; app.py:3324 «Apply » ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» ; app.py:3500 « (STANDBY)» @«"apply_label": f"Apply {winner.label} (STANDBY)"» ; gui_builder.py:645 «3 Live» ; app.py:3714 «Running » @«Running {winner.label} (the swipe's pick)» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
-3. Une minute plus tard (modèle plus lent : après ses 10 s de <kbd>`RUN`</kbd> surveillées), bandeau d'état vert et TouchDesigner fluide : <kbd>`Ctrl+S`</kbd>. Sinon : pas de <kbd>`Ctrl+S`</kbd>, relancer WallDance (§7.4), noter. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
+1. <kbd>`Apply …`</kbd> (rien après le nom) : cliquer, en <kbd>`RUN`</kbd> aussi. <!-- src: app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
+2. `Apply … (STANDBY: a few seconds without tracking)` ou `Apply … (STANDBY)` : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>, cliquer, attendre `Running …`, puis <kbd>`RUN`</kbd>. <!-- src: app.py:3508 «(STANDBY: a few seconds without tracking)» @«"apply_label": f"Apply {winner.label} (STANDBY: a few seconds without tracking)"» ; app.py:3324 «Apply » ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» ; app.py:3500 « (STANDBY)» @«"apply_label": f"Apply {winner.label} (STANDBY)"» ; gui_builder.py:645 «3 Live» ; app.py:3714 «Running » @«Running {winner.label} (the swipe's pick)» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
+3. Une minute plus tard (modèle plus lent : après ses 10 s de <kbd>`RUN`</kbd> surveillées), bandeau d'état vert et TouchDesigner fluide : <kbd>`Ctrl+S`</kbd>. Sinon : pas de <kbd>`Ctrl+S`</kbd>, relancer WallDance (§7.4), noter. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 **C'est bon quand :** `switching to … between two frames...`, puis en vert `Running … (the swipe's pick) - Save the project to keep it`. <!-- src: app.py:3622 «between two frames...» @«"applying", f"switching to» ; app.py:3720 «(the swipe's pick) - Save the project to keep it» @«Running» -->
 
@@ -350,9 +350,9 @@ Un <kbd>`Apply`</kbd> raté ne coupe rien : l'ancien modèle tourne. <kbd>`Dismi
 
 #### L'essai automatique — la liste <kbd>`Auto:`</kbd> <!-- src: core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» -->
 
-- <kbd>`Auto: suggest`</kbd>, par défaut (`Automatic swipe: … (the default)`) : en <kbd>`RUN`</kbd>, WallDance essaie l'autre modèle en fond et conseille. <kbd>`Auto: off`</kbd> : rien en fond. <!-- src: core/swipe_auto.py:66 «Auto: suggest» @«MODE_OFF: "Auto: off"» ; app.py:1723 «Automatic swipe: » ; application/tests/test_swipe_auto_lock.py:27 «(the default)» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» -->
+- <kbd>`Auto: suggest`</kbd>, par défaut (`Automatic swipe: … (the default)`) : en <kbd>`RUN`</kbd>, WallDance essaie l'autre modèle en fond et conseille. <kbd>`Auto: off`</kbd> : rien en fond. <!-- src: core/swipe_auto.py:66 «Auto: suggest» @«MODE_OFF: "Auto: off"» ; app.py:1723 «Automatic swipe: » ; application/tests/test_swipe_auto_lock.py:27 «(the default)» ; gui_builder.py:1162 «RUN» @«label="RUN"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» -->
 - **Une proposition** : `A better model may be available - see 'Try other settings' (note the time and the line)`, puis, sous <kbd>`Try other settings`</kbd>, une ligne orange finie par `seen twice: note the time and this line`. Noter l'heure et la ligne entière ; puis <kbd>`Apply …`</kbd>, <kbd>`Dismiss`</kbd> ou rien. <!-- src: application/tests/test_swipe_auto_apply_held_back.py:34 «A better model may be available - see 'Try other settings' (note the time and the line)» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» ; application/tests/test_swipe_auto_apply_held_back.py:33 «seen twice: note the time and this line» ; app.py:3504 «Apply » @«"apply_label": f"Apply {winner.label}"» ; gui_builder.py:977 «Dismiss» @«label="Dismiss"» -->
-- **Une alerte rouge finie par `set Auto to off`**, ou TouchDesigner qui rame : dans <kbd>`2 Calibrate`</kbd>, la liste <kbd>`Auto:`</kbd> → <kbd>`Auto: off`</kbd>, en <kbd>`RUN`</kbd> aussi ; <kbd>`Ctrl+S`</kbd>. Ne rien fermer. Noter. <!-- src: runtime/seamless_switch.py:147 «set Auto to off» @«AUTO_TODO =» ; gui_builder.py:644 «2 Calibrate» ; core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» ; gui_builder.py:1160 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
+- **Une alerte rouge finie par `set Auto to off`**, ou TouchDesigner qui rame : dans <kbd>`2 Calibrate`</kbd>, la liste <kbd>`Auto:`</kbd> → <kbd>`Auto: off`</kbd>, en <kbd>`RUN`</kbd> aussi ; <kbd>`Ctrl+S`</kbd>. Ne rien fermer. Noter. <!-- src: runtime/seamless_switch.py:147 «set Auto to off» @«AUTO_TODO =» ; gui_builder.py:644 «2 Calibrate» ; core/swipe_auto.py:66 «Auto: » @«MODE_OFF: "Auto: off"» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» ; gui_builder.py:1162 «RUN» @«label="RUN"» ; gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
 
 Les messages de l'essai : [Messages §2](MESSAGES_FR.md#2-la-vitesse-la-carte-graphique-le-moteur-de-detection). En images : [la proposition](SITUATIONS_FR.md#swipe_suggestion) ; [le mauvais modèle](SITUATIONS_FR.md#wrong_model).
 
@@ -367,7 +367,7 @@ La bande de couleur sous l'image, mise à jour chaque seconde : le pire de ce qu
 | Couleur | Mot | Sens |
 |---|---|---|
 | vert | `OK` | tout va bien <!-- src: core/ops_monitor.py:55 «OK» @«"OK"» --> |
-| bleu-gris | `NOT CHECKED` | pas vérifié (normal en <kbd>`STANDBY`</kbd>) <!-- src: core/ops_monitor.py:55 «NOT CHECKED» @«"NOT CHECKED"» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» --> |
+| bleu-gris | `NOT CHECKED` | pas vérifié (normal en <kbd>`STANDBY`</kbd>) <!-- src: core/ops_monitor.py:55 «NOT CHECKED» @«"NOT CHECKED"» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» --> |
 | orange | `WARN` | à surveiller <!-- src: core/ops_monitor.py:55 «WARN» @«"WARN"» --> |
 | rouge | `FAIL` | un vrai problème <!-- src: core/ops_monitor.py:55 «FAIL» @«"FAIL"» --> |
 
@@ -387,16 +387,16 @@ La bande de couleur sous l'image, mise à jour chaque seconde : le pire de ce qu
 
 ### 6.3 Interdit en jeu
 
-- Les emplacements 1 à 9, <kbd>`REC`</kbd>, <kbd>`IMPORT`</kbd>. <!-- src: gui_builder.py:1455 «REC» @«label="REC"» ; gui_builder.py:1475 «IMPORT» @«label="IMPORT"» -->
-- <kbd>`CALIBRATE`</kbd>, <kbd>`STANDBY`</kbd>, <kbd>`A DANCER, 10 s`</kbd>, <kbd>`Try other settings`</kbd>. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» ; gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» -->
+- Les emplacements 1 à 9, <kbd>`REC`</kbd>, <kbd>`IMPORT`</kbd>. <!-- src: gui_builder.py:1457 «REC» @«label="REC"» ; gui_builder.py:1475 «IMPORT» @«label="IMPORT"» -->
+- <kbd>`CALIBRATE`</kbd>, <kbd>`STANDBY`</kbd>, <kbd>`A DANCER, 10 s`</kbd>, <kbd>`Try other settings`</kbd>. <!-- src: gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» ; gui_builder.py:990 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui_builder.py:941 «Try other settings» @«label="Try other settings"» -->
 - <kbd>`Advanced`</kbd>, <kbd>`Project:`</kbd>, <kbd>`Config version`</kbd>, <kbd>`Rebuild TRT`</kbd>. <!-- src: gui_builder.py:687 «Advanced» @«label="Advanced"» ; gui_builder.py:377 «Project:» @«"Project:"» ; gui_builder.py:830 «Config version» @«"Config version"» ; gui_builder.py:483 «Rebuild TRT» -->
 - Dans <kbd>`1 Rig`</kbd> : l'image (un double-clic change la zone), <kbd>`Reset`</kbd>, <kbd>`Clear all`</kbd>. <!-- src: gui_builder.py:643 «1 Rig» ; gui_builder.py:2098 «Reset» @«label="Reset"» ; gui_builder.py:2056 «Clear all» @«label="Clear all"» -->
 - Le clavier, sauf <kbd>`Ctrl+S`</kbd>. <!-- src: gui_builder.py:396 «Ctrl+S» @«Save config (Ctrl+S)» -->
-- **Seul réglage permis : <kbd>`Max dancers`</kbd>**, si un danseur n'a pas de point. Et ce qu'un message demande : <kbd>`LIVE (camera)`</kbd> (§6.4), <kbd>`Enable OSC`</kbd>, <kbd>`Auto: off`</kbd> (§5.6). <!-- src: gui_builder.py:1246 «Max dancers» ; gui_builder.py:514 «LIVE (camera)» ; gui_builder.py:1700 «Enable OSC» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» -->
+- **Seul réglage permis : <kbd>`Max dancers`</kbd>**, si un danseur n'a pas de point. Et ce qu'un message demande : <kbd>`LIVE (camera)`</kbd> (§6.4), <kbd>`Enable OSC`</kbd>, <kbd>`Auto: off`</kbd> (§5.6). <!-- src: gui_builder.py:1248 «Max dancers» ; gui_builder.py:514 «LIVE (camera)» ; gui_builder.py:1700 «Enable OSC» ; core/swipe_auto.py:66 «Auto: off» @«MODE_OFF: "Auto: off"» -->
 
 ### 6.4 Le bandeau « LECTURE - pas en direct »
 
-- Bandeau rouge `LECTURE - pas en direct` au-dessus de l'image. Un emplacement a été cliqué en <kbd>`RUN`</kbd> : **les visuels suivent l'enregistrement, pas les danseurs**. <!-- src: gui_builder.py:501 «LECTURE - pas en direct» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+- Bandeau rouge `LECTURE - pas en direct` au-dessus de l'image. Un emplacement a été cliqué en <kbd>`RUN`</kbd> : **les visuels suivent l'enregistrement, pas les danseurs**. <!-- src: gui_builder.py:501 «LECTURE - pas en direct» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
 - **Faire, tout de suite :** cliquer <kbd>`LIVE (camera)`</kbd> sur le bandeau. Le bandeau disparaît. <!-- src: gui_builder.py:514 «LIVE (camera)» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/lecture.jpg" width="100%" alt="Le bandeau rouge LECTURE - pas en direct"><figcaption style="font-size: 0.9em; color: #444;">Le bandeau rouge LECTURE - pas en direct au-dessus de l'image, avec son bouton LIVE (camera).</figcaption></figure>
@@ -420,13 +420,13 @@ Refaire ② (§7.2), puis ③ dès que possible, quand :
 
 **Faire :**
 
-1. <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» -->
+1. <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» -->
 2. Vider le mur. Impossible : cliquer l'emplacement de l'enregistrement du mur vide de cet éclairage (§5.2).
 3. <kbd>`2 Calibrate`</kbd> → <kbd>`CALIBRATE`</kbd> → attendre → <kbd>`Save to project`</kbd>. <!-- src: gui_builder.py:644 «2 Calibrate» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» ; gui.py:3164 «Save to project» -->
 4. Après un enregistrement : <kbd>`LIVE`</kbd>. <!-- src: gui_builder.py:1448 «LIVE» @«label="LIVE"» ; gui.py:1448 «LIVE» @«"rec_status_text", "LIVE"» -->
-5. Lire le contrôle (§5.4), puis <kbd>`3 Live`</kbd> → <kbd>`RUN`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+5. Lire le contrôle (§5.4), puis <kbd>`3 Live`</kbd> → <kbd>`RUN`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
-**C'est bon quand :** en <kbd>`RUN`</kbd>, le bandeau d'état est vert. <!-- src: gui_builder.py:1160 «RUN» @«label="RUN"» -->
+**C'est bon quand :** en <kbd>`RUN`</kbd>, le bandeau d'état est vert. <!-- src: gui_builder.py:1162 «RUN» @«label="RUN"» -->
 
 ### 7.3 L'image de fond périmée
 
@@ -440,9 +440,9 @@ Une relance reprend le projet sauvegardé et la dernière image de fond ; un ré
 
 **Faire :**
 
-1. Si possible : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» -->
+1. Si possible : <kbd>`3 Live`</kbd> → <kbd>`STANDBY`</kbd>. <!-- src: gui_builder.py:645 «3 Live» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» -->
 2. Arrêter WallDance (§3). Figé : **Ctrl + Maj + Échap**, la ligne `WallDance Control Panel` (déplier « Python »), **Fin de tâche**. Jamais la ligne de TouchDesigner. <!-- src: gui.py:3525 «WallDance Control Panel» -->
-3. Rouvrir « WallDance (répétition) », le **même projet**, <kbd>`Launch`</kbd> : il revient en <kbd>`RUN`</kbd>. <!-- src: gui.py:2574 «Launch» @«label="Launch"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+3. Rouvrir « WallDance (répétition) », le **même projet**, <kbd>`Launch`</kbd> : il revient en <kbd>`RUN`</kbd>. <!-- src: gui.py:2574 «Launch» @«label="Launch"» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
 4. Lire le contrôle : `empty wall: ready`, continuer ; sinon <kbd>`CALIBRATE`</kbd> dès que le mur est vide. <!-- src: app.py:2095 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:892 «CALIBRATE» @«label="CALIBRATE"» -->
 
 <div style="break-before: page"></div>
@@ -460,9 +460,9 @@ Une relance reprend le projet sauvegardé et la dernière image de fond ; un ré
 **Les 7 et 8/12**
 
 - Thomas n'est pas sur place ; il répond un peu au téléphone le 7/12. Agir sans l'attendre.
-- L'assistance à distance regarde le portable de loin, avec l'accord de Nico (`REMOTE` en haut). En <kbd>`STANDBY`</kbd>, elle peut lancer le contrôle, enregistrer, régler ; en <kbd>`RUN`</kbd>, rien. <!-- src: gui_builder.py:435 «REMOTE» @«"REMOTE"» ; gui_builder.py:1149 «STANDBY» @«label="STANDBY"» ; gui_builder.py:1160 «RUN» @«label="RUN"» -->
+- L'assistance à distance regarde le portable de loin, avec l'accord de Nico (`REMOTE` en haut). En <kbd>`STANDBY`</kbd>, elle peut lancer le contrôle, enregistrer, régler ; en <kbd>`RUN`</kbd>, rien. <!-- src: gui_builder.py:435 «REMOTE» @«"REMOTE"» ; gui_builder.py:1151 «STANDBY» @«label="STANDBY"» ; gui_builder.py:1162 «RUN» @«label="RUN"» -->
 - Elle ne peut ni supprimer ni renommer un projet, ni quitter WallDance **[à compléter par Thomas : sauf si la version a été lancée pour le permettre]**.
-- Ne pas cocher <kbd>`Allow remote control during RUN`</kbd> : elle pourrait agir en jeu **[à compléter par Thomas : sauf s'il en décide autrement pour les 7–8/12]**. <!-- src: gui_builder.py:1215 «Allow remote control during RUN» -->
+- Ne pas cocher <kbd>`Allow remote control during RUN`</kbd> : elle pourrait agir en jeu **[à compléter par Thomas : sauf s'il en décide autrement pour les 7–8/12]**. <!-- src: gui_builder.py:1217 «Allow remote control during RUN» -->
 
 **Le message de l'assistance**
 
@@ -484,7 +484,7 @@ Une relance reprend le projet sauvegardé et la dernière image de fond ; un ré
 | À l'écran | En français |
 |---|---|
 | `empty wall` | l'image de fond <!-- src: core/ops_monitor.py:1432 «empty wall» @«CheckResult("empty wall", rst, f"ready, {rtext}"» --> |
-| `Wall light` / `IR flood` / <kbd>`IR belt`</kbd> | la lumière du mur / le projecteur IR / la ceinture IR <!-- src: core/light_verdict.py:84 «Wall light» @«Wall light: » ; core/light_verdict.py:200 «IR flood» @«aim the IR flood more toward the » ; gui_builder.py:1293 «IR belt» @«label="IR belt"» --> |
+| `Wall light` / `IR flood` / <kbd>`IR belt`</kbd> | la lumière du mur / le projecteur IR / la ceinture IR <!-- src: core/light_verdict.py:84 «Wall light» @«Wall light: » ; core/light_verdict.py:200 «IR flood» @«aim the IR flood more toward the » ; gui_builder.py:1295 «IR belt» @«label="IR belt"» --> |
 | `top` / `middle` / `bottom` / `left` / `centre` / `right` | haut / milieu / bas / gauche / centre / droite <!-- src: core/empty_wall.py:122 «top» @«("top", "middle", "bottom")» ; core/empty_wall.py:122 «middle» @«("top", "middle", "bottom")» ; core/empty_wall.py:122 «bottom» @«("top", "middle", "bottom")» ; core/empty_wall.py:123 «left» @«("left", "centre", "right")» ; core/empty_wall.py:123 «centre» @«("left", "centre", "right")» ; core/empty_wall.py:123 «right» @«("left", "centre", "right")» --> |
 | `dancer size` / `enhancement` | taille des danseurs / amélioration d'image <!-- src: core/ops_monitor.py:378 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:560 «enhancement» @«CheckResult("enhancement", "ok", f"on: {which} ({by})")» --> |
 | `output` / `points` | sortie vers les visuels / points envoyés <!-- src: core/ops_monitor.py:1412 «output» @«CheckResult("output", "ok"» ; core/ops_monitor.py:1166 «points» @«POINTS_ROW = "points"» --> |

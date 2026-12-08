@@ -27,6 +27,7 @@ from core.config import (
     PERSON_HEIGHT_MAX_RATIO,
     PERSON_HEIGHT_MIN_RATIO,
     TRACKER_MAX_AGE,
+    TRACKER_REACH_BLOB_MAX_RATIO,
     TRACKER_REACH_MIN_PX,
     YOLO_IOU_THRESHOLD,
     USE_GPU_PATH,
@@ -168,6 +169,7 @@ class ProcessingSettings:
     fg_clip_aware: bool = FOREGROUND_CLIP_AWARE  # F1: the clip-aware comparison (False = the old rule)
     fg_plate_path: str = ""                     # absolute path of the plate (.npz), "" = none
     marker_source: bool = MARKER_SOURCE         # #t-076: the costume's tape as detections (off = as before)
+    reach_floor_px: int = TRACKER_REACH_MIN_PX  # t-077: the tracker's reach floor, original px (0 = off; a project key)
     osc_send_state: bool = OSC_SEND_STATE
     camera_stall_hold: bool = CAMERA_STALL_HOLD  # D34: camera stalls stop the hold clocks + OSC keep-alive
     use_gpu_path: bool = USE_GPU_PATH  # Enable GPU frame buffer
@@ -219,6 +221,15 @@ class ScaledTrack:
     # (track_id = slot id): live / belt / coasting, seconds in that state.
     slot_state: Optional[str] = None
     slot_age_s: Optional[float] = None
+
+
+def cold_blob_min_ratio(person_height_px: float, reach_floor_px: float) -> float:
+    """The smallest cold motion blob admitted, as a share of her measured height: 0.3, raised to 0.3 x the reach
+    floor below it (specks: config.TRACKER_REACH_MIN_PX), never above TRACKER_REACH_BLOB_MAX_RATIO of her height
+    (the filter judges each contour before the merge)."""
+    ph = max(1.0, float(person_height_px))
+    raised = 0.3 * max(1.0, float(reach_floor_px or 0) / ph)
+    return max(0.3, min(raised, TRACKER_REACH_BLOB_MAX_RATIO))
 
 
 class _LetterboxMotionProxy:
@@ -1503,13 +1514,14 @@ class FrameProcessor:
         # blobs YOLO missed to synthetic detections; gated in ROI-local space,
         # then mapped into tracker space.
         eager_blobs = None
+        reach_floor = self._reach_floor_px()
         if self.bridge_motion_detector is not None:
             ph = max(1, self.settings.person_height_px)
             eager_blobs = self.bridge_motion_detector.detect(
                 ph,
                 aspect_range=MOTION_FIRST_ASPECT_RANGE,
                 include_shadows=MOTION_FIRST_INCLUDE_SHADOWS,
-                min_height_ratio=0.3 * max(1.0, TRACKER_REACH_MIN_PX / ph),   # specks: the floor (config)
+                min_height_ratio=cold_blob_min_ratio(ph, reach_floor),   # specks: the floor, capped (config)
             )
             eager_blobs = self._gate_cold_blobs(eager_blobs)
             eager_blobs = space.blobs_to_tracker(eager_blobs)
@@ -1519,7 +1531,7 @@ class FrameProcessor:
         self.tracker.set_frame_dimensions(space.frame_width,
                                           pad_x=int(space.pad_x))
         self.tracker.set_person_height(space.person_height,
-                                       min_reach=int(TRACKER_REACH_MIN_PX * space.scale))
+                                       min_reach=int(reach_floor * space.scale))
 
         t_trk = time.perf_counter()
         tracked = self.tracker.update(
@@ -2672,6 +2684,13 @@ class FrameProcessor:
         self._crossval_motion_memory.clear()
         self._crossval_no_track_frames = 0
         self._crossval_motion_cells.clear()
+
+    def _reach_floor_px(self) -> int:
+        """The tracker's reach floor for this project (original px; 0 = off): the project key ``reach_floor_px``."""
+        try:
+            return max(0, int(getattr(self.settings, "reach_floor_px", TRACKER_REACH_MIN_PX) or 0))
+        except (TypeError, ValueError):
+            return TRACKER_REACH_MIN_PX
 
     def _get_letterbox_motion_detector(self):
         """Return a proxy that scales blob coords to letterboxed space, or None."""

@@ -617,9 +617,10 @@ TRACKER_OWN_HEIGHT_TRIGGER = 2.0
 TRACKER_OWN_HEIGHT_GATES = True
 TRACKER_OWN_HEIGHT_WINDOW = 200
 TRACKER_OWN_HEIGHT_MIN_SAMPLES = 20
-# Reach floor (walldance#t-077, 2026-12-08): the tracker's distance gates (match, displacement, new-track,
-# duplicate, motion bridge: ratios x the person height) and the smallest cold motion blob admitted never scale
-# below this height (original px; the pipeline applies the network's scale).  The gates are a REACH -- how far a
+# Reach floor (walldance#t-077, 2026-12-08): the tracker's REACH gates (match, displacement, dynamic threshold,
+# close accept, motion bridge: ratios x the person height) and the smallest cold motion blob admitted never scale
+# below this height (original px; the pipeline applies the network's scale).  Project key ``reach_floor_px``
+# (no GUI; absent = this default, 0 = off for that project).  The gates are a REACH -- how far a
 # body may land from its track between two processed frames -- not a size: an aerial dancer swings, and a
 # camera stall (1.7 s, 7/12) teleports her 100-190 px in one frame.  At her measured height (7/12 facade:
 # 70-120 px) the gates shrank to 36-70 px, every stall cut her track, and the identity slots never re-bind a
@@ -631,9 +632,28 @@ TRACKER_OWN_HEIGHT_MIN_SAMPLES = 20
 # small blobs (corpus outdoor-sitter: drop 6.1 -> 7.1 %, still passes).
 # What keeps the measured height: the largest blob and the blob merge gap, the detector-box size gates, the
 # crossval cells, the frozen-ghost speed; a track with its own confident torso still narrows its gates to its
-# own size (TRACKER_OWN_HEIGHT_*).
+# own size (TRACKER_OWN_HEIGHT_*).  And every SEPARATION gate of the tracker -- « two bodies this close are
+# one »: the new-track creation gate beside a track fed this frame (beside an unfed one it forces her back onto
+# her own track: a reach), the duplicate drop, the duplicate and takeover merges, the shadow kill,
+# the resurrection gate, the cold-blob overlap gate around a YOLO body (around a tape, centred on her hem, it
+# stays a reach) (review of t-077, 08/12: floored, a second dancer 0.5-0.9
+# heights away was merged into the first at 45-87 px; two-dancer synthetics, tests/test_tracker_own_height.py).
+# The cold blobs' persistence cells stay a reach (a moving body crosses them; each blob is still its own
+# detection): at her height they and the creation gate lost a lone dancer on 7/12 lundi0712262 s3.
 # At or above this height nothing changes.  0 = off.
 TRACKER_REACH_MIN_PX = 150
+# The smallest cold blob follows the floor (0.3 x the floor) only up to this share of her measured height: the
+# blob filter runs on each contour BEFORE the merge, so at 45-52 px the floor's 45 px would ask for a contour
+# her whole height (none at all under 18 px, the largest blob being 2.5 x).  0.65: the floor's share at every
+# height the 7/12 gate measured (70 px: 0.64; 75: 0.60; 80-118: < 0.6) is untouched; below 70 a contour of 2/3
+# of her height still counts (a tucked or half-lit body).
+TRACKER_REACH_BLOB_MAX_RATIO = 0.65
+# Under the floor a tape detection beside a track this frame fed is that track's dancer -- the creation gate stays
+# a reach -- when the track carried this same tape cluster within this many frames (the tape sits on her hem, a
+# reach from her body's centre; a cold blob or a box without it may feed her the frames between).  Another
+# dancer's tape is another cluster: the gate stays her height (t-077 review: 7/12 lundi0712262 s3, markers on).
+# Likewise a cold blob beside a track her tape alone fed (that track sits on her hem; the blob is her body).
+TRACKER_TAPE_MEMORY_FRAMES = 30
 TRACKER_TORSO_KPT_CONF = 0.5
 TRACKER_TORSO_TO_HEIGHT = 3.4
 TRACKER_CLOSE_ACCEPT_RATIO = 0.20        # Unconditional match acceptance: if
