@@ -2707,7 +2707,7 @@ class WallDanceApp:
                                       warn_c=int(self._health.gpu_temp_c)))
         return ReadinessReport(results)
 
-    def _run_readiness_check(self):
+    def _run_readiness_check(self, why: str = "entering RUN"):
         """Best-effort Go-Live readiness line (~0.3 s, off the main loop).
 
         Prints a [Readiness] block + one toast. NEVER prevents RUN.
