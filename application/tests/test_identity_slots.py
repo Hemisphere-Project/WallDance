@@ -302,6 +302,98 @@ def test_failing_belt_hook_is_a_no_op():
     assert outs[0].state == STATE_LIVE
 
 
+def _belt_held(fss_back):
+    """Live on track 1 (belt learned), 10 frames on the belt alone, then track 1 is updated
+    again 1.5 h above the belt with ``fss_back``.  Returns (slots, outputs of that frame)."""
+    p = SlotParams(max_dancers=1, coast_s=0.5, min_streak=1, entry_min_streak=1)
+    s = IdentitySlots(p)
+    belt = FakeBelt(400, 300)
+    for i in range(30):
+        s.update([cand(1, 400, 300)], i / FPS, belt=belt)
+    for i in range(30, 40):
+        outs = s.update([cand(1, 400, 300, fss=i - 29, tsu=i - 29)], i / FPS, belt=belt)
+    assert outs[0].state == STATE_BELT
+    return s, belt, s.update([cand(1, 400, 300 - 1.5 * H, fss=200)] if fss_back is None
+                             else [cand(1, 400, 300 - 1.5 * H, fss=fss_back)], 40 / FPS, belt=belt)
+
+
+def test_belt_outranks_its_skeletonless_track_back_elsewhere():
+    """7/12 s3 (façade zone): the belt held a still dancer while her skeleton-less bound
+    track, bridged onto a swinging rope, came back 1.5 h above -- the slot followed it and
+    lost her for 532 frames.  The belt wins; the binding is kept for when the track is back."""
+    s, belt, outs = _belt_held(None)
+    assert outs[0].state == STATE_BELT and abs(outs[0].raw_y - 300) < 1.0
+    assert s.slots[0].key == 1 and s.counters["belt_over_track"] == 1
+    outs = s.update([cand(1, 402, 304, fss=201)], 41 / FPS, belt=belt)
+    assert outs[0].state == STATE_LIVE and s.slots[0].key == 1     # back at the belt: continues
+
+
+class HintBelt(BatchBelt):
+    """A belt about twice as wide as the hint of the track's box: answered while ``hinted_ok``,
+    then only to a query whose band-width hint is at least ``0.35 h`` (counted in ``wide``)."""
+
+    def __init__(self, bx, by):
+        super().__init__(bx, by)
+        self.hinted_ok, self.wide = True, 0
+
+    def batch(self, queries):
+        wide = [q for q in queries if q[4] is not None and q[4] >= 0.35 * H]
+        self.wide += len(wide)
+        if not self.hinted_ok:
+            queries = wide
+        return super().batch(queries) if queries else {}
+
+
+def _hint_lost_hold_frames(retry):
+    """Live with a learned belt, then the hinted query stops finding it (the track's box is a
+    partial YOLO box: the band-width hint is half the real belt), then the track goes."""
+    p = SlotParams(max_dancers=1, coast_s=0.5, min_streak=1, entry_min_streak=1,
+                   belt_wide_retry=2.0 if retry else 0.0)
+    s = IdentitySlots(p)
+    belt = HintBelt(400, 360)
+    for i in range(30):
+        s.update([cand(1, 400, 300)], i / FPS, belt=belt)
+    belt.hinted_ok = False
+    for i in range(30, 40):
+        s.update([cand(1, 400, 300)], i / FPS, belt=belt)
+    n = 0
+    for i in range(40, 80):
+        outs = s.update([], i / FPS, belt=belt)
+        n += bool(outs) and outs[0].state == STATE_BELT
+    return n, belt
+
+
+def test_belt_hold_is_never_retried_with_a_wider_hint():
+    """A belt learned with the box's hint and held: a hold query that finds nothing is not
+    asked again (7/12 0712262 s3 façade: a retried hold latched onto the rope and coasted up
+    the wall)."""
+    p = SlotParams(max_dancers=1, coast_s=0.5, min_streak=1, entry_min_streak=1)
+    s = IdentitySlots(p)
+    belt = HintBelt(400, 360)
+    for i in range(30):
+        s.update([cand(1, 400, 300)], i / FPS, belt=belt)
+    belt.hinted_ok = False
+    outs = s.update([], 30 / FPS, belt=belt)
+    assert belt.wide == 0 and not (outs and outs[0].state == STATE_BELT)
+
+
+def test_belt_lost_to_a_halved_band_hint_is_asked_again_with_a_wider_one():
+    """7/12 071226 s2 façade + « Use it »: YOLO's only boxes of her were partial (70 px, the wide
+    zone's was 134), the hint halved, the real belt scored as twice too wide and was rejected;
+    the slot met the 3 s hidden cap with no belt and lost her for 69 frames.  A live slot with
+    a learned belt asks again with twice the hint and holds with it; off, nothing holds her."""
+    held, belt = _hint_lost_hold_frames(retry=True)
+    assert held == 40 and belt.wide > 0
+    held, belt = _hint_lost_hold_frames(retry=False)
+    assert held == 0 and belt.wide == 0
+
+
+def test_skeleton_backed_track_still_outranks_the_belt():
+    s, _belt, outs = _belt_held(0)
+    assert outs[0].state == STATE_LIVE and abs(outs[0].raw_y - (300 - 1.5 * H)) < 1.0
+    assert s.counters.get("belt_over_track", 0) == 0
+
+
 # --------------------------------------------------------------------------- #
 # Config / adapters
 # --------------------------------------------------------------------------- #

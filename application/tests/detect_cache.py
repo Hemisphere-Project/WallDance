@@ -90,6 +90,11 @@ def cache_key(config: dict, video_name: str, start: int, frames: int,
     mirror, rotation = _transform_key(config)
     if mirror or rotation:
         sub["_input_transform"] = [mirror, rotation]
+    # « Use it » (``yolo_shape``, a rectangular network input) changes every detection: a square-input
+    # cache must never serve a rectangle (or another rectangle).  Only a set shape enters the key, so
+    # existing square-input cache hashes are kept.
+    if config.get("yolo_shape"):
+        sub["_yolo_shape"] = str(config["yolo_shape"]).strip().lower()
     return sub
 
 

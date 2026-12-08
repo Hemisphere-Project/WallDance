@@ -344,6 +344,10 @@ class SlotParams:
     belt_gate_h: float = 0.6     # search radius around the predicted belt, x h
     belt_hip_gate_h: float = 0.25   # ... around the YOLO hips while live
     belt_band_w_h: float = 0.22  # expected band width hint (25-35 px at 25 m)
+    belt_wide_retry: float = 2.0  # a LIVE slot with a learned belt whose query finds nothing asks again with
+                                 # this x the band-width hint (the hint comes from the track's box: a partial
+                                 # YOLO box, half the body, halves it and the real belt scores as twice too
+                                 # wide); a belt last seen that way is held with it too (0 = off)
     belt_min_learn: int = 5      # consistent live sightings before the belt may hold a slot
     belt_learn_tol_h: float = 0.15
     belt_max_s: float = 8.0      # belt-only hold cap (a glint must not hold a slot forever) ...
@@ -421,6 +425,7 @@ class _Slot:
     belt_since: Optional[float] = None
     belt_offset: Optional[np.ndarray] = None
     belt_seen: int = 0                     # consistent live belt sightings
+    belt_wide: bool = False                # the last live sighting needed the wider band-width hint
     fss: Optional[int] = None
     payload: Any = None
     ever: bool = False
@@ -495,6 +500,7 @@ class IdentitySlots:
         self.counters = {"binds": 0, "rebinds": 0, "entries": 0,
                          "unbind_jump": 0, "merges": 0, "belt_frames": 0,
                          "hidden_frames": 0, "yields": 0, "static_blocked": 0}
+        self._belt_wide_hits: set = set()   # this frame's belt answers that needed the wider-hint retry
         self._resize(self.p.max_dancers)
 
     # ------------------------------------------------------------------
@@ -642,6 +648,27 @@ class IdentitySlots:
         self._entry_ev[c.key] = ok
         return ok
 
+    def _belt_over_track(self, s: _Slot, c: SlotCandidate, xy: np.ndarray,
+                         ref_pos: Optional[np.ndarray]) -> bool:
+        """The IR belt held this slot last frame and its bound track, updated again without a
+        recent skeleton, is more than ``gate_h`` x h away: a motion bridge re-acquired something
+        else (a swinging rope, a glint) while the belt still sees the dancer.  The belt wins this
+        frame; the binding is kept, so the track continues once it is back at the belt.
+        (7/12 s3: a façade zone ran up the rope 360 px above a still dancer, then held a glint
+        8 s and lost her for 532 frames; the wide zone's bridge happened to stay on her.)"""
+        p = self.p
+        if s.state != STATE_BELT or ref_pos is None or s.wh is None:
+            return False
+        if c.fss is not None and int(c.fss) <= p.belt_refresh_fss:
+            return False          # a skeleton-backed track outranks the belt, as before
+        at = xy                   # where the track says it is now: its raw centroid (the smoothed one lags a jump)
+        if c.fx is not None and c.fy is not None and np.isfinite(c.fx) and np.isfinite(c.fy):
+            at = np.array([c.fx, c.fy], dtype=np.float64)
+        if float(np.linalg.norm(at - ref_pos)) <= p.gate_h * max(1.0, float(s.wh[1])):
+            return False
+        self.counters["belt_over_track"] = self.counters.get("belt_over_track", 0) + 1
+        return True
+
     def _surprising(self, c: SlotCandidate) -> bool:
         """An entry nobody expects: after the start-up window, away from the ROI
         border, and away from every slot's last known position."""
@@ -724,6 +751,7 @@ class IdentitySlots:
             s.vel = np.zeros(2)
             s.belt_offset = None
             s.belt_seen = 0
+            s.belt_wide = False
             s.entry_pos = np.array([c.x, c.y], dtype=np.float64)
             s.entry_t = t
             s.hist = []
@@ -893,6 +921,8 @@ class IdentitySlots:
                 # Alive but not updated this frame (the tracker is only
                 # predicting it): keep the binding, coast on our own prediction.
                 continue
+            if self._belt_over_track(s, c, xy, ref_pos):
+                continue
             if is_hidden:
                 if s.state == STATE_LOST:
                     continue      # hidden tracks never (re)open a lost slot
@@ -1040,6 +1070,7 @@ class IdentitySlots:
                 xy, wh, c = measured[s.sid]
                 if s.sid in belt_res:
                     self._learn_belt(s, xy, belt_res[s.sid])
+                    s.belt_wide = s.sid in self._belt_wide_hits
                 fpos = None
                 use_raw = p.filter_input == "raw" or (
                     p.filter_input == "raw_skeleton" and c.fss is not None and int(c.fss) == 0)
@@ -1501,6 +1532,7 @@ class IdentitySlots:
         hold is backed this frame -- ``_belt_backing``)."""
         p = self.p
         queries = []
+        self._belt_wide_hits = set()
         for s in self._slots:
             if s.sid in measured:
                 xy, wh, c = measured[s.sid]
@@ -1519,8 +1551,9 @@ class IdentitySlots:
                 at, gate = pred[s.sid] - s.belt_offset, p.belt_gate_h * h
             else:
                 continue
+            wide = s.sid not in measured and s.belt_wide and p.belt_wide_retry > 0
             queries.append((s.sid, float(at[0]), float(at[1]), float(gate),
-                            p.belt_band_w_h * h))
+                            p.belt_band_w_h * h * (p.belt_wide_retry if wide else 1.0)))
         if not queries:
             return {}
         raw: Dict[int, Any] = {}
@@ -1528,6 +1561,13 @@ class IdentitySlots:
             batch = getattr(belt, "batch", None)
             if callable(batch):
                 raw = dict(batch(queries) or {})
+                learned = {s.sid for s in self._slots if s.belt_offset is not None and s.sid in measured}
+                again = [(sid, x, y, gate, bw * p.belt_wide_retry) for sid, x, y, gate, bw in queries
+                         if bw and sid in learned and raw.get(sid) is None] if p.belt_wide_retry > 0 else []
+                if again:
+                    more = {k: v for k, v in dict(batch(again) or {}).items() if v is not None}
+                    raw.update(more)
+                    self._belt_wide_hits = set(more)
             else:
                 for sid, x, y, gate, _bw in queries:
                     raw[sid] = belt(sid, x, y, gate)
