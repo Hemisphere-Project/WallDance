@@ -134,11 +134,13 @@ IDS_RATIO = 1.0
 # "" = don't load (use defaults), "UserSet1", "UserSet2", etc.
 IDS_USER_SET = "UserSet1"
 # The camera's USB link throughput limit, MB/s (stall verdict 26/11 §8.1): the default of the project key
-# ids_throughput_limit_mbps (no GUI).  0 = keep the camera's own (162 on the show camera, release 1).  When a
-# project sets it (e.g. 124: each picture travels in 38 ms instead of 30, 20 fps kept), the app writes it at
-# every camera open, after the UserSet and the frame rate, and never saves it into the camera.  Not proven to
-# lower the stalls (the rig test of 4/12 decides): off unless the project says so.
-IDS_THROUGHPUT_LIMIT_MBPS = 0.0
+# ids_throughput_limit_mbps (no GUI).  0 = keep the camera's own (162 on the show camera, release 1).  The app
+# writes it at every camera open, after the UserSet and the frame rate, and never saves it into the camera
+# (124: each picture travels in 38 ms instead of 30, 20 fps kept).  124 by default since the 7/12 rehearsal:
+# at the camera's own 162 the façade had 994 stalls of 1.67 s in 2 h 25 (one every ~9 s, the « freezes »);
+# on the desk 27/11 the app at 124 had 0 in 6 min against 46 at 162, then 0 in 15 min.  A project that
+# wants the camera's own keeps "ids_throughput_limit_mbps": 0; a project without the key gets this default.
+IDS_THROUGHPUT_LIMIT_MBPS = 124.0
 # Camera stalls (D34, core/camera_stall.py): the live camera silent for more than
 # CAMERA_STALL_PERIODS frame periods of its target fps (3 x 50 ms at 20 fps), up to
 # CAMERA_STALL_MAX_S, is a stall: the output stage's hold clocks (slot holds, smart hold,

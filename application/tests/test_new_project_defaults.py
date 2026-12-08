@@ -4,7 +4,7 @@
 « New project » and « Start blank » (ConfigManager._cb_project_new / _cb_project_blank) used to
 apply only the camera rig of the last project (a partial apply): every other project key kept
 the value the session held, and the new project's first Save wrote it -- a remote support line
-left on, a camera link throttled at 124 MB/s, the previous project's model, ROI, OSC target...
+left on, a camera link throttled at 100 MB/s (the default is 124), the previous project's model, ROI, OSC target...
 
 The rule now: a new project carries ON PURPOSE a short list of keys
 (config_schema.NEW_PROJECT_CARRIED_KEYS, from the last used project: the camera and how it is
@@ -35,7 +35,7 @@ from core.config_store import ConfigStore           # noqa: E402
 # The rig a new project carries on purpose (the named list beside the schema; the test falls back
 # to the rig the code inherited before that list had a name, so it runs on older code too).
 # The venue's set-up a new project carries (the owner, 27/11), at values away from the defaults.
-VENUE = {"osc_ip": "10.0.0.7", "osc_port": 9100, "ids_throughput_limit_mbps": 124.0}
+VENUE = {"osc_ip": "10.0.0.7", "osc_port": 9100, "ids_throughput_limit_mbps": 100.0}
 CARRIED = tuple(getattr(config_schema, "NEW_PROJECT_CARRIED_KEYS",
                         (*config_schema.RIG_INHERIT_KEYS, "rig", *VENUE)))
 
@@ -258,10 +258,10 @@ def _venue_carried(d):
     and at the camera open that follows: the camera link's limit is handed to that open."""
     app = d.s.app
     assert {k: d.startup[k] for k in VENUE} == {"osc_ip": "127.0.0.1", "osc_port": 9000,
-                                                "ids_throughput_limit_mbps": 0.0}
-    assert (app.osc_ip, app.osc_port, app.cameras.ids_throughput_limit_mbps) == ("10.0.0.7", 9100, 124.0)
+                                                "ids_throughput_limit_mbps": 124.0}
+    assert (app.osc_ip, app.osc_port, app.cameras.ids_throughput_limit_mbps) == ("10.0.0.7", 9100, 100.0)
     assert {k: d.saved[k] for k in VENUE} == VENUE and {k: d.live[k] for k in VENUE} == VENUE
-    assert len(d.s.connects) > d.opens_before and d.s.limits[d.opens_before:] == [124.0] * (
+    assert len(d.s.connects) > d.opens_before and d.s.limits[d.opens_before:] == [100.0] * (
         len(d.s.connects) - d.opens_before)                  # the new project's own opens
 
 
