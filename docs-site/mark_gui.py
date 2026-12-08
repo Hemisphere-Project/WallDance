@@ -31,7 +31,7 @@ LABELS = {
     "Enable OSC", "Enable ROI", "Use empty wall", "Allow remote control during RUN",
     "Smart hold (earned, none at exits)", "Ignore static figures",
     # fields, sliders, lists, panels the régisseur sets
-    "Max dancers", "Region of Interest", "Exclusion Mask", "Drops <-> Ghosts", "Hold (s)", "Stability",
+    "Max dancers", "Markers", "Region of Interest", "Exclusion Mask", "Drops <-> Ghosts", "Hold (s)", "Stability",
     "Detection", "Gap bridging", "Dancer IDs", "IR belt", "Enhancement", "OSC", "Input", "Model", "Rig sheet",
     "Target Address", "Project:", "Config version",
     "Auto:", "Auto: off", "Auto: suggest", "Auto: switch",

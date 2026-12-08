@@ -11,7 +11,7 @@ job (a quick way into the interface, no longer every message).
 
 **Pour Nico, seul en régie** — répétition des 7–8/12, représentation du 12/12 ; et pour Thomas.
 
-- **[La check-list du 12/12](CHECKLIST_1212_FR.md)** — la représentation du 12/12 sur le mur du 7/12, dans l'ordre de l'écran.
+- **[La check-list du 12/12](CHECKLIST_1212_FR.md)** — chaque soir de répétition et le 12/12, comme un nouveau lieu, dans l'ordre de l'écran.
 - **[La fiche de régie](FICHE_TECHNICIEN_FR.md)** — deux pages : lancer, le calage ①–⑤, en jeu, une action par message orange ou rouge, le secours.
 - **[Le guide de régie](GUIDE_OPERATEUR_FR.md)** — l'interface en images : l'écran, le calage, en jeu, entre deux pièces, le secours.
 - **[Les messages](MESSAGES_FR.md)** — les messages de l'écran, à chercher par leurs premiers mots.
