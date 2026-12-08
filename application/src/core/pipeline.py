@@ -43,7 +43,7 @@ from core.config import (
     IDENTITY_SLOTS_COAST_S, IDENTITY_SLOTS_STATIC_GUARD,
     IDENTITY_SLOTS_STATIC_RELEASE_S, IDENTITY_SLOTS_FILTER_INPUT, IDENTITY_SLOTS_SMART_HOLD,
     BELT_STATIC_EVERY_N, BELT_STATIC_ALPHA, BELT_STATIC_ON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
     HEIGHT_GUARD_OUTSIDE, HEIGHT_GUARD_FOLLOW_S, HEIGHT_GUARD_FOLLOW_MIN_SECONDS, HEIGHT_GUARD_FOLLOW_RATIO,
     HEIGHT_GUARD_FOLLOW_KPT_CONF,
     IDENTITY_SLOTS_USE_IR_BELT,
@@ -76,7 +76,7 @@ from core.output_smoother import OutputSmoother, SmootherInput
 from core.camera_stall import CameraStallClock, stall_states
 from core.identity_slots import (IdentitySlots, SlotParams, STATE_BELT, STATE_LIVE,
                                  candidate_from_track)
-from core.tracker import DancerTrack, DancerTracker
+from core.tracker import DancerTrack, DancerTracker, MarkerConfidence, MarkerTag, tag_marker
 from core.swipe import FrameCollector, Observation, SwipeParams
 from core.swipe_runner import ExclusionCells
 from core.yolo_runner import PoseRunner
@@ -166,6 +166,7 @@ class ProcessingSettings:
     fg_enabled: bool = FOREGROUND_ENABLED       # use the clean plate when one is loaded
     fg_clip_aware: bool = FOREGROUND_CLIP_AWARE  # F1: the clip-aware comparison (False = the old rule)
     fg_plate_path: str = ""                     # absolute path of the plate (.npz), "" = none
+    marker_source: bool = MARKER_SOURCE         # #t-076: the costume's tape as detections (off = as before)
     osc_send_state: bool = OSC_SEND_STATE
     camera_stall_hold: bool = CAMERA_STALL_HOLD  # D34: camera stalls stop the hold clocks + OSC keep-alive
     use_gpu_path: bool = USE_GPU_PATH  # Enable GPU frame buffer
@@ -520,6 +521,18 @@ class FrameProcessor:
         self._belt_static = None
         self._belt_static_ok = True
         self._belt_frame = 0
+        # Marker source (#t-076, core/marker_detector.py, lazily built while settings.marker_source):
+        # the costume's retroreflective tape in the raw ROI gray -> zero-confidence detections tagged
+        # ``marker`` (tracker.MarkerConfidence).  Its static map takes the loaded plate (or the one a
+        # replay gives, ``set_marker_plate``).  The counters feed the readiness row ``markers``.
+        self._marker_detector = None
+        self._marker_plate = None            # CleanPlate given by a replay (the app's comes from the foreground)
+        self._marker_plate_seen = None       # identity of the plate the detector holds
+        self._marker_failed = False
+        self._marker_was_on = False          # the key on the previous frame: an off -> on edge starts afresh
+        self.marker_seen_frames = 0          # frames with a marker detection since the key went on
+        self.marker_points_frames = 0        # frames with points out while the key is on
+        self.marker_last: List[tuple] = []   # this frame's marker detections: (x, y) original px
         # Clean-plate foreground (core/foreground.py): detector built from the plate file
         # (settings.fg_plate_path) or a live capture; this frame's FgFrame for the slots.
         self._fg_detector = None
@@ -1247,6 +1260,94 @@ class FrameProcessor:
             dets, space, lb_motion, finalize,
             original_w, original_h, frame_number, timing)
 
+    # ------------------------------------------------------------------
+    # Marker source (#t-076)
+    # ------------------------------------------------------------------
+    def set_marker_plate(self, plate) -> None:
+        """The empty-wall plate (``core.foreground.CleanPlate``) for the marker source's static map, when
+        no foreground plate is loaded (a replay: the app's comes from the project's plates/latest.npz)."""
+        self._marker_plate = plate
+
+    def reset_marker_stats(self) -> None:
+        self.marker_seen_frames = 0
+        self.marker_points_frames = 0
+
+    def _marker_detections(self, detections, space: _TrackerSpace, original_w: int, original_h: int,
+                           timing: Dict[str, float]) -> list:
+        """This frame's marker detections in tracker space: (keypoints (17, 2) all at the centroid,
+        ``MarkerConfidence`` zeros + the tape's cluster id and matched frames, body-sized bbox [x, y, w, h])
+        per proven tape cluster (core/marker_detector.py) of the raw ROI gray.  A cluster inside a YOLO box
+        (grown by a quarter) is that dancer's: YOLO feeds the track, its detection's confidence tagged
+        with the tape (``tracker.tag_marker``, values unchanged; ``detections`` is tagged in place), no
+        marker detection.  Any failure turns the source off for the session, logged: the show goes on as
+        without it."""
+        self.marker_last = []
+        gray = self._belt_gray
+        if gray is None or self._marker_failed:
+            return []
+        t0 = time.perf_counter()
+        try:
+            from core.marker_detector import MarkerDetector
+            det = self._marker_detector
+            if det is None:
+                det = self._marker_detector = MarkerDetector()
+                self._marker_plate_seen = None
+                print("[Markers] marker source on")
+            elif not self._marker_was_on:
+                # the tick box turned it back on (live, RUN included): the tapes it tracked before are
+                # stale -- start afresh (here, on the processing thread, never from the GUI's)
+                det.reset()
+                print("[Markers] marker source on")
+            self._marker_was_on = True
+            fgd = self._fg_detector if self._fg_detector is not None else self._ensure_plate()
+            plate = getattr(fgd, "plate", None) if fgd is not None else self._marker_plate
+            if plate is not self._marker_plate_seen:
+                self._marker_plate_seen = plate
+                det.set_plate(None if plate is None else plate.plate,
+                              int(getattr(plate, "ds", 4) or 4) if plate is not None else 4,
+                              tuple(plate.frame_size) if plate is not None else None)
+            ox, oy = self._belt_gray_offset
+            clusters = det.update(gray, (ox, oy), (original_w, original_h))
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._marker_failed = True
+            print(f"[Markers] marker source failed, off for this session ({type(exc).__name__}: {exc})")
+            return []
+        s, px, py = float(space.scale), float(space.pad_x), float(space.pad_y)
+        off_x = 0.0 if space.roi_local else float(space.roi_x)
+        off_y = 0.0 if space.roi_local else float(space.roi_y)
+        boxes = []
+        for _k, _c, b in detections:
+            bx, by, bw, bh = (float(v) for v in b[:4])
+            boxes.append((bx - 0.125 * bw, by - 0.125 * bh, bx + 1.125 * bw, by + 1.125 * bh))
+        out = []
+        p = det.p
+        for c in clusters:
+            if not c.proven:
+                continue
+            cx = (c.x - space.roi_x) * s + px + off_x
+            cy = (c.y - space.roi_y) * s + py + off_y
+            inside = [i for i, (x0, y0, x1, y1) in enumerate(boxes) if x0 <= cx <= x1 and y0 <= cy <= y1]
+            if inside:
+                # YOLO feeds this dancer; its detection carries the tape's tag (the nearest box centre)
+                if isinstance(detections, list):
+                    i = min(inside, key=lambda j: (boxes[j][0] + boxes[j][2] - 2 * cx) ** 2
+                            + (boxes[j][1] + boxes[j][3] - 2 * cy) ** 2)
+                    k, cf, b = detections[i]
+                    if not isinstance(cf, MarkerTag) or cf.seen < c.seen:
+                        detections[i] = (k, tag_marker(cf, c.track, c.seen), b)
+                continue
+            _bx, _by, bw, bh = c.box(p.box_w, p.box_h)
+            w, h = bw * s, bh * s
+            out.append((np.full((17, 2), (cx, cy), dtype=np.float64),
+                        MarkerConfidence(17, seen=c.seen, cluster=c.track),
+                        np.array([cx - w / 2.0, cy - h / 2.0, w, h], dtype=np.float64)))
+            self.marker_last.append((float(c.x), float(c.y)))
+        if any(c.proven for c in clusters):
+            self.marker_seen_frames += 1       # readiness: the tape was seen (inside a YOLO box too)
+        timing["marker_ms"] = (time.perf_counter() - t0) * 1000
+        timing["marker_n"] = len(out)
+        return out
+
     def _sync_gpu_settings(self):
         """Sync ProcessingSettings to GpuPipelineSettings."""
         if self._gpu_pipeline is None:
@@ -1356,6 +1457,15 @@ class FrameProcessor:
             detections, self.crossval_motion_detector, space.mask_params,
             space.person_height, timing)
 
+        # Marker source (#t-076): the costume's tape, one zero-confidence detection per body cluster,
+        # appended after the YOLO detections (past the crossval / exclusion / duplicate filters, which
+        # judge YOLO boxes).  Key off: nothing is called, the list is untouched.
+        if self.settings.marker_source:
+            detections = detections + self._marker_detections(detections, space, original_w, original_h,
+                                                               timing)
+        else:
+            self._marker_was_on = False
+
         # Cold-detection blobs (P3 Stage 3b — always on, gated): promote moving
         # blobs YOLO missed to synthetic detections; gated in ROI-local space,
         # then mapped into tracker space.
@@ -1442,6 +1552,8 @@ class FrameProcessor:
             timing["fg"] = self._last_fg_ms
 
         self._emit(out_tracks, original_w, original_h, L, osc_on, lagged_active, slots_on)
+        if self.settings.marker_source and out_tracks:
+            self.marker_points_frames += 1     # readiness: points went out while the key is on
         return scaled_tracks
 
     def _emit(self, out_tracks, original_w: int, original_h: int, L: int, osc_on: bool,
@@ -1597,6 +1709,8 @@ class FrameProcessor:
         self._belt_static = None          # a new scene / take: relearn the glints
         if self._belt_detector is not None:
             self._belt_detector.static = None
+        if self._marker_detector is not None:   # #t-076: the tape's cluster tracks + online static map
+            self._marker_detector.reset()
 
     def slot_states(self) -> List[tuple]:
         """[(slot id, state, age_s)] for every slot (lost included)."""
@@ -2209,7 +2323,8 @@ class FrameProcessor:
         if self._plate_capture is not None:
             self._feed_plate_capture(raw_frame)
         if raw_frame is None or (self.bridge_motion_detector is None
-                                 and self.crossval_motion_detector is None):
+                                 and self.crossval_motion_detector is None
+                                 and not self.settings.marker_source):   # #t-076: the tape reads this gray
             return None
         t_mog_start = time.perf_counter()
         motion_frame = raw_frame

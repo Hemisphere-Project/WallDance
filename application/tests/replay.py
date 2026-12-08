@@ -310,6 +310,10 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
     # camera stalls (D34): only an injected stall (replay_recording(stalls=...)) feeds the clock
     settings.camera_stall_hold = bool(config.get("camera_stall_hold", CAMERA_STALL_HOLD))
     settings.fg_plate_path = str(config.get("fg_plate_path", "") or "")
+    # #t-076 marker source (project key, off by default); its static map takes the project's plate as the
+    # app does (plates/latest.npz, resolved by main() into "marker_plate_path"), the foreground untouched
+    from core.config import MARKER_SOURCE
+    settings.marker_source = bool(config.get("marker_source", MARKER_SOURCE))
     settings.roi_enabled = bool(config.get("roi_enabled", False))
     settings.roi_x = int(config.get("roi_x", 0))
     settings.roi_y = int(config.get("roi_y", 0))
@@ -341,6 +345,10 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
 
     proc = FrameProcessor(model=model, settings=settings,
                           enhancer=enhancer, tracker=tracker)
+    if settings.marker_source and config.get("marker_plate_path"):
+        from core.foreground import CleanPlate
+        proc.set_marker_plate(CleanPlate.load(config["marker_plate_path"]))
+        print(f"[replay] marker source: static map from {config['marker_plate_path']}")
 
     # Tracking mode first (its defaults must not clobber the tuned values).
     try:
@@ -880,6 +888,11 @@ def main():
         plate = Path(str(config["fg_plate"]))
         config["fg_plate_path"] = str(plate if plate.is_absolute()
                                       else PROJECTS_DIR / args.project / plate)
+    if config.get("marker_source") and not config.get("fg_plate_path"):
+        # #t-076: the app loads plates/latest.npz with the project; the marker source's static map uses it
+        latest = PROJECTS_DIR / args.project / "plates" / "latest.npz"
+        if latest.is_file():
+            config["marker_plate_path"] = str(latest)
     video = args.video
     if video is None and scenario is not None and scenario.get("video"):
         # A manifest may pin a file other than the slot's recording (e.g. a

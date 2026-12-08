@@ -346,6 +346,25 @@ def check_empty_wall(*, status: str, detail: str = "", light_ratio: Optional[flo
                        + ("" if ok else " - Calibrate on the empty wall (2 - Calibrate)"))
 
 
+MARKERS_WARN_POINTS_FRAMES = 100     # ~5 s of points out with no tape seen: the costume is not giving it
+
+
+def check_markers(*, seen_frames: int, points_frames: int,
+                  warn_points_frames: int = MARKERS_WARN_POINTS_FRAMES) -> CheckResult:
+    """#t-076: the marker source (project key ``marker_source``; the row exists only while it is on).
+    ``seen_frames``: frames the costume's tape was seen since the key went on; ``points_frames``: frames
+    points went out meanwhile.  Tape seen: ok.  Nothing seen and nothing out (an empty wall, STANDBY): not
+    checked.  Points out for ``warn_points_frames`` frames and never the tape: warn -- the dancers are
+    followed without it (another costume, the tape hidden or off the lit band)."""
+    if seen_frames > 0:
+        return CheckResult("markers", "ok", f"on, costume tape seen ({seen_frames} frames)")
+    if points_frames >= warn_points_frames:
+        return CheckResult("markers", "warn",
+                           f"on, but no costume tape seen while points go out ({points_frames} frames) - "
+                           "the dancers are followed without it")
+    return CheckResult("markers", "skip", "on - not checked yet: no tape seen (empty wall)")
+
+
 def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale: float, imgsz: int,
                       target_px: float = 100.0, sizes: Tuple[int, ...] = (960, 1280, 1536),
                       now: Optional[float] = None, max_age_s: float = 1800.0,

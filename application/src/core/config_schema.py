@@ -92,6 +92,8 @@ INPUT_ROTATIONS = (0, 90, 180, 270)
 
 # S1b: the support line's project key (services/support_line.py), a shared key: off unless the file says true.
 _BOOL_KEYS += ("support_line",)
+# #t-076: the marker source (core/marker_detector.py), a project key: off unless the file says true.
+_BOOL_KEYS += ("marker_source",)
 
 # Rig sheet (MRK-0): the shooting setup the camera cannot report -- entered once
 # per project in phase 1 Rig, copied into every recording's .meta. A shared key

@@ -370,6 +370,11 @@ FOREGROUND_ENABLED = True
 # threshold gave 3-5 false blobs a frame and « plate stale » on 08/10).
 FOREGROUND_CLIP_AWARE = True
 PLATE_CAPTURE_FRAMES = 40               # 2 s at 20 fps
+# Marker source (#t-076, core/marker_detector.py): the costume's retroreflective tape, saturated under
+# IR, turned into one detection per dancer for the tracker (tagged ``marker``; the frozen-ghost gate spares
+# it, a cold blob on it is dropped).  Project key ``marker_source`` + the « Markers » tick box in 3 Live.
+# Off by default: with it off, or with no tape in view, nothing changes.
+MARKER_SOURCE = False
 # Settings swipe (Plan Cordée P5, core/swipe.py + core/swipe_runner.py): while the foreground is valid the
 # pipeline keeps the frames a swipe runs on -- the newest frames with a dancer on the wall, whatever the live
 # setting did on them, one per SwipeParams.min_gap_s at most (SwipeParams.frames = 150, 1 s apart: two and a half

@@ -90,6 +90,7 @@ FEED_YOLO = "yolo"            # matched a YOLO detection (real pose)
 FEED_SYNTHETIC = "synthetic"  # matched a cold motion-blob synthetic det
 FEED_BRIDGE = "bridge"        # relayed by the track-local motion bridge
 FEED_COAST = "coast"          # nothing fed it (predict only)
+FEED_MARKER = "marker"        # matched a retroreflective-tape marker detection (#t-076)
 
 EMIT_OK = "ok"                # reported by the tracker this frame (OSC sends the slots: the log's « sent »)
 EMIT_WARMUP = "warmup"        # not confirmed: warm-up integral (or min_hits) not met
@@ -98,9 +99,44 @@ EMIT_SLOW_DUP = "slow_dup"    # intermittent-only track too close to a kept one
 EMIT_CAP = "cap"              # beyond the max_persons report cap
 
 
+class MarkerTag(np.ndarray):
+    """A detection's keypoint confidence tagged with the costume tape it carries (#t-076, the pipeline's
+    marker source, core/marker_detector.py): ``cluster`` = the marker detector's cluster-track id, ``seen`` =
+    the frames that cluster was matched.  Values untouched: a YOLO detection with a proven tape in its box
+    stays a YOLO detection.  What the tag changes in the tracker: a track starts / keeps its warm-up at
+    ``seen`` (capped at the threshold), and a detection of the same tape cluster as the one that fed a track
+    is accepted on it past the distance gate (the detector already linked the jump: a turn shows another
+    piece of tape).  Tracks store a plain copy."""
+
+    def __array_finalize__(self, obj):
+        self.seen = getattr(obj, "seen", 1)
+        self.cluster = getattr(obj, "cluster", -1)
+
+
+def tag_marker(confidence, cluster: int, seen: int) -> "MarkerTag":
+    """``confidence`` (values unchanged) tagged with the tape cluster ``cluster`` matched ``seen`` frames."""
+    t = np.asarray(confidence).view(MarkerTag)
+    t.cluster, t.seen = int(cluster), max(1, int(seen))
+    return t
+
+
+class MarkerConfidence(MarkerTag):
+    """The all-zero keypoint confidence of a marker detection (#t-076).  Zero: no skeleton, so everything
+    skeleton-based treats it as a synthetic detection.  Its type is the feed: what it feeds reads
+    ``FEED_MARKER`` and is exempt from the frozen-ghost gate (``emission_gate``'s ``frames_since_marker``)."""
+
+    def __new__(cls, n: int = 17, seen: int = 1, cluster: int = -1):
+        obj = np.zeros(int(n), dtype=np.float64).view(cls)
+        obj.seen, obj.cluster = max(1, int(seen)), int(cluster)
+        return obj
+
+
 def _feed_source_of(confidence) -> str:
     """Synthetic cold-blob detections carry all-zero keypoint confidence
-    (``_fuse_motion_blobs``); anything else came from YOLO."""
+    (``_fuse_motion_blobs``); a marker detection carries a ``MarkerConfidence``
+    (#t-076); anything else came from YOLO."""
+    if isinstance(confidence, MarkerConfidence):
+        return FEED_MARKER
     return FEED_YOLO if np.any(np.asarray(confidence) > 0) else FEED_SYNTHETIC
 
 
@@ -110,6 +146,7 @@ def emission_gate(*, hits: int, min_hits: int, frame_count: int,
                   person_height_px: float, ghost_skeleton_age: int,
                   requires_skeleton: bool = TRACKER_REPORT_REQUIRES_SKELETON,
                   frozen_speed_ratio: float = TRACKER_GHOST_FROZEN_SPEED_RATIO,
+                  frames_since_marker: int = 1 << 30,
                   ) -> str:
     """Per-track half of the report boundary, as a pure decision with a reason
     (audit 01-continuity §5 seam 2; CONT-10).
@@ -119,7 +156,9 @@ def emission_gate(*, hits: int, min_hits: int, frame_count: int,
     warm-up integral nor the intermittent slow path holds) or ``EMIT_FROZEN``
     (the TUNING Phase F frozen-ghost gate: no real skeleton for more than
     ``ghost_skeleton_age`` frames AND KF speed below
-    ``frozen_speed_ratio`` x person height).  The set-level reasons
+    ``frozen_speed_ratio`` x person height; #t-076: a track a marker fed within
+    ``ghost_skeleton_age`` frames is spared -- the tape is not a ghost, and a
+    still dancer must stay).  The set-level reasons
     (``EMIT_SLOW_DUP``, ``EMIT_CAP``) are decided by
     ``DancerTracker._collect_confirmed_tracks`` over the eligible tracks.
     """
@@ -128,6 +167,7 @@ def emission_gate(*, hits: int, min_hits: int, frame_count: int,
     if not (integral_ok or slow_ok):
         return EMIT_WARMUP
     if (requires_skeleton and frames_since_skeleton > ghost_skeleton_age
+            and frames_since_marker > ghost_skeleton_age
             and speed < frozen_speed_ratio * person_height_px):
         return EMIT_FROZEN
     return EMIT_OK
@@ -225,7 +265,7 @@ class DancerTrack:
         DancerTrack._id_counter += 1
         self.track_id = DancerTrack._id_counter
         self.keypoints = keypoints.copy()
-        self.confidence = confidence.copy()
+        self.confidence = confidence.view(np.ndarray).copy()   # a MarkerConfidence is stored plain
         self.bbox = np.array(bbox)
         # Output-only memory of the last real-YOLO box size (w, h).  Fed to the
         # box-clamp output stage so a motion-bridged track can report a stable
@@ -258,6 +298,13 @@ class DancerTrack:
         # Its hysteresis is load-bearing (bug #14, four replay-measured
         # variants) — do not replace it with a hard window.
         self._warmup_score: float = 1.0  # First detection = 1.0
+        # #t-076: the costume tape this track carries (the marker detector's cluster id, -1 = none).  The
+        # detector matched that tape ``seen`` frames (it proved it: it moved): those are the consecutive
+        # matches the warm-up counts -- a dancer is not held another 15 frames.  Capped at the threshold.
+        self._marker_cluster: int = -1
+        if isinstance(confidence, MarkerTag):
+            self._marker_cluster = int(confidence.cluster)
+            self._warmup_score = float(min(TRACK_WARMUP_THRESHOLD, max(1, confidence.seen)))
         # Companion per-frame YOLO-credit history (1.0 match / 0.0 bridge or
         # miss) feeding the SECOND, live initial-confirmation path for
         # intermittent moving subjects the integral can never confirm
@@ -284,6 +331,9 @@ class DancerTrack:
         # match or at birth, FEED_BRIDGE on a motion-bridge relay, FEED_COAST
         # (reset by predict()) when nothing did.
         self._feed_src: str = _feed_source_of(confidence)
+        # Frames since a marker detection fed this track (#t-076; 999 = never): the
+        # frozen-ghost gate spares a marker-fed track as it spares a skeleton-fed one.
+        self._frames_since_marker: int = 0 if self._feed_src == FEED_MARKER else 999
 
         self._last_match_frame = -1
         self._last_occluded_frame = -1
@@ -413,6 +463,8 @@ class DancerTrack:
         self.bbox = other.bbox.copy()
         self.time_since_update = other.time_since_update
         self._frames_since_skeleton = other._frames_since_skeleton
+        self._frames_since_marker = other._frames_since_marker
+        self._marker_cluster = other._marker_cluster
         self._occluded = other._occluded
         self.is_bridged = other.is_bridged
         self.bridge_frames = other.bridge_frames
@@ -441,6 +493,7 @@ class DancerTrack:
         # Grows on every miss / bridge / cold-blob-only frame → feeds the
         # frozen-ghost report gate.
         self._frames_since_skeleton += 1
+        self._frames_since_marker += 1
         self._feed_src = FEED_COAST   # until a match / bridge this frame says otherwise
         # Add slight friction to missing tracks so they don't accelerate away,
         # but let them coast through occlusions so they emerge on the correct side!
@@ -518,8 +571,12 @@ class DancerTrack:
                 the track without yanking it toward a coarse blob centroid.
         """
         self.keypoints = keypoints.copy()
-        self.confidence = confidence.copy()
+        self.confidence = confidence.view(np.ndarray).copy()   # a MarkerConfidence is stored plain
         self._feed_src = _feed_source_of(confidence)
+        if self._feed_src == FEED_MARKER:
+            self._frames_since_marker = 0
+        if isinstance(confidence, MarkerTag):      # #t-076: the tape it carries now
+            self._marker_cluster = int(confidence.cluster)
         if np.any(confidence > KEYPOINT_CONFIDENCE):
             self._frames_since_skeleton = 0  # real pose, not a cold-blob synthetic
             # Refresh the box-clamp output stage's size memory from this YOLO box.
@@ -533,6 +590,9 @@ class DancerTrack:
         self._fractional_age = 0.0
         self._warmup_score = min(self._warmup_score + 1.0,
                                  TRACK_WARMUP_THRESHOLD + 5.0)
+        if isinstance(confidence, MarkerTag):      # #t-076: the tape's matched frames count (see __init__)
+            self._warmup_score = max(self._warmup_score,
+                                     float(min(TRACK_WARMUP_THRESHOLD, max(1, confidence.seen))))
         self._warmup_history.append(1.0)
 
         # Clear motion bridge state on YOLO match
@@ -2032,8 +2092,12 @@ class DancerTracker:
             raw_dist = float(np.linalg.norm(
                 det_centroid - track.get_last_known_position()))
 
+            # #t-076: the same costume tape the track carries (the marker detector linked it): accepted past
+            # the gate -- a turn shows another piece of tape, the cluster's centroid jumps 100-200 px.
+            same_tape = (isinstance(conf, MarkerTag) and conf.cluster >= 0
+                         and conf.cluster == getattr(track, "_marker_cluster", -1))
             # Accept if cost < threshold OR track is physically very close
-            if cost_val < dynamic_thresh or raw_dist < close_accept_dist:
+            if cost_val < dynamic_thresh or raw_dist < close_accept_dist or same_tape:
                 if self._is_suspicious_merge_candidate(track, bbox, det_centroid):
                     matched_det.add(actual_det)
                     continue
@@ -2828,6 +2892,8 @@ class DancerTracker:
             return detections
 
         overlap_gate = self._person_height_px * MOTION_FIRST_BLOB_OVERLAP_RATIO
+        # Every detection's box centre: YOLO and marker detections (#t-076) alike, so a
+        # cold blob on a dancer the tape already gives is dropped.
         yolo_centroids = []
         for kpts, conf, bbox in detections:
             cx = bbox[0] + bbox[2] / 2.0
@@ -3373,7 +3439,8 @@ class DancerTracker:
                 speed=speed, person_height_px=self._person_height_px,
                 ghost_skeleton_age=self.ghost_skeleton_age,
                 requires_skeleton=TRACKER_REPORT_REQUIRES_SKELETON,
-                frozen_speed_ratio=TRACKER_GHOST_FROZEN_SPEED_RATIO)
+                frozen_speed_ratio=TRACKER_GHOST_FROZEN_SPEED_RATIO,
+                frames_since_marker=getattr(track, "_frames_since_marker", 1 << 30))
             reasons[track.track_id] = reason
             if reason == EMIT_FROZEN:
                 self.logger.log("GHOST_FROZEN_SUPPRESSED", {

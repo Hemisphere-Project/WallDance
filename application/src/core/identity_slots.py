@@ -1583,6 +1583,8 @@ def candidate_from_track(st, zone_ok: bool = True,
     if xy is None:
         xy = (bbox[0] + bbox[2] / 2.0, bbox[1] + bbox[3] / 2.0)
     fss = getattr(st, "frames_since_skeleton", None)
+    if fss is not None and getattr(st, "feed_src", None) == "marker":
+        fss = 0     # #t-076: a track the costume's tape fed this frame is backed as by a fresh skeleton
     hip = None
     kp = getattr(st, "keypoints", None)
     kc = getattr(st, "confidence", None)
