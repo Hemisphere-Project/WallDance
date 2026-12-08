@@ -61,7 +61,7 @@ from core.config import (
     SHOW_ID,
     SHOW_KEYPOINTS,
     SHOW_SKELETON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE,
     PLATE_CAPTURE_FRAMES,
     SHOW_BALL,
     SHOW_TRAILS,
@@ -1015,6 +1015,7 @@ class WallDanceApp:
             "fg_enabled": self.settings.fg_enabled,
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
+            "marker_source": self.settings.marker_source,
         }
 
     def _show_qr(self):
@@ -1072,6 +1073,7 @@ class WallDanceApp:
         reg(api.SetSmartHold, lambda c: self._cb_identity_slots(smart_hold=c.enabled))
         reg(api.CapturePlate, lambda c: self._cb_capture_plate(int(c.frames), "command"))
         reg(api.SetForeground, lambda c: self._cb_foreground(c.enabled))
+        reg(api.SetMarkerSource, lambda c: self._cb_marker_source(c.enabled))
         reg(api.SetStaticGhostGuard,
             lambda c: self._cb_identity_slots(static_ghost_guard=c.enabled))
         reg(api.SetStaticRelease, lambda c: self._cb_identity_slots(static_release_s=c.value))
@@ -1472,6 +1474,7 @@ class WallDanceApp:
             "fg_clip_aware": self.settings.fg_clip_aware,
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
+            "marker_source": self.settings.marker_source,      # #t-076
             "camera_stall_hold": self.settings.camera_stall_hold,
             "swipe_collect": self.settings.swipe_collect,
             # P6: written whatever the mode (28/11): off chosen stays off at the next load, whatever the default
@@ -1707,6 +1710,8 @@ class WallDanceApp:
             self.settings.camera_stall_hold = bool(config.get("camera_stall_hold", CAMERA_STALL_HOLD))
         if "fg_enabled" in config or full_config:
             self._cb_foreground(bool(config.get("fg_enabled", FOREGROUND_ENABLED)))
+        if "marker_source" in config or full_config:         # #t-076 (project key + the 3 Live tick box)
+            self._cb_marker_source(bool(config.get("marker_source", MARKER_SOURCE)))
         if "fg_clip_aware" in config or full_config:         # F1 (no GUI: a project key)
             self.settings.fg_clip_aware = bool(config.get("fg_clip_aware", FOREGROUND_CLIP_AWARE))
         if "swipe_collect" in config or full_config:         # P5 (no GUI: a project key)
@@ -2112,6 +2117,16 @@ class WallDanceApp:
             self.processor._fg_loaded_path = None
             self.processor.set_clean_plate(None)
         self._publish_plate_status()
+
+    def _cb_marker_source(self, enabled: bool) -> None:
+        """#t-076: the costume's tape as a detection source (« Markers », 3 Live; live, no reprocess).
+        Turned on: the readiness counters restart."""
+        was = bool(self.settings.marker_source)
+        self.settings.marker_source = bool(enabled)
+        if enabled and not was:
+            self.processor.reset_marker_stats()
+        self._sync("checkbox", "markers", self.settings.marker_source)
+        print(f"Markers (costume tape): {'ON' if enabled else 'OFF'}")
 
     def _cb_foreground(self, enabled: bool) -> None:
         self.settings.fg_enabled = bool(enabled)
@@ -2634,6 +2649,10 @@ class WallDanceApp:
         results.append(check_empty_wall(status=str(self.processor.plate_status),
                                         detail=self._plate_status_text(),
                                         light_ratio=getattr(self, "_light_ratio", None)))
+        if self.settings.marker_source:                # #t-076: a row only while the key is on
+            from core.ops_monitor import check_markers
+            results.append(check_markers(seen_frames=int(self.processor.marker_seen_frames),
+                                         points_frames=int(self.processor.marker_points_frames)))
         try:
             _roi_w, _roi_h = self.roi.state.stored_roi()[2:4]
         except Exception:

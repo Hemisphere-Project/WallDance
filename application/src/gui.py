@@ -810,6 +810,10 @@ class WallDanceGUI:
         if 'on_foreground_toggle' in self.callbacks:
             self.callbacks['on_foreground_toggle'](bool(value))
 
+    def _on_markers_toggle(self, sender, value):
+        if 'on_markers_toggle' in self.callbacks:
+            self.callbacks['on_markers_toggle'](bool(value))
+
     def _on_capture_plate(self, sender=None, value=None):
         if 'on_capture_plate' in self.callbacks:
             self.callbacks['on_capture_plate']()
@@ -2164,6 +2168,7 @@ class WallDanceGUI:
             'static_guard': ['static_guard_checkbox'],
             'smart_hold': ['smart_hold_checkbox'],
             'foreground': ['foreground_checkbox'],
+            'markers': ['markers_checkbox'],
             'osc_state': ['osc_state_checkbox'],
         }
         # Visualization toggles - update toolbar button themes instead of checkboxes

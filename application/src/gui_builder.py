@@ -17,7 +17,7 @@ import numpy as np
 from core.config import (RECORDING_SLOTS, IDENTITY_SLOTS_ENABLED, IDENTITY_SLOTS_MAX_DANCERS,
                          IDENTITY_SLOTS_STABILITY, IDENTITY_SLOTS_COAST_S,
                          IDENTITY_SLOTS_STATIC_GUARD, IDENTITY_SLOTS_SMART_HOLD, FOREGROUND_ENABLED,
-                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS)
+                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS, MARKER_SOURCE)
 from core.swipe_auto import LABELS as SWIPE_AUTO_LABELS, default_mode, released_modes   # read when the panel is built
 from core.swipe_auto import apply_released as swipe_auto_apply_released                 # ... and this one too
 from gui_icons import Icons
@@ -1307,6 +1307,18 @@ def build_identity_slot_controls(gui: Any):
         with dpg.tooltip(state_chk):
             dpg.add_text("Opt-in OSC /walldance/dancer/state [id, state, age_s]\n"
                          "(live / belt / coasting / lost) for every slot.")
+    # #t-076: the marker source, a live switch (off = the detection exactly as without it)
+    mk_chk = dpg.add_checkbox(
+        label="Markers", tag="markers_checkbox",
+        default_value=bool(cfg.get("marker_source", MARKER_SOURCE)),
+        callback=gui._on_markers_toggle,
+    )
+    with dpg.tooltip(mk_chk):
+        dpg.add_text("Follow the costume's reflective tape (bright under IR):\n"
+                     "a point per dancer even when the pose model misses her.\n"
+                     "Lights on the empty-wall snapshot (Calibrate) are ignored.\n"
+                     "The point sits on a light, or jumps to one? Untick it:\n"
+                     "tracking goes on exactly as without it.")
     hold_chk = dpg.add_checkbox(
         label="Smart hold (earned, none at exits)", tag="smart_hold_checkbox",
         default_value=bool(cfg.get("smart_hold", IDENTITY_SLOTS_SMART_HOLD)),

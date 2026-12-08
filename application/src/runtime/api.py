@@ -209,6 +209,13 @@ class SetForeground(Command):
 
 
 @dataclass(frozen=True)
+class SetMarkerSource(Command):
+    """#t-076: the costume's retroreflective tape as a detection source (« Markers », 3 Live;
+    project key marker_source, default off).  Off = exactly the detection without it."""
+    enabled: bool
+
+
+@dataclass(frozen=True)
 class SetStaticGhostGuard(Command):
     """Static-ghost guard: a figure that never moves cannot take or keep a slot
     a moving dancer needs (default ON)."""

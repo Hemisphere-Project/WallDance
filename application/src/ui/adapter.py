@@ -209,6 +209,7 @@ class DpgUiAdapter:
             "on_static_guard_toggle": lambda v: submit(api.SetStaticGhostGuard(bool(v))),
             "on_smart_hold_toggle": lambda v: submit(api.SetSmartHold(bool(v))),
             "on_foreground_toggle": lambda v: submit(api.SetForeground(bool(v))),
+            "on_markers_toggle": lambda v: submit(api.SetMarkerSource(bool(v))),
             "on_capture_plate": lambda: submit(api.CapturePlate()),
             "on_osc_state_toggle": lambda v: submit(api.ToggleOscState(bool(v))),
             "on_check_readiness": lambda: submit(api.CheckReadiness()),
