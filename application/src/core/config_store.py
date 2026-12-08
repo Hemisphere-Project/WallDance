@@ -197,8 +197,9 @@ class ConfigStore:
     # ------------------------------------------------------------------
     # Persistence helpers
     # ------------------------------------------------------------------
-    def save(self, project_name: str, config: Dict) -> str:
-        """Persist a configuration and return the saved filepath."""
+    def save(self, project_name: str, config: Dict, meta: Optional[Dict] = None) -> str:
+        """Persist a configuration and return the saved filepath.  ``meta``: more provenance in ``_meta``
+        (#t-080: ``{"saved_by": "autosave" | "calibrate"}``)."""
         safe_name = sanitize_project_name(project_name)
         project_dir = os.path.join(self.config_dir, safe_name)
         os.makedirs(project_dir, exist_ok=True)
@@ -223,6 +224,8 @@ class ConfigStore:
                 "saved_at": now.isoformat(),
                 "filename": filename,
             }
+            if meta:
+                payload["_meta"].update(meta)
             atomic_write_json(filepath, payload)
 
         self.remember_last_project(safe_name)

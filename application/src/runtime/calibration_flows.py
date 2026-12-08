@@ -163,6 +163,9 @@ class CalibrationFlows:
         self.dancer_result = None                        # the last kept DancerResult (this session)
         # One setup moment: called with the DancerResult when the step finishes (the warmup swipe, later).
         self.on_dancer_step_done: Optional[Callable] = None
+        # #t-080: a successful Calibrate saves the project by itself (the app sets it: configs.save_calibration ->
+        # True when written).  None (tools, tests that build the flows alone): the card offers « Save to project ».
+        self.save_on_success: Optional[Callable[[], bool]] = None
 
     def _stamp_calib_state(self, source: str, *knobs: str) -> None:
         """Record which calibration phase ('aim'/'dancers') set which knob, and
@@ -615,6 +618,8 @@ class CalibrationFlows:
         self._snapshot = None                      # A6 ②: a finished Calibrate is the session's state now
         self._record_ceiling()
         if not self.ui.available or result is None:
+            if result is not None:
+                self._auto_save_calibration()
             return
         self.ui.set_calibrate_status(None)
         self.ui.update_aim_calib_state(self._aim_calib_line())  # Track S
@@ -630,6 +635,29 @@ class CalibrationFlows:
         self.ui.show_calibration_result_dialog(
             servo_line + gamma_line + result.summary() + "\n" + wall,
             on_save=self._save_calibration)
+        # #t-080: after the card, so the « Saved! » of this save marks it saved (« Saved to project. », Close)
+        self._auto_save_calibration()
+
+    def _auto_save_calibration(self) -> bool:
+        """#t-080 (Thomas, 8/12): a Calibrate that ended with its card -- the wall empty, everything measured --
+        saves the project at once, exactly as « Save to project » does: the config, then the empty-wall plate it
+        recorded (written the moment its capture ends).  Live or on a played recording alike: an empty take is
+        played precisely to calibrate its lighting into the project.  A Calibrate stopped (someone in view),
+        cancelled or failed never reaches here and saves nothing.  False when nothing was saved (no project
+        loaded, the write failed): the card keeps « Save to project »."""
+        save = getattr(self, "save_on_success", None)
+        if save is None:
+            return False
+        try:
+            if not save():
+                return False
+        except Exception as exc:  # noqa: BLE001 - the card keeps « Save to project »
+            print(f"[Calibrate] not saved by itself ({type(exc).__name__}: {exc}) - « Save to project » on the card")
+            return False
+        self.commit_pending_plate()
+        print("[Calibrate] saved to the project by itself ("
+              + ("played recording" if getattr(self.recorder, "is_playing", False) else "live") + ")")
+        return True
 
     # ------------------------------------------------------------------
     # X3 — emptiness first; A6 ② — a cancelled or stopped Calibrate puts things back

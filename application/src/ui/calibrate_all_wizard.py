@@ -14,7 +14,7 @@ from typing import Callable, List, Optional
 import dearpygui.dearpygui as dpg
 
 from gui_builder import scaled
-from gui_constants import TEXT_DIM, TEXT_MUTED, TEXT_NORMAL, WARN_ORANGE
+from gui_constants import BRIGHT_GREEN, TEXT_DIM, TEXT_MUTED, TEXT_NORMAL, WARN_ORANGE
 from ui import wizard_state as ws
 from ui.wizard_state import WizardState
 
@@ -88,6 +88,11 @@ class CalibrateAllWizard:
         if consumed:
             self._render()
         return consumed
+
+    def on_project_saved(self) -> None:
+        """#t-080: a project save while a report shows -- the report says it is saved."""
+        if self.state.on_project_saved() and dpg.does_item_exist(TAG):
+            self._render()
 
     # ------------------------------------------------------------------
     # Internals
@@ -189,12 +194,19 @@ class CalibrateAllWizard:
         self._text("Next: dancer calibration. Get 1-4 dancers on stage "
                    "(or pick a recording with dancers).", TEXT_DIM)
         self._spacer(12)
+        if self.state.saved:                       # #t-080: a Calibrate saves itself
+            self._text("Saved to project.", BRIGHT_GREEN)
+            self._spacer(6)
+            self._buttons(("Continue: dancers",
+                           lambda: self._act(self.state.continue_to_dancers), 160),
+                          ("Finish", self._close, 90))
+            return
         self._buttons(("Continue: dancers",
                        lambda: self._act(self.state.continue_to_dancers), 160),
                       ("Save & finish now",
                        lambda: self._act(self.state.save_project), 150),
-                      ("Keep session only",
-                       lambda: self._act(self.state.keep_session), 150))
+                      ("Close",                    # #t-080: « Keep session only » is gone -- changes save
+                       lambda: self._act(self.state.keep_session), 90))
 
     def _build_dancers_ready(self) -> None:
         self._text("Dancer calibration - evidence run")
@@ -272,10 +284,15 @@ class CalibrateAllWizard:
             self._text("Pool not applied - the scene results remain applied "
                        "to this session.", TEXT_MUTED)
         self._spacer(10)
+        if self.state.saved:                       # #t-080: the Apply saved itself a few seconds later
+            self._text("Saved to project.", BRIGHT_GREEN)
+            self._spacer(12)
+            self._buttons(("Close", self._close, 90))
+            return
         self._text("'Save to project' writes a normal timestamped project "
                    "save (what startup and the picker load).", TEXT_DIM)
         self._spacer(12)
         self._buttons(("Save to project",
                        lambda: self._act(self.state.save_project), 150),
-                      ("Keep this session only",
-                       lambda: self._act(self.state.keep_session), 180))
+                      ("Close",                    # #t-080: « Keep this session only » is gone
+                       lambda: self._act(self.state.keep_session), 90))

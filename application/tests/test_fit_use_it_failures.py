@@ -161,7 +161,7 @@ def test_use_it_onto_a_dynamic_engine_that_loads_is_green_only_then(models):
     assert mm.loaded_engine().kind == "dynamic" and mm.effective_shape() == (1920, 992)
     assert settings.yolo_shape == (1920, 992) and shape_str(mm.shape) == "1920x992"
     assert _FakeYOLO.calls[-1] == (dyn_engine_name(L), (1920, 992, 3), (1920, 992))   # its input, no 640 warm-up
-    assert _toasts(a)[-1] == "Network input 1920 x 992 runs now - Save the project to keep it"
+    assert _toasts(a)[-1] == "Network input 1920 x 992 runs now - it saves itself after 10 s of RUN with FPS out of the red (FPS red: relaunch the app without saving)"
     assert _line(a).text.endswith("- it runs now")
 
 

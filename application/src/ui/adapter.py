@@ -441,7 +441,11 @@ class DpgUiAdapter:
             api.DancerBand: lambda e: self.gui.show_dancer_band(e.state, e.text),              # #t-050 ②
             api.FittedInput: lambda e: self.gui.show_fitted_input(e.state, e.text, e.use),     # #t-070 F2a
             api.AimCalibStateChanged: lambda e: self.gui.update_aim_calib_state(e.text),
-            api.ConfigSaved: lambda e: self.gui.show_save_indicator(e.message),
+            api.ConfigSaved: lambda e: (
+                self.gui.show_save_indicator(e.message),
+                (getattr(self.wizard, "on_project_saved", None) or (lambda: None))()   # #t-080
+                if e.message == "Saved!" else None),
+            api.AutosaveStatus: lambda e: self.gui.show_autosave_status(e.text, e.state),   # #t-080
             api.ConfigList: lambda e: self.gui.update_config_list(
                 e.configs, e.current_display),
             api.CurrentConfig: lambda e: self.gui.set_current_config(e.display),

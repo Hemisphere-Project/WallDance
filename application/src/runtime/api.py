@@ -1089,6 +1089,13 @@ class ConfigSaved(Event):
 
 
 @dataclass(frozen=True)
+class AutosaveStatus(Event):
+    """#t-080: the top bar's word beside the project -- « saved 21:04:12 », « saving... », « NOT saved »."""
+    text: str
+    state: str = ""   # "saved" | "saving" | "failed" | "" (no project: nothing shown)
+
+
+@dataclass(frozen=True)
 class ConfigList(Event):
     configs: List[Any]  # (display, filepath) pairs
     current_display: str = ""
@@ -1322,6 +1329,8 @@ class RuntimeAPI:
         self._queue: deque = deque()
         self._lock = threading.Lock()
         self._handlers: Dict[Type[Command], Callable[[Any], None]] = {}
+        # #t-080: told of each command executed (the autosave's « a setting changed »); never raises into drain
+        self.on_executed: Optional[Callable[[Command], None]] = None
 
     def register(self, command_type: Type[Command],
                  handler: Callable[[Any], None]) -> None:
@@ -1355,4 +1364,10 @@ class RuntimeAPI:
             except Exception:
                 print(f"[RuntimeAPI] handler failed for {type(command).__name__}:")
                 traceback.print_exc()
+            seen = self.on_executed
+            if seen is not None:
+                try:
+                    seen(command)
+                except Exception as exc:  # noqa: BLE001 - observation never stops a command
+                    print(f"[RuntimeAPI] on_executed failed for {type(command).__name__}: {exc}")
         return len(batch)

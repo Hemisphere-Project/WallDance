@@ -34,12 +34,15 @@ class RoiMaskEditor:
         processor,
         gui: Callable[[], object],
         request_reprocess: Callable[[], None],
+        on_edit: Optional[Callable[[], None]] = None,
     ) -> None:
         self.state = state
         self.settings = settings
         self.processor = processor
         self.gui = gui
         self.request_reprocess = request_reprocess
+        # #t-080: told when a mouse edit ends (a ROI drag, a mask paint): the autosave's « a setting changed »
+        self.on_edit = on_edit
 
         # ROI state (stored in full-frame source coordinates)
         self.roi_edit_mode = False
@@ -413,6 +416,7 @@ class RoiMaskEditor:
             self._roi_drag_origin = None
             self._roi_drag_start_rect = None
             self.request_reprocess()
+            self._edited()
 
     # ------------------------------------------------------------------
     # Exclusion-mask manual editor (ROADMAP §4.2 Phase 2 ④)
@@ -487,6 +491,15 @@ class RoiMaskEditor:
             self._mask_paint_value = None
             self._mask_painted_cells = set()
             self.request_reprocess()
+            self._edited()
+
+    def _edited(self) -> None:
+        """#t-080: a mouse edit ended -- the autosave saves it a few seconds later."""
+        if self.on_edit is not None:
+            try:
+                self.on_edit()
+            except Exception as exc:  # noqa: BLE001 - the edit stands
+                print(f"[ROI] autosave not told: {type(exc).__name__}: {exc}")
 
     def _poll_mask_mouse_interaction(self):
         """Mirror of _poll_roi_mouse_interaction for the mask editor."""

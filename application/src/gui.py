@@ -27,6 +27,7 @@ from gui_constants import (
     LAYOUT_H_PAD, LAYOUT_V_MARGIN, LAYOUT_V_FALLBACK,
 )
 from core.config import DANCER_COLORS
+from runtime.autosave import FPS_RED_AT
 from core.points_report import dancers_text
 from gui_icons import Icons
 
@@ -1981,7 +1982,7 @@ class WallDanceGUI:
         """
         if fps >= 19:
             return OK_GREEN
-        if fps <= 10:
+        if fps <= FPS_RED_AT:             # #t-080: « Use it » is saved once FPS stayed above it (runtime/autosave)
             return ALERT_RED
         t = (fps - 10) / 9.0  # 0..1
         r = int(255 + (120 - 255) * t)
@@ -2453,6 +2454,15 @@ class WallDanceGUI:
             dpg.configure_item("save_indicator", show=True, color=BRIGHT_GREEN)
         if message == "Saved!":                    # X3m: the project is saved (Ctrl+S, a remote SaveConfig)
             self.mark_calibration_result_saved()
+
+    def show_autosave_status(self, text: str, state: str = ""):
+        """#t-080: the word beside the project in the top bar -- « saved 21:04:12 » (the project on disk is what
+        runs), « saving... », « NOT saved » (the next change tries again; Ctrl+S saves by hand)."""
+        if not dpg.does_item_exist("autosave_status"):
+            return
+        color = {"saved": (140, 210, 140), "saving": (160, 200, 255), "failed": ALERT_RED}.get(state, TEXT_MUTED)
+        dpg.set_value("autosave_status", text or "")
+        dpg.configure_item("autosave_status", color=color)
 
     def mark_calibration_result_saved(self):
         """X3m (27/11): the project was saved while the Scene Calibration card is open -- by Ctrl+S or a remote
@@ -3128,9 +3138,11 @@ class WallDanceGUI:
     def show_calibration_result_dialog(self, summary: str, on_save):
         """Show the measured Go-Live calibration and offer to save it.
 
-        The values are already applied to the running session; this dialog lets
-        the operator persist them to the project (``on_save``) or keep them only
-        for this session.  Explicit, never silent.
+        The values are already applied to the running session.  #t-080: a successful Calibrate saves the project
+        by itself (and changes autosave): the « Saved! » that follows turns the buttons into « Saved to project. »
+        and Close at once.  « Save to project » stays for when that save could not happen (no project loaded, a
+        failed write); « Keep this session only » is gone -- every change is saved now, and the way back is the
+        Config version list (1 Rig) -- Close closes the card.
         """
         if dpg.does_item_exist("calibration_result_modal"):
             dpg.delete_item("calibration_result_modal")
@@ -3144,7 +3156,7 @@ class WallDanceGUI:
             if callable(on_save):
                 on_save()
 
-        def on_keep_session():
+        def on_close():
             if dpg.does_item_exist("calibration_result_modal"):
                 dpg.delete_item("calibration_result_modal")
 
@@ -3175,9 +3187,9 @@ class WallDanceGUI:
                 )
                 dpg.add_spacer(width=scaled(16))
                 dpg.add_button(
-                    label="Keep this session only",
-                    callback=on_keep_session,
-                    width=scaled(180),
+                    label="Close",
+                    callback=on_close,
+                    width=scaled(120),
                 )
 
     def _on_show_qr(self):

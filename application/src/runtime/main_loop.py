@@ -445,6 +445,9 @@ class MainLoop:
         # which flushes/closes the tracker logger) must still execute --
         # gui.stop() ends the dpg loop before the next tick would drain them.
         step("command drain", app.api.drain)
+        # #t-080: a change still waiting for its few seconds is saved now (a quit right after it keeps it)
+        step("autosave", lambda: getattr(getattr(app, "configs", None), "autosave", None) is not None
+             and app.configs.autosave.flush())
         # Crash path: Quit never ran, so flush/close the tracker JSONL here
         # (idempotent after Quit).
         step("tracker log flush", lambda: app.tracker.logger.close())
@@ -535,6 +538,7 @@ class MainLoop:
         self._live_plate_minute()
         getattr(app, "_readiness_auto_tick", lambda: None)()   # H3: readiness at start and after Calibrate
         getattr(app, "_fit_input_tick", lambda: None)()        # #t-070: the input fitted to the zone, its line
+        getattr(app, "_autosave_tick", lambda: None)()         # #t-080: the project saves itself after a change
         getattr(app, "_dancer_band_tick", lambda: None)()      # #t-050 ②: the dancer's height at the network, live
         getattr(getattr(app, "calibration", None), "dancer_watch", lambda: None)()   # X4: a step whose frames stop
         if self._tick_pumps():

@@ -176,7 +176,7 @@ def test_use_it_in_standby_reloads_at_the_fitted_input(engines):
     a.models.loaded = SimpleNamespace(trt=True, shape=(1920, 1056),
                                       engine=SimpleNamespace(path=f"/models/{L}_dyn.engine", kind="dynamic"))
     req[3](True)
-    assert _of(a, api.Toast)[-1].message == "Network input 1920 x 1056 runs now - Save the project to keep it"
+    assert _of(a, api.Toast)[-1].message == "Network input 1920 x 1056 runs now - it saves itself after 10 s of RUN with FPS out of the red (FPS red: relaunch the app without saving)"
 
 
 def test_use_it_failed_load_says_what_runs(engines):

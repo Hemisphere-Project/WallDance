@@ -183,6 +183,7 @@ EVENT_SAMPLES = {
     api.Calib2ProposalUpdated: dict(proposal="height 210px (2 runs)"),
     api.AimCalibStateChanged: dict(text="Last calibrated · Aim: 5 min ago (gamma, var)"),
     api.ConfigSaved: dict(message="Saved!"),
+    api.AutosaveStatus: dict(text="saved 21:04:12", state="saved"),    # #t-080
     api.ConfigList: dict(configs=[("today 12:00", "/p/c.json")]),
     api.CurrentConfig: dict(display="today 12:00"),
     api.ProjectList: dict(projects=["a", "b"], current="a"),

@@ -560,6 +560,9 @@ class FrameProcessor:
         self._height_guard = None           # core.auto_height.AutoHeight on raw detections (height guard)
         self.height_guard_event: Optional[Tuple[int, int]] = None   # (old, new) px, popped by the main loop
         self._height_owned_px: Optional[int] = None   # the height the guard set last (it then follows)
+        # #t-080: the height someone else set before the guard's (the operator, a load, the dancer step): what an
+        # automatic save keeps while the guard owns the live one (app._autosave_flat); None: no guard height held
+        self.height_before_guard_px: Optional[int] = None
         self._height_follow = None          # AutoHeight over HEIGHT_GUARD_FOLLOW_S while the guard owns it
         # The dancers' measured height (median px of the confident full skeletons over >= 2 s, samples,
         # wall time) and the original -> YOLO-input scale: the readiness "dancer size" row (D29)
@@ -2089,6 +2092,9 @@ class FrameProcessor:
     def _adopt_person_height(self, old: float, med: float, why: str) -> None:
         new = max(1, int(round(med)))
         print(f"[HeightGuard] person height {old:.0f} -> {new} px: {why}")
+        if (getattr(self, "height_before_guard_px", None) is None or self._height_owned_px is None
+                or int(old) != self._height_owned_px):
+            self.height_before_guard_px = int(old)   # #t-080: not the guard's own: the last one someone set
         self.height_guard_event = (int(old), new)
         self.settings.person_height_px = new
         self._height_owned_px = new

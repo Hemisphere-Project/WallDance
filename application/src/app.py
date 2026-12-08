@@ -127,6 +127,8 @@ from runtime.recording_controller import RecordingController
 from runtime.model_controller import ModelController
 from runtime.camera_controller import CameraController
 from runtime.config_manager import ConfigManager
+from runtime.autosave import (FPS_RED_AT, NOT_A_SETTING, SWIPE_WATCH_KEYS, USE_IT_HOLD_S, USE_IT_KEYS,
+                              USE_IT_RUN_WARMUP_S)
 from runtime.calibration_flows import CalibrationFlows
 from runtime.roi_state import RoiState
 from runtime.swipe_controller import LiveSetting, SwipeController, say
@@ -345,6 +347,9 @@ class _ConfigUiAdapter:
 
     def show_load_config_dialog(self, config_dir: str, project: str):
         self._app.bus.publish(api.LoadConfigDialog(config_dir, project))
+
+    def show_autosave_status(self, text: str, state: str):
+        self._app.bus.publish(api.AutosaveStatus(text, state))     # #t-080: beside the project, top bar
 
     def show_save_indicator(self, message: str):
         self._app.bus.publish(api.ConfigSaved(message))
@@ -626,8 +631,16 @@ def _swipe_rebuild_text(models, c) -> str:
         return f"rebuild {c.engine_file} (extra/build_engines)"
 
 
+# #t-080: what « Use it » says once its input runs (it is held out of the autosave until its FPS hold)
+USE_IT_TOAST_TAIL = ("runs now - it saves itself after 10 s of RUN with FPS out of the red "
+                     "(FPS red: relaunch the app without saving)")
+
+
 class WallDanceApp:
     """Main application orchestrator."""
+
+    # #t-080: « Use it » held out of the autosave until its FPS hold ({"ran", "run_t", "ok_t"}), None: no hold
+    _use_it_hold: Optional[dict] = None
 
     def __init__(self, startup_review: Optional[ReviewStartupOptions] = None):
         print("=" * 60)
@@ -764,6 +777,7 @@ class WallDanceApp:
             processor=self.processor,
             gui=lambda: self.ui.gui,
             request_reprocess=self._request_reprocess,
+            on_edit=lambda: self._autosave_touch(),     # #t-080: a ROI drag or a mask paint ended
         )
 
         # Visualization flags
@@ -837,7 +851,13 @@ class WallDanceApp:
             start_clean=self._cb_project_start_clean,
             camera_not_live=lambda: self.processor.camera_not_live(),   # A2: a failed switch
             set_swipe_auto=self._swipe_new_project,   # P6: a new project starts at the default mode
-            on_saved=lambda: self._swipe_saved(),     # P7 sguard2 (G3): a Save during a slower model's watch
+            # P7 sguard2 (G3): a Save during a slower model's watch; #t-080: an explicit Save keeps every value
+            # held out of the autosave (the guard's height, an unconfirmed « Use it »), as it always did
+            on_saved=lambda: (self._swipe_saved(), self._autosave_forget_holds()),
+            auto_saveable_config=lambda: self._autosave_flat(),        # #t-080
+            autosave_busy=lambda: self._autosave_busy(),
+            on_loaded=lambda: self._autosave_forget_holds(),
+            on_auto_saved=lambda: self.calibration.commit_pending_plate(),   # A6 ②: the plate at every save
         )
         # CALIBRATE / DANCERS orchestration (DECOMPOSITION_PLAN Phase 2
         # (5)): owns the calibration state machines stepped by the main
@@ -864,6 +884,10 @@ class WallDanceApp:
             imgsz_change=self._cb_imgsz_change,
             capture_plate=lambda source: self._cb_capture_plate(PLATE_CAPTURE_FRAMES, source),
         )
+        # #t-080: a successful Calibrate saves the project by itself (as « Save to project »)
+        self.calibration.save_on_success = self.configs.save_calibration
+        # #t-080: every command that changes a setting arms the autosave (GUI, keyboard, remote alike)
+        self.api.on_executed = self._autosave_command
         
         # P5 settings swipe (runtime/swipe_controller.py): a worker thread beside the live loop tries the
         # other model / input settings on the kept frames; readiness reads its verdict, Apply acts on it.
@@ -1523,6 +1547,115 @@ class WallDanceApp:
             "input_mirror": self.input_transform.mirror,
             "input_rotation": self.input_transform.rotation,
         }
+
+    # ------------------------------------------------------------------
+    # #t-080: the project saves itself (runtime/autosave.py, ConfigManager.autosave)
+    # ------------------------------------------------------------------
+    def _autosave_flat(self) -> Dict:
+        """What an automatic save (an autosave, Calibrate's own) writes: the saveable config with the values not
+        confirmed yet held at what the project has -- the height guard's own height (the last height someone set
+        before it: the operator, a load, a Calibrate's dancer step), an unconfirmed « Use it » and a swipe's slower
+        model while its frames are watched (at the last save's values).  Ctrl+S writes them all, as always."""
+        flat = self._get_saveable_config()
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        base = (getattr(saver, "baseline_flat", None) or {}) if saver is not None else {}
+        proc = getattr(self, "processor", None)
+        owned = getattr(proc, "_height_owned_px", None)
+        before = getattr(proc, "height_before_guard_px", None)
+        try:
+            if owned is not None and before is not None and int(flat.get("person_height_px")) == int(owned):
+                flat["person_height_px"] = int(before)
+        except (TypeError, ValueError):
+            pass
+        if self._use_it_hold is not None:
+            for k in USE_IT_KEYS:
+                if k in base:
+                    flat[k] = base[k]
+        if getattr(getattr(self, "swipe_bg", None), "watch", None) is not None:
+            for k in SWIPE_WATCH_KEYS:
+                if k in base:
+                    flat[k] = base[k]
+        return flat
+
+    def _autosave_forget_holds(self) -> None:
+        """An explicit Save wrote every live value, or a project loaded: nothing is held back any more."""
+        self._use_it_hold = None
+        proc = getattr(self, "processor", None)
+        if proc is not None:
+            proc.height_before_guard_px = None
+
+    def _autosave_busy(self) -> Optional[str]:
+        """Why an autosave waits now (None: it may go): a flow whose values are not the session's yet."""
+        cal = getattr(self, "calibration", None)
+        if cal is not None:
+            if cal._calibrating or cal._calibrating2 or cal._snapshot is not None:
+                return "a Calibrate"
+            if cal.dancer_busy:
+                return "the dancer step"
+        m = self.models
+        if (m._model_loading or m._pending_model_switch is not None or m._pending_trt_build is not None
+                or getattr(m, "_setting_request", None) is not None):
+            return "a model load"
+        if self.configs._pending_project_switch is not None:
+            return "a project switch"
+        if getattr(getattr(self, "recording", None), "source_transitioning", False):
+            return "a source change"
+        if getattr(self, "_swipe_pending_apply", None) is not None:
+            return "a swipe Apply"
+        switch = getattr(self, "swipe_switch", None)
+        if switch is not None and switch.busy():
+            return "a model switch"
+        return None
+
+    def _autosave_command(self, command) -> None:
+        """RuntimeAPI.on_executed: a command that changes a setting arms the autosave."""
+        if type(command).__name__ not in NOT_A_SETTING:
+            self._autosave_touch()
+
+    def _autosave_touch(self, now: Optional[float] = None) -> None:
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        if saver is not None:
+            saver.touch(now)
+
+    def _autosave_tick(self, now: Optional[float] = None) -> None:
+        """Main loop, every tick (``MainLoop._tick``): the « Use it » hold, then the autosave.  Never raises."""
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        if saver is None:
+            return
+        try:
+            self._use_it_hold_tick(now)
+            saver.tick(now)
+        except Exception as exc:  # noqa: BLE001 - the show goes on
+            if not getattr(self, "_autosave_tick_failed", False):
+                self._autosave_tick_failed = True
+                print(f"[Autosave] tick failed: {type(exc).__name__}: {exc}")
+
+    def _use_it_hold_tick(self, now: Optional[float] = None) -> None:
+        """#t-080: « Use it » is saved once the top bar's FPS stayed out of the red (> FPS_RED_AT, gui._fps_color)
+        for USE_IT_HOLD_S of RUN with it -- STANDBY runs no detection, its FPS says nothing of the model.  A red
+        second starts the count again; until then « relaunch without saving » undoes it."""
+        hold = self._use_it_hold
+        if hold is None or not hold.get("ran"):
+            return
+        now = time.monotonic() if now is None else now
+        m = self.models
+        if (self.system_state != SystemState.RUN or m._model_loading or not m._model_loaded
+                or m.model is None):
+            hold["run_t"] = hold["ok_t"] = None
+            return
+        if hold["run_t"] is None:
+            hold["run_t"] = now
+        if now - hold["run_t"] < USE_IT_RUN_WARMUP_S:
+            return                            # the FPS figure still counts STANDBY's frames
+        if float(getattr(self, "fps", 0.0) or 0.0) <= FPS_RED_AT:
+            hold["ok_t"] = None
+            return
+        if hold["ok_t"] is None:
+            hold["ok_t"] = now
+        if now - hold["ok_t"] >= USE_IT_HOLD_S:
+            self._use_it_hold = None
+            say(f"[Autosave] Use it: FPS out of the red for {USE_IT_HOLD_S:.0f} s of RUN - the fitted input is saved")
+            self._autosave_touch(now)
 
     def _apply_config_without_model(self, config: Dict):
         """Apply config settings except model/imgsz (those are handled separately during project switch)."""
@@ -2291,6 +2424,9 @@ class WallDanceApp:
                     5.0, (255, 200, 100)))
 
     def _cb_person_height_change(self, value: int):
+        proc = getattr(self, "processor", None)
+        if proc is not None:              # #t-080: the operator's height -- never held back as the guard's
+            proc.height_before_guard_px = None
         self.settings.person_height_px = int(value)
         self.tracker.set_person_height(int(value))
         self._request_reprocess()
@@ -2979,6 +3115,9 @@ class WallDanceApp:
                                        "Check readiness (2 Calibrate) says what is missing", 6.0, warn))
             return
         say(f"[Fit] Use it: {p.model} @ {p.label} ({p.engine.kind} engine) - {p.why}")
+        # #t-080: held out of the autosave until FPS stays out of the red for 10 s of RUN with it (_use_it_hold_tick):
+        # « FPS red -> relaunch without saving » still undoes a bad one
+        self._use_it_hold = {"ran": False, "run_t": None, "ok_t": None}
         self.bus.publish(api.Toast(f"Network input {p.label}: the model reloads, a few seconds without tracking - "
                                    "wait for the picture to move again", 4.0, (160, 200, 255)))
 
@@ -3000,11 +3139,18 @@ class WallDanceApp:
             loaded, eff = None, None
         runs = (ok and loaded is not None and bool(getattr(loaded, "path", None))
                 and tuple(eff or ()) == tuple(p.hw) and tuple(self._fit_running_hw()) == tuple(p.hw))
+        hold = self._use_it_hold
         if runs:
+            if hold is not None:
+                hold["ran"] = True
+                say(f"[Autosave] Use it: {p.label} is saved by itself once FPS stays out of the red for "
+                    f"{USE_IT_HOLD_S:.0f} s of RUN (Ctrl+S keeps it now)")
             say(f"[Fit] running {p.model} @ {p.label} on {os.path.basename(loaded.path)}")
-            self.bus.publish(api.Toast(f"Network input {p.label} runs now - Save the project to keep it",
+            # #t-080: not « Save the project to keep it » -- Ctrl+S at once would keep a bad one; it saves itself
+            self.bus.publish(api.Toast(f"Network input {p.label} {USE_IT_TOAST_TAIL}",
                                        6.0, (120, 220, 140)))
             return
+        self._use_it_hold = None          # #t-080: the input that ran before runs: nothing to hold back
         keeps = size_label(self._fit_running_hw())
         say(f"[Fit] Use it: {p.model} @ {p.label} did not run on TensorRT (ok={ok}, loaded="
             f"{getattr(loaded, 'path', None)}, input {eff}) - {keeps} runs")
@@ -4031,6 +4177,7 @@ class WallDanceApp:
             return
         if end is None:
             return
+        self._autosave_touch()            # #t-080: the watched model's keys are no longer held back
         try:
             if end["verdict"] == "back":
                 self._swipe_way_back(end)

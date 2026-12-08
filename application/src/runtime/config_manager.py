@@ -19,12 +19,14 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime
 from typing import Callable, Dict, Optional, Protocol
 
 import core.config_schema as config_schema
 from core.config_store import ConfigStore, format_config_display, sanitize_project_name
 from core import gc_policy
 from core.swipe_auto import default_mode as swipe_auto_default
+from runtime.autosave import AutoSaver
 
 try:
     from camera.ids_camera import CameraSource
@@ -49,6 +51,8 @@ class ConfigUiPort(Protocol):
     def show_load_config_dialog(self, config_dir: str, project: str) -> None: ...
 
     def show_save_indicator(self, message: str) -> None: ...
+
+    def show_autosave_status(self, text: str, state: str) -> None: ...   # #t-080 (optional on a port)
 
     def show_toast(self, message: str, duration: float, color) -> None: ...
 
@@ -89,6 +93,10 @@ class ConfigManager:
         camera_not_live: Optional[Callable[[], None]] = None,
         set_swipe_auto: Optional[Callable[[str], None]] = None,
         on_saved: Optional[Callable[[], None]] = None,
+        auto_saveable_config: Optional[Callable[[], Dict]] = None,
+        autosave_busy: Optional[Callable[[], Optional[str]]] = None,
+        on_loaded: Optional[Callable[[], None]] = None,
+        on_auto_saved: Optional[Callable[[], None]] = None,
     ) -> None:
         self.models = models
         self.cameras = cameras
@@ -110,7 +118,15 @@ class ConfigManager:
         # P6: the app's door to the automatic swipe's mode, for a new project (_cb_project_blank)
         self.set_swipe_auto = set_swipe_auto
         # P7 sguard2: the app told of each Save of the project (a Save during a slower model's watch wrote it)
+        # -- an explicit Save only (#t-080): the automatic ones hold the watched model back
         self.on_saved = on_saved
+        # #t-080: what an automatic save writes -- the saveable config with the values not confirmed yet (the
+        # height guard's, an unconfirmed « Use it », a watched swipe model) held at their saved value
+        self.auto_saveable_config = auto_saveable_config or saveable_config
+        # ... and the app told of each project load (it forgets those holds: the loaded values are the project's)
+        self.on_loaded = on_loaded
+        # ... and of each autosave (A6 ②: the empty-wall plate a Calibrate recorded is written at every save)
+        self.on_auto_saved = on_auto_saved
 
         self.config_store = ConfigStore()
         self._current_project = "default"
@@ -123,6 +139,12 @@ class ConfigManager:
         self._pending_project_switch: Optional[str] = None  # Config filepath to switch to
         # A2 (#t-023 follow-up): the app's startup state, a new project's code defaults
         self._code_defaults: Optional[Dict] = None
+        # #t-080: the project saves itself a few seconds after a change (runtime/autosave.py); nothing before a
+        # project is loaded or saved
+        self.autosave = AutoSaver(snapshot=self._autosave_snapshot, write=self._autosave_write,
+                                  busy=autosave_busy or (lambda: None), on_saved=self._autosave_saved,
+                                  on_status=self._autosave_status,
+                                  listing=lambda project: self.config_store.project_history(project))
 
     # ------------------------------------------------------------------
     # Top bar / project bookkeeping
@@ -158,9 +180,15 @@ class ConfigManager:
     def _execute_project_switch(self, config_filepath: str):
         """Project switch can block the loop for minutes (model/TRT load) -
         suppress the loop watchdog for the duration."""
+        saver = getattr(self, "autosave", None)
+        if saver is not None:
+            saver.wait_idle()           # #t-080: an autosave of the project being left lands first
         self.watchdog().push_busy("project_switch")
         try:
-            return self._execute_project_switch_impl(config_filepath)
+            ok = self._execute_project_switch_impl(config_filepath)
+            if ok and saver is not None:
+                self._autosave_loaded(config_filepath)
+            return ok
         finally:
             self.watchdog().pop_busy()
             gc_policy.request("project load")   # U3 (#t-029): a full collection between the next two frames
@@ -418,9 +446,21 @@ class ConfigManager:
             self.ui.show_toast(f"Lighting profile: {name.upper()}",
                                duration=2.5, color=(150, 200, 255))
 
-    def _cb_do_save_config(self, project_name: str):
+    def _cb_do_save_config(self, project_name: str, kind: str = "explicit") -> bool:
+        """A save of the project: ``kind`` "explicit" (Ctrl+S, the Save button, a remote SaveConfig, Save as, New
+        project, the dancer step's Keep) writes every live value, as always; "calibrate" (#t-080: a successful
+        Calibrate saves itself) writes what an autosave would -- the values not confirmed yet held back.  Both
+        add a version.  True when written."""
+        self.autosave.wait_idle()       # #t-080: an autosave being written lands first: this one is the newest
+        automatic = kind != "explicit"
         try:
-            filepath = self.config_store.save(project_name, self._get_structured_config())
+            if automatic:
+                payload = config_schema.structure(dict(self.auto_saveable_config()), self._profiles,
+                                                  self._active_profile)
+                filepath = self.config_store.save(project_name, payload, meta={"saved_by": kind})
+            else:
+                payload = self._get_structured_config()
+                filepath = self.config_store.save(project_name, payload)
         except (OSError, TypeError, ValueError) as e:
             # The write is atomic (ARCH-8): a failed save leaves the previous
             # history intact; say so instead of a silent console line.
@@ -428,10 +468,10 @@ class ConfigManager:
             if self.ui.available:
                 self.ui.show_toast(f"Save FAILED: {e}", duration=6.0,
                                    color=(255, 80, 80))
-            return
+            return False
         if filepath:
             self.current_config_path = filepath
-        if self.on_saved is not None:
+        if self.on_saved is not None and not automatic:
             try:
                 self.on_saved()
             except Exception as e:  # noqa: BLE001 - the save itself went
@@ -443,10 +483,79 @@ class ConfigManager:
             self._current_project = new_project
             self.recorder.set_project(self._current_project)
             self.recording._update_recording_ui()  # Refresh slots for new project
+        try:                            # #t-080: what was written is the autosave's baseline; its group closes
+            self.autosave.saved(self._current_project, payload, config_schema.flatten(payload))
+        except Exception as e:  # noqa: BLE001 - the save itself went
+            print(f"[Autosave] baseline not taken: {type(e).__name__}: {e}")
         self._update_topbar_state()
         if self.ui.available:
             self.ui.show_save_indicator("Saved!")
-        print(f"Config saved: {filepath}")
+        print(f"Config saved{' (' + kind + ')' if automatic else ''}: {filepath}")
+        return True
+
+    def save_calibration(self) -> bool:
+        """#t-080: a successful Calibrate saves the project by itself, as « Save to project » does -- only when a
+        project is loaded (the startup picker, Start blank: the card keeps its « Save to project »)."""
+        if self.autosave.project is None:
+            print("[Calibrate] not saved by itself: no project loaded - the card keeps « Save to project »")
+            return False
+        return self._cb_do_save_config(self._current_project, kind="calibrate")
+
+    # ------------------------------------------------------------------
+    # #t-080 autosave: the manager's side (runtime/autosave.py has the rules)
+    # ------------------------------------------------------------------
+    @property
+    def project_loaded(self) -> bool:
+        return self.autosave.project is not None
+
+    def _autosave_snapshot(self):
+        """(project, structured payload, flat) an autosave writes now (the loop's thread)."""
+        flat = dict(self.auto_saveable_config())
+        return self._current_project, config_schema.structure(flat, self._profiles, self._active_profile), flat
+
+    def _autosave_write(self, project: str, payload: Dict) -> str:
+        """The worker thread: a normal timestamped version (ConfigStore.save, atomic), marked as an autosave."""
+        return self.config_store.save(project, payload, meta={"saved_by": "autosave"})
+
+    def _autosave_saved(self, project: str, path: str, history=None) -> None:
+        """An autosave landed (the loop): it is the version in use, the Config version list shows it (the list the
+        worker read after its write: no folder walk on the loop -- ``_update_topbar_state`` lists every project)."""
+        if project != self._current_project:
+            return
+        self.current_config_path = path
+        if history is None:
+            self._update_topbar_state(selected_filepath=path)
+        elif self.ui.available:
+            here = os.path.abspath(path)
+            display = next((d for d, p in history.configs if os.path.abspath(p) == here),
+                           format_config_display(os.path.basename(path)))
+            self.ui.update_config_list(history.configs, display)
+            self.ui.set_current_config(display)
+        if self.ui.available:           # the check beside the Save button; an open Calibrate card says saved
+            self.ui.show_save_indicator("Saved!")
+        if self.on_auto_saved is not None:
+            self.on_auto_saved()
+
+    def _autosave_status(self, text: str, state: str) -> None:
+        show = getattr(self.ui, "show_autosave_status", None)
+        if self.ui.available and callable(show):
+            show(text, state)
+
+    def _autosave_loaded(self, config_filepath: str) -> None:
+        """After a project load: what it left in memory is the baseline -- never a change to write."""
+        try:
+            if self.on_loaded is not None:
+                self.on_loaded()
+            flat = dict(self.saveable_config())
+            payload = config_schema.structure(flat, self._profiles, self._active_profile)
+            try:
+                when = datetime.fromtimestamp(os.path.getmtime(config_filepath))
+            except OSError:
+                when = None
+            self.autosave.loaded(self._current_project, payload, flat, when)
+        except Exception as e:  # noqa: BLE001 - the load went; no autosave until a save
+            print(f"[Autosave] off until the next save: the loaded state was not read ({type(e).__name__}: {e})")
+            self.autosave.unloaded()
 
     def _cb_do_load_config(self, filepath: str):
         """Handle config load request - defers to main loop for proper sequencing."""
@@ -496,6 +605,7 @@ class ConfigManager:
         self._cb_project_select(name)
 
     def _cb_project_rename(self, old: str, new: str):
+        self.autosave.wait_idle()               # #t-080: no autosave lands in a folder that moves
         result = self.config_store.rename_project(old, new)
         if result is None:
             if self.ui.available:
@@ -505,11 +615,15 @@ class ConfigManager:
             print(f"[Picker] Renamed '{old}' -> '{result}'")
             if self._current_project == old:
                 self._current_project = result
+                self.autosave.renamed(result)   # #t-080
         self._show_startup_project_picker()  # refresh the list
 
     def _cb_project_delete(self, name: str):
+        self.autosave.wait_idle()               # #t-080: no autosave lands in a folder being deleted
         if self.config_store.delete_project(name):
             print(f"[Picker] Deleted project: {name}")
+            if name == self._current_project:
+                self.autosave.unloaded()        # #t-080: never written back by itself
         elif self.ui.available:
             self.ui.show_toast(f"Could not delete '{name}'",
                                duration=3.0, color=(255, 180, 80))
@@ -552,6 +666,7 @@ class ConfigManager:
         the automatic swipe starts at the build's default mode (P6, core.swipe_auto.default_mode:
         suggest while the build releases it, else off), set here for every caller."""
         print("[Picker] Starting blank (default model)")
+        self.autosave.unloaded()        # #t-080: no project until New's save -- nothing saves itself before
         defaults = self._start_from_code_defaults()
         source = self._inherit_camera_rig()
         ok = self.models._load_default_model_startup()

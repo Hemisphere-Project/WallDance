@@ -158,7 +158,7 @@ def test_the_zone_to_the_engine_and_back(engines):
     assert mm.is_using_tensorrt() and mm.loaded_engine().kind == "dynamic" and mm.effective_shape() == (1920, 992)
     assert settings.yolo_shape == (1920, 992) and proc.model is mc.model
     assert [e.message for e in a.events if isinstance(e, api.Toast)][-1] == \
-        "Network input 1920 x 992 runs now - Save the project to keep it"
+        "Network input 1920 x 992 runs now - it saves itself after 10 s of RUN with FPS out of the red (FPS red: relaunch the app without saving)"
     dyn_xyxy, binding = _people(mc.model, (1920, 992))
     assert binding == (1920, 992) and len(dyn_xyxy) >= 3
     assert mm.engine_label(L) == f"{L}_dyn.engine (dynamic, 1920x992)"

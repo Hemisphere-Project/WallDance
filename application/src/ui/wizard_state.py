@@ -55,6 +55,8 @@ class WizardState:
         self.pool_proposal: str = ""
         self.applied_summary: Optional[str] = None
         self.apply_requested: bool = False
+        # #t-080: the project was saved since this report (a Calibrate saves itself; an Apply autosaves)
+        self.saved: bool = False
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -171,11 +173,21 @@ class WizardState:
         if self.step in (SCENE_RUNNING, SCENE_ENDED):
             self.scene_summary = summary
             self.step = SCENE_REPORT
+            self.saved = False
             return True
         if self.step == POOL_REVIEW and self.apply_requested:
             self.apply_requested = False
             self.applied_summary = summary
             self.step = APPLIED
+            self.saved = False
+            return True
+        return False
+
+    def on_project_saved(self) -> bool:
+        """#t-080: the project was saved (a Calibrate's own save, an autosave, Ctrl+S) while a report shows: it
+        says so, and offers no « Save » or « Keep session only » any more.  True when the step shows it."""
+        if self.step in (SCENE_REPORT, APPLIED) and not self.saved:
+            self.saved = True
             return True
         return False
 

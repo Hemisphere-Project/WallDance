@@ -394,6 +394,14 @@ def build_top_bar(gui: Any):
                     dpg.bind_item_font(save_btn, gui._icon_font)
                 with dpg.tooltip(save_btn):
                     dpg.add_text("Save config (Ctrl+S)")
+                # #t-080: the project saves itself a few seconds after a change -- « saved 21:04:12 » says when
+                dpg.add_spacer(width=scaled(4))
+                autosave_txt = dpg.add_text("", tag="autosave_status", color=TEXT_MUTED)
+                with dpg.tooltip(autosave_txt):
+                    dpg.add_text("Every change is saved to the project by itself, a few seconds after the last one;\n"
+                                 "a successful Calibrate at once.  The way back: 1 Rig > Config version.\n"
+                                 "Not saved by themselves: the height guard's own height, and Use it until FPS\n"
+                                 "stayed out of the red for 10 s of RUN (Ctrl+S saves everything as it runs).")
 
                 dpg.add_spacer(width=scaled(12))
                 # Show/Rehearsal (Lighting) toggle moved to the phase 2 Profile panel.
