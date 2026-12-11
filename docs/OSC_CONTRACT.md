@@ -123,7 +123,9 @@ The FRAME_SUMMARY log records, per frame, the emitted id set and each track's hi
 > **Since 2026-10 (CONT-6) this section describes the tracker's *internal* ids.** With the
 > identity-slot layer ON (the default), the ids on the wire are **slot ids `1..max_dancers`**,
 > stable for the whole show, and a lost dancer **coasts** instead of vanishing — see **§D**.
-> Turning "Stable IDs" off restores the behaviour above.
+> Since 2026-12-11 the app keeps the layer ON at all times: the "Stable IDs" box is hidden and
+> a request to turn it off (an old project, the remote API) is ignored. Only offline replays
+> (`tests/replay.py`) can still run without it.
 
 ---
 
@@ -355,7 +357,7 @@ byte-identical with slots on or off).
 ### D.3 Defaults and how they were set (replays, dev37 PyTorch path)
 | knob (config key) | default | why |
 |---|---|---|
-| Stable IDs (`identity_slots_enabled`) | ON | TD drops its video when an id vanishes |
+| Stable IDs (`identity_slots_enabled`) | ON, always (no box since 2026-12-11) | TD drops its video when an id vanishes; off for an hour on 11/12, the points sent jumped between 0 and 6 |
 | Max dancers (`max_dancers`) | 2 | this week's show: 2 dancers on the wall (a cap, not a constant) |
 | Stability (`stability`) | 0.5 | jitter at rest about halved vs the legacy EMA centroid for +15..25 ms lag on fast moves; 0 ~ legacy lag, 1 = calm (+60..80 ms), up to 3 for very heavy smoothing (PLAN_25M §C.11) |
 | Hold (`coast_s`) | 2.0 s | 355 of the 356 tracker losses observed over all replays + the 2026-10-05 field takes re-acquire within 2.0 s (99 % within 1.5 s, longest 2.37 s); settable to 10 s |

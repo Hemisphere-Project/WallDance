@@ -41,7 +41,9 @@ CARRIED = tuple(getattr(config_schema, "NEW_PROJECT_CARRIED_KEYS",
 
 # Saved but not a setting of the project: the preview's render scale is computed from the window
 # layout (app._apply_config_without_model ignores it on load), so no project sets or keeps it.
-NOT_A_PROJECT_SETTING = ("preview_scale",)
+# identity_slots_enabled: Stable IDs are always on since 11/12 (app._cb_identity_slots overrules OFF), so
+# no project can move it; MOVED still saves it OFF, the case of an older project.
+NOT_A_PROJECT_SETTING = ("preview_scale", "identity_slots_enabled")
 
 # The previous project: every key moved away from its code default to a valid value.
 MOVED = {
