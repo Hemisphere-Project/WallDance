@@ -20,8 +20,16 @@ light may differ:
   correlation after alignment says whether it is the same wall at all.
 
 It answers ``matches`` (the plate lines up: under ``MOVED_PX``), ``moved`` (the same wall, displaced:
-``shift_px`` says by how much, the largest displacement over the zone), ``other_wall`` (both pictures have
+``shift_px`` says by how much, the largest displacement over the zone), ``scene_changed`` (#t-084: the fixed
+structure is where it was, but a displaced fit was found that the rule below refuses -- the light, a rope: the
+empty wall to retake when one can, the zone and the mask kept; not an alert), ``other_wall`` (both pictures have
 structure, nothing lines up) or ``unknown`` (cannot tell: too dark, too flat, too much hidden -- never green).
+
+« moved » (#t-084, after 08/12: a re-aimed flood and a rope read as a camera move) needs the fixed structure
+displaced, measured: the alignment runs from the phase correlation's peak AND from no displacement, always; the
+best displaced fit (``CAMERA_MOVED_PX`` and over, core/config.py) must line the zone up better than the best fit
+without one by ``CAMERA_MOVED_GAIN``, on ``CAMERA_MOVED_AGREE`` of the zone's tiles with structure, and over
+``MOVED_TILES`` of them.
 
 ``ReferenceWatch`` holds the last verdict for the app (one place, read by the readiness row and the health line),
 runs the check off the frame path (a worker thread, ``submit``), counts the swipe referee's refusals
@@ -46,7 +54,8 @@ import numpy as np
 # --------------------------------------------------------------------------------------------------------------
 
 MATCHES, MOVED, OTHER_WALL, UNKNOWN = "matches", "moved", "other_wall", "unknown"
-STATUSES = (MATCHES, MOVED, OTHER_WALL, UNKNOWN)
+SCENE = "scene_changed"   # #t-084: the structure where it was, the scene changed (light, rope): not an alert
+STATUSES = (MATCHES, MOVED, OTHER_WALL, UNKNOWN, SCENE)
 
 # Where « moved » starts (full-frame px, the largest displacement over the zone).  Measured on 08/10 with the
 # 21:36 plate and F2's foreground (tmp_analysis/r2-1126/gates/h4: shift_f2.json and the gate's section D, mur2
@@ -56,7 +65,10 @@ STATUSES = (MATCHES, MOVED, OTHER_WALL, UNKNOWN)
 # under it by more than the estimate's error (<= 0.2 px from 2 to 10 px), and over the camera's own drift on
 # 08/10, which F2 does not feel (0.9 px median at 22:00, 1.7 px at 22:20, read up to 2.2 px with its slight
 # roll).  « matches » is required under half a pixel.
-MOVED_PX = 2.5
+# #t-084: the line and the two floors that make a displacement a camera move live in core/config.py.
+from core.config import CAMERA_MOVED_AGREE, CAMERA_MOVED_GAIN, CAMERA_MOVED_PX  # noqa: E402
+
+MOVED_PX = CAMERA_MOVED_PX
 AFFINE_MIN_PX = 0.5      # the affine map is kept when it moves a corner of the zone this much more than the shift
 AFFINE_GAIN = 0.02       # ... and lines the zone up better than the translation by this much (correlation): on
                          # 08/10 a rotation of 1 deg gains 0.22, a zoom of 2 % 0.44; dancers bending it, <= 0.008
@@ -80,6 +92,7 @@ ECC_EPS = 1e-3          # the correlation's gain per step under which ECC stops 
 
 FIX_PLATE = "STANDBY, then CALIBRATE on the empty wall (2 Calibrate), then Save to project"
 FIX_MOVED = "STANDBY, check the zone and mask (1 Rig), then CALIBRATE on the empty wall, Save to project"
+FIX_SCENE = "CALIBRATE the empty wall when you can (2 Calibrate, between two pieces), then Save to project"
 TODO_DARK = "check the IR flood and the picture"
 TODO_AGAIN = f"if the wall is empty and lit: {FIX_PLATE}"
 
@@ -233,6 +246,9 @@ def _verdict_text(status: str, shift: Optional[float] = None, dx: Optional[float
     if status == OTHER_WALL:
         return (f"the empty-wall picture is not this wall{crop}: nothing in it lines up with the camera - "
                 f"{FIX_PLATE}")
+    if status == SCENE:
+        return ("the empty wall changed (light, rope); the camera did not move, the zone and the mask stay - "
+                f"{FIX_SCENE}")
     return "not checked"
 
 
@@ -453,57 +469,79 @@ def check_reference(plate, frame, roi=None, exclude=None) -> ReferenceVerdict:
         cdx, cdy = 2.0 * cdx, 2.0 * cdy
         c1 = ((h0[0] + h1[0]) / 2.0, (h0[1] + h1[1]) / 2.0)
         c0 = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
-        best = None
-        for sx, sy in ((cdx, cdy), (0.0, 0.0)):         # from the phase correlation; from zero only if that fails
+        zw, zh = x1 - x0, y1 - y0
+        zone = (x0, y0, x1, y1)
+        cands = []                                       # (correlation, map, model): every fit found
+        # #t-084: from the phase correlation's peak AND from no displacement, always -- on 08/12 a peak pulled by
+        # the changed scene (a re-aimed flood, a rope) settled on a wrong displacement good enough to stop there
+        for sx, sy in ((cdx, cdy), (0.0, 0.0)):
             M = np.array([[1, 0, sx], [0, 1, sy], [0, 0, 1]], np.float64)
             M, _n = _lk(EF1, okf1, pp["pts"][0], c1, M, True, 0.05)
             M[:2, 2] *= 2.0                                  # half resolution -> the plate's grid
             M[:2, 2] += (M[:2, :2] - np.eye(2)) @ (np.array(c0) - np.array(c1) * 2.0)   # same map about c0
             Ma, na = _lk(EF, okf, pp["pts"][1], c0, M, True, LK_EPS)
             Mt = np.array([[1, 0, Ma[0, 2]], [0, 1, Ma[1, 2]], [0, 0, 1]], np.float64)
-            zw, zh = x1 - x0, y1 - y0
             spread = _spread(Ma, Mt, zw, zh)
             Mx, model = Mt, "translation"
-            cc, tiles = _ncc_warped(EP, EFn, pp["valid"], Mt, c0, (x0, y0, x1, y1)), None
+            cc = _ncc_warped(EP, EFn, pp["valid"], Mt, c0, zone)
             if spread * ds > AFFINE_MIN_PX and na >= 64 and abs(np.linalg.det(Ma[:2, :2]) - 1.0) < 0.2:
                 # the affine map is kept when it lines the zone up better than its translation alone: moving
                 # dancers (no exclude) can bend it a little without any gain
-                cca, tla = _ncc_warped(EP, EFn, pp["valid"], Ma, c0, (x0, y0, x1, y1)), None
+                cca = _ncc_warped(EP, EFn, pp["valid"], Ma, c0, zone)
                 _DEBUG["gain"] = None if cca is None or cc is None else cca - cc
                 if cca is not None and (cc is None or cca >= cc + AFFINE_GAIN):
-                    Mx, model, cc, tiles = Ma, "affine", cca, tla
-            if cc is not None and (best is None or cc > best[0]):
-                best = (cc, Mx, model, tiles)
-            if best is not None and best[0] >= SAME_MIN:
-                break
-        if best is None:
+                    Mx, model, cc = Ma, "affine", cca
+            if cc is not None:
+                cands.append((cc, Mx, model))
+        ident = np.eye(3)
+        zcc = _ncc_warped(EP, EFn, pp["valid"], ident, c0, zone)   # no displacement at all
+        if zcc is not None:
+            cands.append((zcc, ident, "translation"))
+        if not cands:
             return _other_or_unknown(zero, None, structure, share, t0, created, crop)
-        cc, M, model, tiles = best
-        _DEBUG.update(sharp=sharp, cc=cc)
+        shifts = [_shift_of(Mc, zw, zh, ds) for _c, Mc, _m in cands]
+        moved = max((c for c, s in zip(cands, shifts) if s >= MOVED_PX), key=lambda c: c[0], default=None)
+        still = max((c for c, s in zip(cands, shifts) if s < MOVED_PX), key=lambda c: c[0], default=None)
+        cc, M, model = max(cands, key=lambda c: c[0])
+        _DEBUG.update(sharp=sharp, cc=cc, zcc=zcc, cands=[(round(c, 3), round(s, 2)) for (c, _M, _m), s
+                                                          in zip(cands, shifts)], move_gain=None, agree=None)
         if sharp < SHARP_MIN and cc > OTHER_MAX:
             # the same picture, blurred: a displacement read on it is not to be trusted (nor a match)
             return _unknown(f"the camera's picture is blurred ({100 * sharp:.0f} % of the empty-wall picture's "
                             "fine edges)", "check the focus and the lens", t0, created, structure, share, zero, cc)
+        # « moved » needs the fixed structure displaced (#t-084): the displaced fit lines the zone up better than
+        # the best fit without one, and on most of the zone's tiles with structure -- not only where a rope hangs
+        camera_moved = False
+        if moved is not None and moved[0] >= SAME_MIN:
+            gain = moved[0] - (still[0] if still is not None else -1.0)
+            agree = _tiles_agree(EP, EFn, pp["valid"], moved[1], still[1] if still is not None else ident, c0, zone)
+            _DEBUG.update(move_gain=gain, agree=agree)
+            camera_moved = gain >= CAMERA_MOVED_GAIN and agree >= CAMERA_MOVED_AGREE
+        if camera_moved:
+            cc, M, model = moved
+        elif still is not None and still[0] >= SAME_MIN:
+            cc, M, model = still
+            if moved is not None and moved[0] >= still[0] + CAMERA_MOVED_GAIN:
+                # a displacement fits better, but not the fixed structure (a part of the zone only): the scene
+                return _scene(still, zw, zh, ds, structure, zero, share, t0, created)
+        elif moved is not None and moved[0] >= SAME_MIN:
+            # only a displaced fit lines the zone up, and the rule refuses it as a camera move
+            if _tiles(EP, EFn, pp["valid"], moved[1], c0, zone) < MOVED_TILES:
+                return ReferenceVerdict(None, structure, OTHER_WALL, _verdict_text(OTHER_WALL, crop=crop),
+                                        score=moved[0], score_zero=zero, valid_share=share,
+                                        ms=(time.perf_counter() - t0) * 1000, at=time.time(), plate_created=created)
+            return _scene(None, zw, zh, ds, structure, zero, share, t0, created, score=moved[0])
         if cc < SAME_MIN:
-            if cc > OTHER_MAX and _tiles(EP, EFn, pp["valid"], M, c0, (x0, y0, x1, y1)) < MOVED_TILES:
+            if cc > OTHER_MAX and _tiles(EP, EFn, pp["valid"], M, c0, zone) < MOVED_TILES:
                 # between the lines, the tiles tell: only a part of the zone lines up -- a scene that shares a
                 # part with the plate (the same hall, another backdrop); most of it weakly -- cannot tell
                 return ReferenceVerdict(None, structure, OTHER_WALL, _verdict_text(OTHER_WALL, crop=crop), score=cc,
                                         score_zero=zero, valid_share=share, ms=(time.perf_counter() - t0) * 1000,
                                         at=time.time(), plate_created=created)
             return _other_or_unknown(zero, cc, structure, share, t0, created, crop)
-        zw, zh = x1 - x0, y1 - y0
-        corners = np.array([[-zw / 2, -zh / 2], [zw / 2, -zh / 2], [-zw / 2, zh / 2], [zw / 2, zh / 2], [0, 0]],
-                           np.float64)
-        A, t = M[:2, :2], M[:2, 2]
-        disp = corners @ A.T + t - corners
-        mags = np.hypot(disp[:, 0], disp[:, 1]) * ds
-        shift = float(mags.max())
-        dx, dy = float(disp[4, 0] * ds), float(disp[4, 1] * ds)
-        rot = float(math.degrees(math.atan2(A[1, 0] - A[0, 1], A[0, 0] + A[1, 1])))
-        scale = float(math.sqrt(max(1e-12, abs(np.linalg.det(A)))))
-        status = MOVED if (shift >= MOVED_PX or crop) else MATCHES
-        if status == MOVED and _tiles(EP, EFn, pp["valid"], M, c0, (x0, y0, x1, y1)) < MOVED_TILES:
+        shift, dx, dy, rot, scale = _displacement(M, zw, zh, ds)
+        status = MOVED if (camera_moved or crop) else MATCHES
+        if status == MOVED and _tiles(EP, EFn, pp["valid"], M, c0, zone) < MOVED_TILES:
             # only a part of the zone lines up after the displacement: a scene that shares a part with the plate
             return ReferenceVerdict(None, structure, OTHER_WALL, _verdict_text(OTHER_WALL, crop=crop), score=cc,
                                     score_zero=zero, valid_share=share, ms=(time.perf_counter() - t0) * 1000,
@@ -514,6 +552,65 @@ def check_reference(plate, frame, roi=None, exclude=None) -> ReferenceVerdict:
                                 plate_created=created)
     except Exception as exc:  # noqa: BLE001 - a check that fails says so, never green, never raises
         return _unknown(f"the check failed ({type(exc).__name__}: {exc})", TODO_AGAIN, t0, created)
+
+
+def _displacement(M: np.ndarray, zw: float, zh: float, ds: int):
+    """(the largest displacement over the zone's corners and centre, dx, dy at the centre -- full-frame px --,
+    the rotation in degrees, the scale) of the map ``M`` about the zone's centre."""
+    corners = np.array([[-zw / 2, -zh / 2], [zw / 2, -zh / 2], [-zw / 2, zh / 2], [zw / 2, zh / 2], [0, 0]],
+                       np.float64)
+    A, t = M[:2, :2], M[:2, 2]
+    disp = corners @ A.T + t - corners
+    mags = np.hypot(disp[:, 0], disp[:, 1]) * ds
+    rot = float(math.degrees(math.atan2(A[1, 0] - A[0, 1], A[0, 0] + A[1, 1])))
+    scale = float(math.sqrt(max(1e-12, abs(np.linalg.det(A)))))
+    return float(mags.max()), float(disp[4, 0] * ds), float(disp[4, 1] * ds), rot, scale
+
+
+def _shift_of(M: np.ndarray, zw: float, zh: float, ds: int) -> float:
+    return _displacement(M, zw, zh, ds)[0]
+
+
+def _scene(still, zw, zh, ds, structure, zero, share, t0, created, score=None) -> ReferenceVerdict:
+    """#t-084: the structure where it was, the scene changed (``still``: the best fit without a displacement,
+    None when none lines the zone up) -- not an alert, never « redo the zone and the mask »."""
+    shift = dx = dy = None
+    if still is not None:
+        shift, dx, dy, _rot, _scale = _displacement(still[1], zw, zh, ds)
+        score = still[0]
+    return ReferenceVerdict(shift, structure, SCENE, _verdict_text(SCENE), dx=dx, dy=dy, score=score,
+                            score_zero=zero, valid_share=share, ms=(time.perf_counter() - t0) * 1000,
+                            at=time.time(), plate_created=created)
+
+
+def _tile_nccs(EP, EFn, pv, M, c0, zone) -> List[Optional[float]]:
+    """Each tile's own correlation after ``M`` (``TILES``, row by row), None for a tile without enough of both
+    pictures to compare."""
+    x0, y0, x1, y1 = zone
+    fw = _warp_back(EFn, M, c0, zone)
+    m = np.isfinite(fw) & pv[y0:y1, x0:x1]
+    ez = EP[y0:y1, x0:x1]
+    nx, ny = TILES
+    xs, ys = np.linspace(0, x1 - x0, nx + 1).astype(int), np.linspace(0, y1 - y0, ny + 1).astype(int)
+    out: List[Optional[float]] = []
+    for jy in range(ny):
+        for ix in range(nx):
+            sl = (slice(ys[jy], ys[jy + 1]), slice(xs[ix], xs[ix + 1]))
+            out.append(None if m[sl].mean() < 0.3 else _ncc(ez[sl], fw[sl], m[sl]))
+    return out
+
+
+def _tiles_agree(EP, EFn, pv, Mm, Ms, c0, zone) -> float:
+    """#t-084: the share of the zone's tiles with structure (one of the two fits lines the tile up, ``TILE_MIN``)
+    that the displaced fit ``Mm`` lines up better than the still one ``Ms``: a moved camera moves every tile."""
+    a, b = _tile_nccs(EP, EFn, pv, Mm, c0, zone), _tile_nccs(EP, EFn, pv, Ms, c0, zone)
+    n = good = 0
+    for va, vb in zip(a, b):
+        if va is None or vb is None or max(va, vb) < TILE_MIN:
+            continue
+        n += 1
+        good += va > vb
+    return good / n if n else 0.0
 
 
 def _spread(Ma: np.ndarray, Mt: np.ndarray, zw: float, zh: float) -> float:

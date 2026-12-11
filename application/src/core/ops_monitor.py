@@ -1651,6 +1651,8 @@ def reference_state(reference) -> Tuple[str, str]:
         return "ok", "lines up with the camera" + (f" ({float(shift):.1f} px)" if shift is not None else "")
     if st in ("moved", "other_wall", "refused", "dark_plate", "blind"):
         return "fail", text
+    if st == "scene_changed":          # #t-084: the light or a rope changed, the camera did not move
+        return "warn", text
     return "skip", text or "not checked against the camera"
 
 
