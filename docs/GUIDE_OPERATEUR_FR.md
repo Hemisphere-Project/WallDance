@@ -87,7 +87,7 @@ Caler (§5), mettre en jeu, surveiller le bandeau d'état (§6), faire l'action 
 |---|---|---|---|---|
 | ① | Le cadrage | <kbd>`1 Rig`</kbd> | tracer la zone de détection ; le nombre de danseurs | la zone entoure le mur dansé <!-- src: gui_builder.py:651 «1 Rig» --> |
 | ② | Le calibrage à vide | <kbd>`2 Calibrate`</kbd> | mur vide, <kbd>`CALIBRATE`</kbd> | la carte `Scene Calibration` dit `Saved to project.` <!-- src: gui_builder.py:652 «2 Calibrate» ; gui_builder.py:900 «CALIBRATE» @«label="CALIBRATE"» ; gui.py:3164 «Scene Calibration» ; gui.py:2478 «Saved to project.» --> |
-| ③ | Le calibrage danseur | <kbd>`2 Calibrate`</kbd> | <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, debout, qui se déplace lentement de côté, 10 s ; <kbd>`Keep and save`</kbd> | au contrôle, `dancer size` `OK` <!-- src: gui_builder.py:652 «2 Calibrate» ; gui_builder.py:998 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui.py:1001 «Keep and save» ; core/ops_monitor.py:402 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
+| ③ | Le calibrage danseur | <kbd>`2 Calibrate`</kbd> | <kbd>`A DANCER, 10 s`</kbd> : un danseur seul, debout, qui se déplace lentement de côté, 10 s ; jusqu'à nouvel ordre <kbd>`Cancel - put back`</kbd> (la hauteur reste 150) | au contrôle, `dancer size` `OK` <!-- src: gui_builder.py:652 «2 Calibrate» ; gui_builder.py:998 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» ; gui.py:1004 «Cancel - put back» ; core/ops_monitor.py:402 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
 | ④ | Le contrôle | <kbd>`2 Calibrate`</kbd> | lire <kbd>`Check readiness`</kbd> | `READY` <!-- src: gui_builder.py:652 «2 Calibrate» ; gui_builder.py:937 «Check readiness» ; core/ops_monitor.py:59 «READY» @«"READY"» --> |
 | ⑤ | La mise en jeu | <kbd>`3 Live`</kbd> | <kbd>`RUN`</kbd>, puis ne plus toucher | bandeau d'état vert (`OK`) <!-- src: gui_builder.py:653 «3 Live» ; gui_builder.py:1170 «RUN» @«label="RUN"» ; core/ops_monitor.py:55 «OK» @«"OK"» --> |
 
@@ -285,7 +285,7 @@ WallDance règle sur un danseur la taille des danseurs et l'amélioration d'imag
 1. Un seul danseur : entier dans l'image, debout, dans l'IR, ceinture portée, au plus loin de la caméra. Personne d'autre. Pendant les 10 s, il se déplace lentement de côté (un pas, un balancement) : immobile, le détecteur qui ne le voit pas ne peut pas le mesurer.
 2. <kbd>`2 Calibrate`</kbd> : cliquer <kbd>`A DANCER, 10 s`</kbd>. <!-- src: gui_builder.py:652 «2 Calibrate» ; gui_builder.py:998 «A DANCER, 10 s» @«DANCER_STEP_LABEL = "A DANCER, 10 s"» -->
 3. `A dancer, 10 s: 0%` monte pendant 10 s environ. Ne rien toucher. <!-- src: runtime/calibration_flows.py:974 «A dancer, 10 s: 0%» -->
-4. La carte `A dancer, 10 s` : <kbd>`Keep and save`</kbd>. <kbd>`Cancel - put back`</kbd> remet tout comme avant. <!-- src: gui.py:988 «A dancer, 10 s» @«label="A dancer, 10 s"» ; gui.py:1001 «Keep and save» ; gui.py:1004 «Cancel - put back» -->
+4. La carte `A dancer, 10 s` : jusqu'à nouvel ordre <kbd>`Cancel - put back`</kbd>, qui remet tout comme avant : la hauteur reste 150. Pas <kbd>`Keep and save`</kbd> : à sa taille mesurée, le suivi perd un danseur (rejeu du 11/12). <!-- src: gui.py:988 «A dancer, 10 s» @«label="A dancer, 10 s"» ; gui.py:1001 «Keep and save» ; gui.py:1004 «Cancel - put back» -->
 
 **C'est bon quand :** au contrôle, `dancer size` `OK`. <!-- src: core/ops_monitor.py:402 «dancer size» @«"dancer size", "ok"» ; core/ops_monitor.py:55 «OK» @«"OK"» -->
 
