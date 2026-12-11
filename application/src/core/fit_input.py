@@ -6,7 +6,7 @@ available pixel while not overloading the machine ».  Given the zone's size, th
 dancer step has measured it, the model and what this machine has been timed at, ``fit_input`` returns ONE input
 shape and the numbers a technician can read: the dancers' height at the network, the share of the input the zone
 fills, the frame time expected, and which engine would run it (``core.model_manager.engine_for``, the dynamic
-engine's unit).  It only proposes: applying is the technician's press in STANDBY (« Use it » under the zone).
+engine's unit).  It only proposes: applying is the technician's press (« Use it » under the zone, STANDBY or RUN: #t-083).
 
 The rule (design gates/fit2, measures gates/fit1 on the 08/10 facade takes, model l, zone 965 x 1771):
 
@@ -361,15 +361,21 @@ def runs_now(p: Proposal, running_hw: Optional[Sequence[int]]) -> bool:
     return bool(running_hw) and (int(running_hw[0]), int(running_hw[1])) == p.hw
 
 
-# the zone line's states (the GUI colours it; only « use » shows the Use it button: hidden in RUN, #t-070 fitfix)
-LINE_NONE, LINE_RUNS, LINE_USE, LINE_USE_LATER, LINE_NO_ENGINE = "none", "runs", "use", "use_later", "no_engine"
+# the zone line's states (the GUI colours it and draws « Use it » from it: #t-083, a clear button in STANDBY and in
+# RUN; with no engine for the proposal it shows, disabled, and says so -- never a build)
+LINE_NONE, LINE_RUNS, LINE_USE, LINE_USE_RUN, LINE_NO_ENGINE = "none", "runs", "use", "use_run", "no_engine"
+# #t-083: what « Use it » costs in RUN -- the model-switch reload (ModelController.request_setting: camera closed, the
+# engine loaded, never built, then the camera reopened): no tracking and no OSC meanwhile.  Another input size is never
+# the seamless switch (runtime/seamless_switch.SIZE_CHANGE_SEAMLESS, gate a).
+USE_IT_COST = "a few s without tracking"
 
 
 def zone_line(p: Optional[Proposal], *, running_hw: Optional[Sequence[int]], in_run: bool) -> Tuple[str, str, bool]:
-    """F2a: the one line under the zone -- (text, state, Use it shown).  STANDBY: « press 'Use it' »; RUN: the same
-    proposal to read, « Use it » hidden (after the show, in STANDBY).  No engine for it, or its engine could not
-    load: what the app keeps, and nothing to press -- never a build (#t-070 fitfix: no button builds the dynamic
-    engine, and a technician alone is never led to one on a show night)."""
+    """F2a: the one line under the zone -- (text, state, Use it pressable).  STANDBY: « press 'Use it' »; RUN
+    (#t-083): the same proposal, « Use it » pressable too, its line saying the cost (the reload: a few seconds without
+    tracking, the operator's choice).  No engine for it, or its engine could not load: what the app keeps, and the
+    button shown disabled -- never a build (#t-070 fitfix: no button builds the dynamic engine, and a technician
+    alone is never led to one on a show night)."""
     if p is None:
         return "", LINE_NONE, False
     head_px = (f"dancers about {p.dancer_px:.0f} px" if p.dancer_px is not None
@@ -388,16 +394,17 @@ def zone_line(p: Optional[Proposal], *, running_hw: Optional[Sequence[int]], in_
         return (f"Network input {p.label} would fit your zone{head} - no engine for {p.label} on this laptop - "
                 f"the app keeps {running}"), LINE_NO_ENGINE, False
     if in_run:
-        return (f"Network input {p.label} fits your zone: {head_px}{frame} - 'Use it' after the show, "
-                "in STANDBY"), LINE_USE_LATER, False
-    return f"Network input {p.label} fits your zone: {head_px}{frame} - press 'Use it' (STANDBY)", LINE_USE, True
+        return (f"Network input {p.label} fits your zone: {head_px}{frame} - 'Use it' switches now: "
+                f"{USE_IT_COST}"), LINE_USE_RUN, True
+    return f"Network input {p.label} fits your zone: {head_px}{frame} - press 'Use it'", LINE_USE, True
 
 
 def fitted_tip(p: Optional[Proposal], *, running_scale: float, net_px: Optional[float], in_run: bool,
                smaller: bool = False) -> str:
     """F2b: the band's and the readiness row's naming of a better input -- the fitted proposal when it shows her
     ``BETTER_BY`` larger (``smaller``: smaller) than the input that runs; "" when it does not, or when no engine
-    runs it here (#t-070 fitfix: nothing to press, never a build named; the band then names the ROI)."""
+    runs it here (#t-070 fitfix: nothing to press, never a build named; the band then names the ROI).  #t-083: in
+    RUN too « Use it » is pressed under the zone, its cost said."""
     if p is None or not running_scale or running_scale <= 0 or not net_px:
         return ""
     ratio = p.scale / float(running_scale)
@@ -405,8 +412,8 @@ def fitted_tip(p: Optional[Proposal], *, running_scale: float, net_px: Optional[
         return ""
     px = float(net_px) * ratio
     if p.served:
-        return (f"{p.label} fits your zone (~{px:.0f} px): " + ("after the show, " if in_run else "")
-                + "'Use it' under the zone (1 Rig, STANDBY)")
+        return (f"{p.label} fits your zone (~{px:.0f} px): 'Use it' under the zone (1 Rig)"
+                + (f" - {USE_IT_COST}" if in_run else ""))
     return ""          # no engine for it (or it could not load): nothing to press, the line under the zone says so
 
 

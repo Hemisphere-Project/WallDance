@@ -1,8 +1,8 @@
-"""#t-070 F2 in the app: (a) the line under the zone and « Use it » (STANDBY only, never a build, refused in RUN),
+"""#t-070 F2 in the app: (a) the line under the zone and « Use it » (never a build; #t-083: in STANDBY and in RUN),
 the GUI's line and button; and the app's wiring of (b) the band and the readiness row naming the fitted input and
 (c) the operator swipe's fitted candidates and their engine.  CPU only; ``engine_for`` (the dynamic engine's unit) is
 replaced by a fake (``core.fit_input._engine_for``), the model switch by a recorder.  It proposes: nothing here
-changes the input but « Use it » in STANDBY."""
+changes the input but « Use it »."""
 from types import SimpleNamespace
 
 import numpy as np
@@ -95,16 +95,16 @@ def test_the_line_shows_under_the_zone_once_a_zone_exists(engines):
     (line,) = _of(a, api.FittedInput)
     assert line.state == "use" and line.use
     assert line.text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 34 ms - "
-                         "press 'Use it' (STANDBY)")                  # 32 ms + 6 %: the dynamic engine runs it here
+                         "press 'Use it'")                            # 32 ms + 6 %: the dynamic engine runs it here
     assert engines.calls[-1] == (L, (1056, 1920))
     assert set(engines.dirs) == {"/nonexistent-models"}             # the model manager's folder, as the load path
     a._fit_input_tick(now=10.5)                       # once a second ...
     a._fit_input_tick(now=12.0)                       # ... and only when it changed
     assert len(_of(a, api.FittedInput)) == 1
-    a.system_state = api.SystemState.RUN              # RUN: the same proposal, to read
+    a.system_state = api.SystemState.RUN              # #t-083: RUN, the same proposal, to press, its cost said
     a._fit_input_tick(now=13.1)
-    assert _of(a, api.FittedInput)[-1].text.endswith("- 'Use it' after the show, in STANDBY")
-    assert not _of(a, api.FittedInput)[-1].use       # hidden in RUN, not only refused
+    assert _of(a, api.FittedInput)[-1].text.endswith("- 'Use it' switches now: a few s without tracking")
+    assert _of(a, api.FittedInput)[-1].state == "use_run" and _of(a, api.FittedInput)[-1].use
 
 
 def test_no_zone_no_line(engines):
@@ -205,12 +205,34 @@ def test_use_it_is_green_only_when_tensorrt_runs_the_fitted_input(engines, how):
     assert toasts[-1].startswith("The fitted input 1920 x 1056 could not load: the app keeps ")
 
 
-def test_use_it_is_refused_in_run(engines):
+def test_use_it_in_run_reloads_at_the_fitted_input(engines):
+    """#t-083 (was « refused in RUN »): the operator's press in RUN reloads, the downtime accepted; held out of the
+    autosave as in STANDBY (#t-080)."""
+    a = _app(state=api.SystemState.RUN, dancer=108.0)
+    a._cb_use_fitted_input()
+    (req,) = a.models.requests
+    assert req[:3] == (L, 1536, (1920, 1056))
+    assert _of(a, api.Toast)[-1].message == ("Network input 1920 x 1056: the model reloads, a few seconds "
+                                             "without tracking - wait for the picture to move again")
+    assert a._use_it_hold == {"ran": False, "run_t": None, "ok_t": None}
+
+
+def test_use_it_in_run_never_builds(monkeypatch):
+    monkeypatch.setattr(F, "_engine_for", _Engines(missing={L}))
     a = _app(state=api.SystemState.RUN, dancer=108.0)
     a._cb_use_fitted_input()
     assert a.models.requests == []
-    assert _of(a, api.Toast)[-1].message == ("Use it: STANDBY only - it reloads the model, a few seconds without "
-                                             "tracking: press it after the show, in STANDBY")
+    assert _of(a, api.Toast)[-1].message == "Use it: no engine for 1920 x 1056 on this laptop - the app keeps 1536"
+
+
+def test_use_it_waits_for_a_seamless_switch_under_way(engines):
+    for state in (api.SystemState.STANDBY, api.SystemState.RUN):
+        a = _app(state=state, dancer=108.0)
+        a.swipe_switch = SimpleNamespace(busy=lambda: "loading")
+        a._cb_use_fitted_input()
+        assert a.models.requests == []
+        assert _of(a, api.Toast)[-1].message == ("Use it: a model switch is under way - nothing changed; press "
+                                                 "Use it again once it ends")
 
 
 def test_use_it_never_builds(monkeypatch):
@@ -240,7 +262,7 @@ def test_use_it_other_refusals(engines):
 
 def test_use_it_is_a_heavy_command_wired_to_the_app():
     from services.remote_api import HEAVY, POLICY
-    assert POLICY["UseFittedInput"] == HEAVY          # a remote press: STANDBY only, like the swipe's Apply
+    assert POLICY["UseFittedInput"] == HEAVY          # a remote press: STANDBY only (#t-083: the operator's, in RUN too)
     import inspect
     src = inspect.getsource(_app_cls()._register_command_handlers)
     assert "api.UseFittedInput" in src and "_cb_use_fitted_input" in src
@@ -311,13 +333,23 @@ def test_the_gui_shows_the_line_and_use_it_reaches_the_command():
     _build()
     try:
         me = SimpleNamespace(callbacks={"on_fit_use": lambda: pressed.append(True)})
+        btn = lambda: dpg.get_item_configuration("roi_fit_use_btn")                                  # noqa: E731
         WallDanceGUI.show_fitted_input(me, "use", "Network input 1920 x 1056 fits your zone: ...", True)
         assert dpg.is_item_shown("roi_fit_text") and dpg.is_item_shown("roi_fit_use_btn")
+        assert btn()["label"] == "Use it" and btn()["enabled"]
         assert dpg.get_value("roi_fit_text").startswith("Network input 1920 x 1056")
         WallDanceGUI._on_fit_use(me)
         assert pressed == [True]
+        # #t-083: in RUN the button shows too (was hidden), its label says the cost
+        WallDanceGUI.show_fitted_input(me, "use_run", "Network input 1920 x 1056 fits your zone: ...", True)
+        assert dpg.is_item_shown("roi_fit_use_btn") and btn()["enabled"]
+        assert btn()["label"] == "Use it - a few s without tracking"
+        # no engine for it: shown, disabled, saying so -- never a build
         WallDanceGUI.show_fitted_input(me, "no_engine", "Network input ... no engine", False)
-        assert dpg.is_item_shown("roi_fit_text") and not dpg.is_item_shown("roi_fit_use_btn")
+        assert dpg.is_item_shown("roi_fit_text") and dpg.is_item_shown("roi_fit_use_btn")
+        assert btn()["label"] == "Use it - no engine on this laptop" and not btn()["enabled"]
+        WallDanceGUI.show_fitted_input(me, "runs", "Network input ... it runs now", False)
+        assert not dpg.is_item_shown("roi_fit_use_btn")
         WallDanceGUI.show_fitted_input(me, "none", "", False)
         assert not dpg.is_item_shown("roi_fit_text")
     finally:
@@ -349,17 +381,17 @@ def test_the_live_band_tick_names_the_fitted_input(engines):
     band = _of(a, api.DancerBand)[-1]
     assert band.state == "warn"
     assert band.text == ("dancer ~75 px at 1280: too small for this input - 1920 x 1056 fits your zone (~113 px): "
-                         "'Use it' under the zone (1 Rig, STANDBY)")
+                         "'Use it' under the zone (1 Rig)")
     a.system_state = api.SystemState.RUN
     for i in range(60, 90):
         a.processor.last_raw_boxes = [(*r, 0.4)]
         a._dancer_band_tick(now=i * 0.05)
-    assert "after the show, 'Use it' under the zone" in _of(a, api.DancerBand)[-1].text
+    assert _of(a, api.DancerBand)[-1].text.endswith("'Use it' under the zone (1 Rig) - a few s without tracking")
 
 
 def test_the_app_names_the_fitted_input_in_the_readiness_row(engines):
     now = 1e6
-    tip = "1920 x 1056 fits your zone (~113 px): 'Use it' under the zone (1 Rig, STANDBY)"
+    tip = "1920 x 1056 fits your zone (~113 px): 'Use it' under the zone (1 Rig)"
     a = _app(dancer=104.0, imgsz=1280)
     assert a._fit_readiness_tip((104.0, 200, now), 1280 / 1771) == tip
     assert _app(roi_enabled=False)._fit_readiness_tip((104.0, 200, now), 0.72) is None

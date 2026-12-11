@@ -2985,7 +2985,7 @@ class WallDanceApp:
     # -- #t-070 F2: the network input fitted to the zone (core/fit_input.py) --------------------------------------
     # One proposal, four places: the line under the zone and its « Use it » (F2a), the band's and the readiness
     # row's naming of a better input (F2b), the operator swipe's candidate (F2c).  It proposes; only the
-    # technician's press, in STANDBY, changes the input -- and a stored project keeps what it stores.
+    # technician's press (STANDBY or RUN, #t-083) changes the input -- and a stored project keeps what it stores.
     def _fit_timing(self):
         """This machine's timing table (core/fit_input.machine_timing), read once."""
         table = getattr(self, "_fit_timing_table", None)
@@ -3078,14 +3078,18 @@ class WallDanceApp:
 
     def _cb_use_fitted_input(self) -> None:
         """#t-070 F2a: « Use it » -- the running model reloads at the input fitted to the zone, through the model
-        switch path (``ModelController.request_setting``: processing paused, the input the engine runs set when it
-        loads).  STANDBY only; onto an engine that exists, never a build; not saved (the technician's Save keeps
-        it: yolo_shape)."""
-        from core.fit_input import engine_failed, runs_now, size_label
+        switch path (``ModelController.request_setting``: processing paused, camera closed, the engine loaded and
+        the input it runs set, the camera reopened).  #t-083: STANDBY and RUN alike -- in RUN the operator's press
+        accepts the few seconds without tracking its button says (the seamless switch never changes the input
+        size: SIZE_CHANGE_SEAMLESS).  Onto an engine that exists, never a build; held out of the autosave until
+        its FPS hold (#t-080).  The remote UseFittedInput stays STANDBY only (remote_api HEAVY)."""
+        from core.fit_input import USE_IT_COST, engine_failed, runs_now, size_label
         warn = (255, 200, 100)
-        if self.system_state == SystemState.RUN:
-            self.bus.publish(api.Toast("Use it: STANDBY only - it reloads the model, a few seconds without "
-                                       "tracking: press it after the show, in STANDBY", 6.0, warn))
+        in_run = self.system_state == SystemState.RUN
+        sw = getattr(self, "swipe_switch", None)
+        if sw is not None and sw.busy():          # a seamless switch loads or swaps: one model change at a time
+            self.bus.publish(api.Toast("Use it: a model switch is under way - nothing changed; press Use it again "
+                                       "once it ends", 5.0, warn))
             return
         self._fit_cache = {}                                  # the zone and the engines as they are now
         p = self._fit_proposal()
@@ -3120,6 +3124,8 @@ class WallDanceApp:
         self._use_it_hold = {"ran": False, "run_t": None, "ok_t": None}
         self.bus.publish(api.Toast(f"Network input {p.label}: the model reloads, a few seconds without tracking - "
                                    "wait for the picture to move again", 4.0, (160, 200, 255)))
+        if in_run:
+            say(f"[Fit] Use it in RUN: the operator accepted {USE_IT_COST} for {p.label}")
 
     def _fit_use_done(self, ok: bool, p) -> None:
         """The reload « Use it » asked for has run (main loop): the input runs, or the old one does.

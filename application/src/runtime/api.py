@@ -635,8 +635,9 @@ class StartDancerStep(Command):
 @dataclass(frozen=True)
 class UseFittedInput(Command):
     """#t-070 F2a: « Use it » under the zone -- run the network input fitted to the zone (core/fit_input.py): the
-    project's model reloads at that shape, STANDBY only (refused in RUN), onto an engine that exists (never builds
-    one); not saved, as a manual change (Save the project to keep it)."""
+    project's model reloads at that shape, onto an engine that exists (never builds one).  #t-083: the operator's
+    press in STANDBY and in RUN (a few seconds without tracking); a remote one stays STANDBY only (remote_api HEAVY).
+    Held out of the autosave until its FPS hold (#t-080)."""
     pass
 
 
@@ -1057,8 +1058,9 @@ class DancerBand(Event):
 @dataclass(frozen=True)
 class FittedInput(Event):
     """#t-070 F2a: the line under the zone -- the network input fitted to it (``core.fit_input.zone_line``):
-    ``state`` none (no zone: hidden) | runs | use | use_later (RUN) | no_engine (no engine for it, or its engine could
-    not load), ``use`` whether « Use it » shows (only in ``use``: hidden in RUN and with no engine, #t-070 fitfix)."""
+    ``state`` none (no zone: hidden) | runs | use (STANDBY) | use_run (RUN) | no_engine (no engine for it, or its
+    engine could not load), ``use`` whether « Use it » can be pressed (use, use_run: #t-083, in RUN too, its cost
+    said; no_engine shows it disabled -- never a build, #t-070 fitfix)."""
     state: str
     text: str
     use: bool = False
