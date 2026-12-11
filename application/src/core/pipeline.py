@@ -6,6 +6,7 @@ Supports full GPU pipeline for zero-copy processing (see gpu_pipeline.py).
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import threading
 import time
@@ -21,6 +22,7 @@ from ultralytics import YOLO
 from core.auto_height import in_size_band
 
 from core.config import (
+    IDENTITY_SLOTS_EXACT_N,
     CV2_NUM_THREADS,
     BG_SUBTRACT_ENABLED,
     BG_SUBTRACT_SENSITIVITY,
@@ -174,6 +176,7 @@ class ProcessingSettings:
     marker_source: bool = MARKER_SOURCE         # #t-076: the costume's tape as detections (off = as before)
     reach_floor_px: int = TRACKER_REACH_MIN_PX  # t-077: the tracker's reach floor, original px (0 = off; a project key)
     osc_send_state: bool = OSC_SEND_STATE
+    exact_n: bool = IDENTITY_SLOTS_EXACT_N       # #t-086: fewer points than Max dancers -> the missing ids ride on a seen dancer
     camera_stall_hold: bool = CAMERA_STALL_HOLD  # D34: camera stalls stop the hold clocks + OSC keep-alive
     use_gpu_path: bool = USE_GPU_PATH  # Enable GPU frame buffer
     bg_subtract_enabled: bool = BG_SUBTRACT_ENABLED  # Static BG subtraction
@@ -1622,11 +1625,50 @@ class FrameProcessor:
                       if slots_on else scaled_tracks)
         if slots_on and self.last_fg is not None:
             timing["fg"] = self._last_fg_ms
+        out_tracks = self._fill_to_n(out_tracks) if slots_on else out_tracks
 
         self._emit(out_tracks, original_w, original_h, L, osc_on, lagged_active, slots_on)
         if self.settings.marker_source and out_tracks:
             self.marker_points_frames += 1     # readiness: points went out while the key is on
         return scaled_tracks
+
+    def _fill_to_n(self, out_tracks):
+        """#t-086 (Thomas, 11/12): « Max dancers » is the number of dancers on the wall.  Fewer points
+        than N while at least one dancer is seen (8/12 take 6: the detector saw one of two for tens of
+        seconds; two dancers merged): each missing id 1..N is sent on a seen dancer -- the one nearest
+        where that id was last sent, else the first -- so TouchDesigner always gets N points.  It may
+        jump (his call).  Output only: the slots never see the copies, so a dancer who enters (a clear
+        detection) takes the free id back by herself.  Nobody seen: nothing sent, as before."""
+        self._filled_ids = ()
+        last = getattr(self, "_fill_last", None)
+        if last is None:
+            last = self._fill_last = {}
+        n = int(self.settings.max_dancers)
+        for t in out_tracks:
+            last[int(t.track_id)] = self._fill_pos(t)
+        if not getattr(self.settings, "exact_n", False) or not out_tracks or len(out_tracks) >= n:
+            return out_tracks
+        have = {int(t.track_id) for t in out_tracks}
+        out = list(out_tracks)
+        filled = []
+        for sid in range(1, n + 1):
+            if sid in have:
+                continue
+            where = last.get(sid)
+            src = (min(out_tracks, key=lambda t: float(np.hypot(*(self._fill_pos(t) - where))))
+                   if where is not None else out_tracks[0])
+            out.append(dataclasses.replace(src, track_id=sid))
+            filled.append(sid)
+        self._filled_ids = tuple(filled)
+        return out
+
+    @staticmethod
+    def _fill_pos(t) -> np.ndarray:
+        c = t.smoothed_centroid
+        if c is None:
+            b = np.asarray(t.bbox, dtype=float)
+            c = (b[:2] + b[2:4]) / 2.0
+        return np.asarray(c, dtype=float)[:2]
 
     def _emit(self, out_tracks, original_w: int, original_h: int, L: int, osc_on: bool,
               lagged_active: bool, slots_on: bool) -> None:
@@ -1648,6 +1690,9 @@ class FrameProcessor:
             # Opt-in /walldance/dancer/state (OSC_CONTRACT §D): every slot,
             # lost ones included, causal (not lagged at L>1).
             states = self.slot_states()
+            filled = set(getattr(self, "_filled_ids", ()))
+            if filled:                     # #t-086: a missing id sent on a seen dancer
+                states = [(sid, "follow" if sid in filled else st, age) for sid, st, age in states]
             self.osc.send_states(states)
         if sent is not None:
             # what a camera stall's keep-alive re-sends (D34), stamped with the live frame

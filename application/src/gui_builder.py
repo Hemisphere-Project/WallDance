@@ -1307,8 +1307,10 @@ def build_identity_slot_controls(gui: Any):
             callback=gui._on_max_dancers_change,
         )
     with dpg.tooltip(n_slider):
-        dpg.add_text("How many dancers can be on stage at most.\n"
-                     "Ids 1..N; never more ids than this.")
+        dpg.add_text("How many dancers are on the wall: ids 1..N, never more.\n"
+                     "While at least one is seen, N points always go out:\n"
+                     "a missing one is sent on the nearest seen dancer\n"
+                     "(it may jump) until she is found again.")
     with dpg.group(horizontal=True):
         st_slider = dpg.add_slider_float(
             tag="stability_slider", label="Stability",

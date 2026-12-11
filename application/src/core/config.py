@@ -340,6 +340,7 @@ BOX_SIZE_OUTPUT_SMOOTHING = 0.5         # EMA alpha at L=1 (~1 frame group delay
 # coast_s, use_ir_belt, osc_send_state (operator knobs, phase 6 Live).
 IDENTITY_SLOTS_ENABLED = True           # default for new configs / absent key
 IDENTITY_SLOTS_MAX_DANCERS = 2          # the show's dancer cap (D4: capped, not constant)
+IDENTITY_SLOTS_EXACT_N = True          # #t-086 (Thomas, 11/12): Max dancers = N points always sent while one is seen
 IDENTITY_SLOTS_STABILITY = 1.25         # 0 = responsive .. 1 = calm (One-Euro presets); 1.25 since 11/12 (#t-081: 8/12 takes)
 IDENTITY_SLOTS_COAST_S = 2.0            # hold a vanished dancer this long: bridges 355/356
                                         # tracker losses on the 2026-10 replays + field takes

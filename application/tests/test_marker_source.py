@@ -156,6 +156,7 @@ def _proc(marker: bool):
                            use_gpu_path=False)
     s.marker_source = marker
     s.max_dancers = 2
+    s.exact_n = False                  # one dancer here: #t-086's fill to Max dancers is tested apart
     p = FrameProcessor(model=None, settings=s)
     clock = {"t": 0.0}
     p.set_output_clock(lambda: clock["t"])

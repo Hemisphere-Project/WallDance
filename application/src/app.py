@@ -35,6 +35,7 @@ sys.stderr.reconfigure(line_buffering=True)
 
 from camera.camera_manager import CameraManager
 from core.config import (
+    IDENTITY_SLOTS_EXACT_N,
     BRIGHTNESS_THRESHOLD,
     CAMERA_FPS,
     CAMERA_HEIGHT,
@@ -1503,6 +1504,7 @@ class WallDanceApp:
             "osc_send_state": self.settings.osc_send_state,
             "marker_source": self.settings.marker_source,      # #t-076
             "reach_floor_px": self.settings.reach_floor_px,    # t-077 (no GUI: a project key, 0 = off)
+            "exact_n": self.settings.exact_n,                  # #t-086 (no GUI: a project key; Max dancers = N)
             "camera_stall_hold": self.settings.camera_stall_hold,
             "swipe_collect": self.settings.swipe_collect,
             # P6: written whatever the mode (28/11): off chosen stays off at the next load, whatever the default
@@ -1849,6 +1851,8 @@ class WallDanceApp:
             self._cb_foreground(bool(config.get("fg_enabled", FOREGROUND_ENABLED)))
         if "marker_source" in config or full_config:         # #t-076 (project key + the 3 Live tick box)
             self._cb_marker_source(bool(config.get("marker_source", MARKER_SOURCE)))
+        if "exact_n" in config or full_config:               # #t-086 (no GUI: a project key; absent = on)
+            self.settings.exact_n = bool(config.get("exact_n", IDENTITY_SLOTS_EXACT_N))
         if "reach_floor_px" in config or full_config:        # t-077 (no GUI: a project key; absent = 150, 0 = off)
             try:
                 self.settings.reach_floor_px = max(0, int(config.get("reach_floor_px", TRACKER_REACH_MIN_PX)))
