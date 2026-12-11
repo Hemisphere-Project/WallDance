@@ -1223,7 +1223,7 @@ def build_phase_live(gui: Any):
         # Remote ops API (REMOTE_OPS): operator-owned gate for control during RUN.
         dpg.add_text("Remote", color=TEXT_NORMAL)
         rc_chk = dpg.add_checkbox(label="Allow remote control during RUN",
-                                  tag="remote_control_checkbox", default_value=False,
+                                  tag="remote_control_checkbox", default_value=True,
                                   callback=gui._on_remote_control_toggle)
         with dpg.tooltip(rc_chk):
             dpg.add_text("Off: a remote session can watch, pull files and act in\n"

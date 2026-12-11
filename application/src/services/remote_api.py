@@ -221,7 +221,7 @@ class RemoteApi:
         self.snapshot_fn = snapshot_fn
         self.host, self.port = host, int(port)
         self.version = version or {}
-        self.control_enabled = False          # operator-only (GUI), never remote
+        self.control_enabled = True           # operator-only (GUI), never remote; on at start since 11/12 (#t-081)
         self.allow_quit = bool(allow_quit)    # DEV slot only (WD_REMOTE_ALLOW_QUIT=1)
         self._lock = threading.Condition()
         self._events: Deque[Tuple[int, float, Dict]] = deque(maxlen=buffer)

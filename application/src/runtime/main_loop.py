@@ -395,9 +395,9 @@ class MainLoop:
                     version=app_version(),
                     allow_quit=os.environ.get("WD_REMOTE_ALLOW_QUIT") == "1")
                 app._remote.support = getattr(app, "support_line", None)   # S1b: the support line
-                # DEV-slot launches (wdremote slot run --slot dev) are test
-                # sessions: remote control in RUN starts enabled there. The
-                # field (LIVE) app always starts gated by the operator toggle.
+                # Remote control in RUN starts enabled in every launch since 11/12
+                # (#t-081, Thomas); the operator's toggle still turns it off.
+                # WD_REMOTE_CONTROL=1 (DEV-slot launches) is kept for old scripts.
                 if os.environ.get("WD_REMOTE_CONTROL") == "1":
                     app._remote.control_enabled = True
                 if not app._remote.start():

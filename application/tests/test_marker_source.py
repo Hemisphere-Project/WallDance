@@ -302,9 +302,9 @@ def test_readiness_row():
     assert r.status == "warn" and r.name == "markers"
 
 
-def test_project_key_is_a_bool_off_by_default():
+def test_project_key_is_a_bool_on_by_default():
     from core import config, config_schema
-    assert config.MARKER_SOURCE is False
+    assert config.MARKER_SOURCE is True
     out, _warn = config_schema.validate_flat({"marker_source": "on"})
     assert out["marker_source"] is True
     out, _warn = config_schema.validate_flat({"marker_source": "maybe"})

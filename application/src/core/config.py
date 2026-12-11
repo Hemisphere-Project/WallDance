@@ -373,8 +373,9 @@ PLATE_CAPTURE_FRAMES = 40               # 2 s at 20 fps
 # Marker source (#t-076, core/marker_detector.py): the costume's retroreflective tape, saturated under
 # IR, turned into one detection per dancer for the tracker (tagged ``marker``; the frozen-ghost gate spares
 # it, a cold blob on it is dropped).  Project key ``marker_source`` + the « Markers » tick box in 3 Live.
-# Off by default: with it off, or with no tape in view, nothing changes.
-MARKER_SOURCE = False
+# On by default since 11/12 (#t-081, Thomas: the tape carried 50-90 % of the points on 8/12; a `New` project started
+# with it off).  With no tape in view nothing changes; a project saved with it off stays off.
+MARKER_SOURCE = True
 # Settings swipe (Plan Cordée P5, core/swipe.py + core/swipe_runner.py): while the foreground is valid the
 # pipeline keeps the frames a swipe runs on -- the newest frames with a dancer on the wall, whatever the live
 # setting did on them, one per SwipeParams.min_gap_s at most (SwipeParams.frames = 150, 1 s apart: two and a half
@@ -522,7 +523,8 @@ HEIGHT_GUARD_FOLLOW_KPT_CONF = 0.3     # head / ankle keypoint confidence of a f
 # Empty-wall YOLO check (core/empty_wall.py, D29): Calibrate ends by stepping the enhancement down
 # (gamma, then CLAHE) until YOLO finds no person on the empty wall.
 EMPTY_WALL_CHECK = True
-OSC_SEND_STATE = False                  # opt-in /walldance/dancer/state [id, state, age_s]
+OSC_SEND_STATE = True                   # /walldance/dancer/state [id, state, age_s]; on by default since 11/12
+                                        # (#t-081: TouchDesigner can tell a held point from a live one)
 
 # =============================================================================
 # TRACKING EVENT LOG (Phase 0 — diagnostics)

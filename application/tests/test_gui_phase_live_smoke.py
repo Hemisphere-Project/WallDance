@@ -55,7 +55,7 @@ def test_phase_live_builds_with_output_controls():
         assert dpg.does_item_exist("box_clamp_checkbox")
         assert not dpg.does_item_exist("output_smoothing_slider")   # D30: smooth L left LIVE
         assert dpg.does_item_exist("remote_control_checkbox")   # REMOTE_OPS gate
-        assert dpg.get_value("remote_control_checkbox") is False  # off by default
+        assert dpg.get_value("remote_control_checkbox") is True   # on by default since 11/12 (#t-081)
         assert not dpg.does_item_exist("lagged_latency_text")
         # The lagged-tap + case-2 suppression checkboxes were removed (2026-06):
         # the single /walldance/dancer/* stream is selected by L alone.
@@ -70,8 +70,8 @@ def test_phase_live_builds_with_output_controls():
         assert dpg.get_value("stability_slider") == pytest.approx(C.IDENTITY_SLOTS_STABILITY)
         assert dpg.get_value("coast_s_slider") == pytest.approx(C.IDENTITY_SLOTS_COAST_S)
         assert dpg.get_value("ir_belt_checkbox") is C.IDENTITY_SLOTS_USE_IR_BELT
-        assert dpg.get_value("markers_checkbox") is C.MARKER_SOURCE         # #t-076: off by default
-        assert dpg.get_value("osc_state_checkbox") is False
+        assert dpg.get_value("markers_checkbox") is C.MARKER_SOURCE         # #t-076, on by default since 11/12 (#t-081)
+        assert dpg.get_value("osc_state_checkbox") is C.OSC_SEND_STATE     # on by default since 11/12 (#t-081)
         assert dpg.does_item_exist("identity_slots_status_text")
         # Conditional Dial B (build #3): the gap-bridging group is hideable, and
         # WallDanceGUI.set_dial_b_visible toggles it (unbound; ignores self).
