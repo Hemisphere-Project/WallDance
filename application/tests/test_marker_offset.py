@@ -105,6 +105,7 @@ def test_pipeline_point_is_steady_when_yolo_and_tape_alternate(monkeypatch, on):
     from core import marker_model as mm
     monkeypatch.setattr(mo, "MARKER_BODY_OFFSET", on)
     p = _proc(True)
+    p.configure_identity_slots(stability=0.5)          # the 8/12 night's value (the default is 1.25 since #t-081)
     pts, srcs = [], []
     for n in range(40 + 220):
         tx, ty = _path(n)                              # the tape travels 40 frames (proven), then still

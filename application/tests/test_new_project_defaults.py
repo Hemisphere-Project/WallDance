@@ -54,7 +54,7 @@ MOVED = {
     "gamma": 1.8, "greyscale": True, "identity_slots_enabled": False,
     "input_fps_cap": True, "max_dancers": 3, "max_persons": 4,
     "model": "yolo11m-pose", "mog2_scale": 0.75, "mog2_var_threshold": 20.0,
-    "motion_sensitivity": 0.3, "osc_enabled": False, "osc_send_state": True, "person_height_max_ratio": 3.0, "person_height_min_ratio": 0.4,
+    "motion_sensitivity": 0.3, "osc_enabled": False, "osc_send_state": False, "person_height_max_ratio": 3.0, "person_height_min_ratio": 0.4,
     "person_height_px": 260, "preview_enabled": False, "preview_fps_cap": True, "preview_scale": 0.5,
     "roi_enabled": True, "roi_x": 100, "roi_y": 50, "roi_w": 1200, "roi_h": 800,
     "sensitivity": 70.0, "sensitivity_conf_seed": 0.4, "sensitivity_var_anchor": 20.0,

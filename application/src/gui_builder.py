@@ -1278,7 +1278,7 @@ def build_identity_slot_controls(gui: Any):
         _add_slider_row("stability_slider", 0.1, 0.0, 3.0, gui._on_stability_change)
     with dpg.tooltip(st_slider):
         dpg.add_text("Centroid smoothing (adaptive: calm at rest, quick on\n"
-                     "fast moves). 0 = most responsive, 0.5 = default, 1 = calm.\n"
+                     "fast moves). 0 = most responsive, 1 = calm, 1.25 = default.\n"
                      "Above 1: heavier smoothing, the point lags fast moves\n"
                      "(~70 ms at 1, ~110-170 ms at 2, 160-400 ms at 3).\n"
                      "Shaking point? Raise it. Point trails fast moves? Lower it.")

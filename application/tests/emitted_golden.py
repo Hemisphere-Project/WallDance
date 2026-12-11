@@ -90,7 +90,9 @@ def fixtures():
 def shipped_params() -> SlotParams:
     """The SlotParams the app builds from core.config (pipeline._run_identity_slots)."""
     g = bool(IDENTITY_SLOTS_STATIC_GUARD)
-    return SlotParams(stability=IDENTITY_SLOTS_STABILITY, coast_s=IDENTITY_SLOTS_COAST_S,
+    # Stability pinned at 0.5: the goldens were recorded there (the default until #t-081 moved it to
+    # IDENTITY_SLOTS_STABILITY = 1.25); they guard the slot logic, not the operator's smoothing value.
+    return SlotParams(stability=0.5, coast_s=IDENTITY_SLOTS_COAST_S,
                       static_guard=g, static_yield=g, static_release_s=IDENTITY_SLOTS_STATIC_RELEASE_S,
                       filter_input=IDENTITY_SLOTS_FILTER_INPUT, smart_hold=IDENTITY_SLOTS_SMART_HOLD)
 
