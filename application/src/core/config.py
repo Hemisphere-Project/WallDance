@@ -1310,3 +1310,23 @@ OPS_WATCHDOG_POLL_S = 1.0
 # -- with exit code 3, so the launcher offers Restart.
 OPS_TICK_ERROR_EXIT_STREAK = 50
 OPS_TICK_ERROR_ALERT_INTERVAL_S = 10.0  # traceback + operator alert at most this often
+
+# =============================================================================
+# THE REFERENCE WATCH: « the camera moved » only when it moved (#t-084, 11/12)
+# =============================================================================
+# On 08/12 the watch said « the camera moved » twice (19:20, 19:28) while the 18:03 and 19:23 pictures line up
+# to the pixel: the flood was re-aimed and a rope hung down the left of the facade.  Its alignment started from
+# the phase correlation's peak and tried « no displacement » only when that start failed: a start pulled by the
+# changed scene settled on a wrong displacement good enough to stop there (the 18:08 plate against the 19:26
+# one: 0.51 after a wrong displacement, 0.98 with none).  Now (core/reference_watch.py) both starts always run,
+# and « moved » needs the fixed structure displaced: every condition below, else the plate lines up (the
+# structure where it was) or the empty wall changed (light, rope: CALIBRATE it when you can, zone and mask kept).
+CAMERA_MOVED_PX = 2.5               # the displacement (full-frame px, the largest over the zone) where « moved »
+                                    # starts: 3 px sideways is the smallest move that hurts the foreground (08/10),
+                                    # the estimate reads it 2.85 px on the 08/12 plates; the camera's own drift
+                                    # read up to 2.2 px.  Unchanged from MOVED_PX of #t-063
+CAMERA_MOVED_GAIN = 0.02            # ... the displaced fit lines the zone up better than no displacement by at least
+                                    # this (correlation): a 3 px move of the 08/12 plate gains 0.04-0.06, 10 px 0.49;
+                                    # a fit pulled by a changed scene loses (08/12 18:08 vs 19:26: -0.47)
+CAMERA_MOVED_AGREE = 0.6            # ... and does so on this share of the zone's tiles with structure (a moved
+                                    # camera moves every tile; a rope or a lit window changes a few)
