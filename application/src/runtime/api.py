@@ -343,6 +343,19 @@ class SetPersonHeight(Command):
 
 
 @dataclass(frozen=True)
+class UseHeightProposal(Command):
+    """#t-082: « Use N px » on the height guard's band -- the operator takes its proposal (``value``: the px its button
+    showed).  His change: saved by the autosave.  Nothing happens when no proposal of that size stands any more."""
+    value: int
+
+
+@dataclass(frozen=True)
+class IgnoreHeightProposal(Command):
+    """#t-082: « Ignore » on the height guard's band -- the proposal goes, its size stays quiet a while."""
+    pass
+
+
+@dataclass(frozen=True)
 class SetImgsz(Command):
     value: int
 
@@ -1246,6 +1259,26 @@ class SupportMessageQueued(Event):
     text: str
     sent_at: float
     waiting: int
+
+
+@dataclass(frozen=True)
+class HeightProposal(Event):
+    """#t-082: the height guard measured another person height (``value`` px; ``old`` = the one set) and offers it --
+    it never applies it.  ``implausible``: more than config.HEIGHT_PROPOSAL_IMPLAUSIBLE of the zone's height
+    (``zone_h`` px; 0 = unknown): somebody near the camera, likely.  Published again when ``value`` moves."""
+    old: int
+    value: int
+    why: str
+    implausible: bool = False
+    zone_h: int = 0
+
+
+@dataclass(frozen=True)
+class HeightProposalCleared(Event):
+    """#t-082: the proposal went -- ``outcome``: expired (no body of that size for a while), ignored, used,
+    withdrawn (the height was set another way, or the guard turned off), replaced (another size)."""
+    value: int
+    outcome: str
 
 
 @dataclass(frozen=True)

@@ -153,6 +153,9 @@ def test_member_validation(bad):
 # ======================================================================
 
 EVENT_SAMPLES = {
+    api.HeightProposal: dict(old=150, value=736, why="100% outside the size gate", implausible=True,
+                              zone_h=1080),                                   # #t-082
+    api.HeightProposalCleared: dict(value=736, outcome="expired"),
     api.StateChanged: dict(state="run"),
     api.StatsTick: dict(payload={"fps": 19.7, "timing": {"yolo": 31.0}}),
     api.RemoteStatus: dict(active=True, control_enabled=False, client="127.0.0.1"),

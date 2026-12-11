@@ -1105,6 +1105,8 @@ class WallDanceApp:
         reg(api.SetSlotFilterInput, lambda c: self._cb_identity_slots(slot_filter_input=c.value))
         reg(api.ToggleOscState, lambda c: self._cb_identity_slots(osc_send_state=c.enabled))
         reg(api.SetPersonHeight, lambda c: self._cb_person_height_change(c.value))
+        reg(api.UseHeightProposal, lambda c: self._cb_height_proposal(True, c.value))      # #t-082
+        reg(api.IgnoreHeightProposal, lambda c: self._cb_height_proposal(False))
         reg(api.SetImgsz, lambda c: self._cb_imgsz_change(c.value))
         reg(api.SetTrackerMaxAge, lambda c: self._cb_tracker_age_change(c.value))
         reg(api.SetMog2Scale, lambda c: self._cb_mog2_scale_change(c.value))
@@ -2430,6 +2432,28 @@ class WallDanceApp:
         self.settings.person_height_px = int(value)
         self.tracker.set_person_height(int(value))
         self._request_reprocess()
+
+    def _cb_height_proposal(self, use: bool, value: int = 0):
+        """#t-082: the height guard's band -- « Use N px » sets the height as the operator does (saved by the autosave;
+        refused when that proposal went a moment before the press), « Ignore » puts it away and mutes its size."""
+        proc = getattr(self, "processor", None)
+        if proc is None or not hasattr(proc, "use_height_proposal"):
+            return
+        if not use:
+            p = proc.ignore_height_proposal()
+            if p is not None:
+                from core.config import HEIGHT_PROPOSAL_MUTE_S
+                self.bus.publish(api.Toast(f"Person height stays {int(self.settings.person_height_px)} px - "
+                                           f"{p.value} px ignored for {HEIGHT_PROPOSAL_MUTE_S / 60:.0f} min",
+                                           4.0, (160, 200, 255)))
+            return
+        p = proc.use_height_proposal(int(value))
+        if p is None:
+            self.bus.publish(api.Toast("Person height: that proposal is gone - nothing changed", 4.0))
+            return
+        self._cb_person_height_change(p.value)          # the operator's height: tracker, reprocess, never held back
+        self._sync("slider", "person_height", p.value)
+        self.bus.publish(api.Toast(f"Person height {p.old} -> {p.value} px (your choice)", 5.0, (160, 200, 255)))
 
     def _cb_visualization_toggle(self, name: str, enabled: bool):
         if name == "skeleton":

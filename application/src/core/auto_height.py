@@ -13,6 +13,7 @@ gate around it is wide (8x), so moderate depth differences stay inside it.
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 from typing import Deque, Iterable, Optional, Tuple
 
 HEAD_KPTS = (0, 1, 2, 3, 4)
@@ -97,3 +98,27 @@ def weighted_quantile(hw, q: float) -> float:
         if acc >= q * total - 1e-9:
             return h
     return hw[-1][0]
+
+
+@dataclass
+class HeightProposal:
+    """walldance#t-082: a person height the height guard would have adopted, offered to the operator instead.
+    ``old`` = the height set when it was raised (it is withdrawn if that changes), ``value`` = the measured
+    median (refreshed while the same size keeps the rule firing), ``why`` = the rule's sentence, ``since`` /
+    ``seen_t`` = when it was raised / when a confident full skeleton of its size was last seen (the guard's
+    camera-live clock), ``outcome`` = why it went (expired | ignored | used | withdrawn | replaced)."""
+    old: int
+    value: int
+    why: str
+    since: float
+    seen_t: float
+    outcome: str = ""
+
+    def to_dict(self) -> dict:
+        return {"old": int(self.old), "value": int(self.value), "why": self.why, "outcome": self.outcome}
+
+
+def in_size_band(h: float, ref: float, ratio: float) -> bool:
+    """``h`` within ``ratio`` x of ``ref`` either way (the same proposal, the same muted size)."""
+    ref = max(float(ref), 1.0)
+    return ref / ratio <= float(h) <= ref * ratio

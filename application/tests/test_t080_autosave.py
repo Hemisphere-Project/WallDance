@@ -459,7 +459,7 @@ def _duck_app(live, saver=None):
     return a
 
 
-def test_the_guards_own_height_is_never_autosaved_the_last_one_set_is(tmp_path):
+def test_the_guards_proposal_is_never_autosaved_until_used_then_it_is(tmp_path):
     pytest.importorskip("torch")
     from core.pipeline import FrameProcessor, ProcessingSettings
     proc = FrameProcessor(model=None, settings=ProcessingSettings(
@@ -480,34 +480,31 @@ def test_the_guards_own_height_is_never_autosaved_the_last_one_set_is(tmp_path):
     path = mgr.config_store.save("showA", dict(LIVE))
     assert mgr._execute_project_switch(path)
 
-    proc._adopt_person_height(500, 736.0, "someone near the lens")     # tonight's 736 px
-    assert proc._height_owned_px == 736 and proc.settings.person_height_px == 736
-    proc._adopt_person_height(736, 760.0, "the guard follows")         # it follows: still the guard's
-    assert proc.height_before_guard_px == 500
+    # #t-082: the guard proposes 736, it never applies it -- nothing to hold back, nothing saved of it
+    proc._height_follow = SimpleNamespace(_samples=[(proc._hold_now(), 736.0)])   # fresh evidence of that size
+    proc._propose_person_height(500, 736.0, "someone near the lens")   # tonight's 736 px
+    assert proc.height_proposal.value == 736 and proc.settings.person_height_px == 500
     live["gamma"] = 1.3                                                # the operator's change
     mgr.autosave.touch()
     mgr.autosave.clock.t += 5
     mgr.autosave.tick()
     saved = _read(_versions(mgr.config_store, "showA")[0])
     assert saved["person_height_px"] == 500 and saved["profiles"]["show"]["gamma"] == 1.3
-    assert proc.settings.person_height_px == 760                       # live, unsaved
+    # « Use 736 px »: the operator's change, saved by the autosave
+    a._sync = lambda *args: None
+    a.bus = SimpleNamespace(publish=lambda e: None)
+    a._cb_height_proposal(True, 736)
+    assert proc.settings.person_height_px == 736 and proc.height_proposal is None
+    mgr.autosave.touch()
+    mgr.autosave.clock.t += 5
+    mgr.autosave.tick()
+    assert _read(_versions(mgr.config_store, "showA")[0])["person_height_px"] == 736
     # the operator sets the height: his, saved
     a._cb_person_height_change(620)
     mgr.autosave.touch()
     mgr.autosave.clock.t += 5
     mgr.autosave.tick()
     assert _read(_versions(mgr.config_store, "showA")[0])["person_height_px"] == 620
-    # the guard again: the operator's 620 is what an autosave keeps
-    proc._height_owned_px = None                                       # (the next frame saw 620: not the guard's)
-    proc._adopt_person_height(620, 736.0, "again")
-    live["gamma"] = 1.4
-    mgr.autosave.touch()
-    mgr.autosave.clock.t += 5
-    mgr.autosave.tick()
-    assert _read(_versions(mgr.config_store, "showA")[0])["person_height_px"] == 620
-    # Ctrl+S writes what runs, as always -- and from then on that is the project's height
-    assert mgr._cb_do_save_config("showA")
-    assert _read(_versions(mgr.config_store, "showA")[0])["person_height_px"] == 736
 
 
 def test_use_it_is_saved_only_after_ten_seconds_of_run_out_of_the_red():
@@ -681,9 +678,11 @@ def test_the_real_app_saves_a_command_a_few_seconds_later_holds_the_guard_and_wa
     app._autosave_tick()
     assert len(versions()) == 2 and latest()["confidence"] == pytest.approx(0.33)
     assert _read(versions()[0])["_meta"]["saved_by"] == "autosave"
-    # the height guard adopts a height by itself; then an operator change: the saved height is the one before
-    app.processor._adopt_person_height(h0, h0 * 3.0, "someone near the lens")
-    assert app.settings.person_height_px == int(round(h0 * 3.0))
+    # #t-082: the height guard only proposes a height; then an operator change: the saved height is the one set
+    from types import SimpleNamespace as _NS
+    app.processor._height_follow = _NS(_samples=[(app.processor._hold_now(), h0 * 3.0)])
+    app.processor._propose_person_height(h0, h0 * 3.0, "someone near the lens")
+    assert app.processor.height_proposal is not None and app.settings.person_height_px == h0
     app.calibration._calibrating = True                      # ... while a Calibrate runs: nothing goes
     app.api.submit(api.SetConfidence(0.4))
     app.api.drain()
@@ -694,7 +693,13 @@ def test_the_real_app_saves_a_command_a_few_seconds_later_holds_the_guard_and_wa
     app._autosave_tick()
     assert len(versions()) == 2                              # replaced: the same stretch of work
     assert latest()["confidence"] == pytest.approx(0.4) and latest()["person_height_px"] == h0
-    assert app.settings.person_height_px == int(round(h0 * 3.0))      # live, unsaved
+    assert app.settings.person_height_px == h0                         # never applied by the guard
+    app.api.submit(api.UseHeightProposal(int(round(h0 * 3.0))))      # « Use N px »: the operator's, saved
+    app.api.drain()
+    assert app.settings.person_height_px == int(round(h0 * 3.0))
+    clock.t += AUTOSAVE_DEBOUNCE_S
+    app._autosave_tick()
+    assert latest()["person_height_px"] == int(round(h0 * 3.0))
 
 
 def test_the_wizard_renders_its_saved_reports_headless():

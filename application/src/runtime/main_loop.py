@@ -1345,13 +1345,7 @@ class MainLoop:
         # heights (pre-size-gate, original-space px) over a rolling window.
         for h in getattr(app.processor, "last_raw_det_heights", ()):
             self._height_samples.append((now, h))
-        guard = getattr(app.processor, "height_guard_event", None)
-        if guard is not None:                     # the height guard re-measured a stale height (D29)
-            app.processor.height_guard_event = None
-            old_h, new_h = guard
-            app._sync("slider", "person_height", new_h)
-            app.bus.publish(api.Toast(f"Person height {old_h} -> {new_h} px (measured on the dancers)",
-                                      5.0, (160, 200, 255)))
+        self._height_proposal_tick()          # #t-082: the height guard proposes (D29), the operator decides
         cutoff = now - OPS_HEIGHT_WINDOW_S
         while self._height_samples and self._height_samples[0][0] < cutoff:
             self._height_samples.popleft()
@@ -1383,6 +1377,7 @@ class MainLoop:
                 light_ref=light_ref,
                 picture_dn=picture_dn,
                 points=points_report.points_summary(self._points_sent("health")),   # F4h: what OSC sends
+                height_proposal=getattr(getattr(app.processor, "height_proposal", None), "value", None),   # #t-082
             )
         except Exception as e:  # noqa: BLE001 - monitoring must never kill the loop
             print(f"[Alert] health tick failed: {e}")
@@ -1540,6 +1535,38 @@ class MainLoop:
         if project != self._marker_project:
             self._marker_project = project
             crash_marker.note_project(self._logs_dir, project)
+
+    def _height_proposal_tick(self):
+        """#t-082: the height guard's proposal on screen (``api.HeightProposal``: the band over the picture, the
+        remote API's events) and its end (``api.HeightProposalCleared``: expired, ignored, used, withdrawn,
+        replaced).  The guard never sets the height; « Use » does (app._cb_height_proposal)."""
+        app = self.app
+        proc = getattr(app, "processor", None)
+        tick = getattr(proc, "tick_height_proposal", None)
+        if tick is None:
+            return
+        try:
+            tick()                                # STANDBY runs no detector: the expiry runs here too
+            p = getattr(proc, "height_proposal", None)
+            shown = getattr(self, "_height_proposal_shown", None)
+            if shown is not None and shown[0] is not p:
+                gone = shown[0]
+                app.bus.publish(api.HeightProposalCleared(int(gone.value), str(gone.outcome or "withdrawn")))
+                self._height_proposal_shown = shown = None
+            if p is None:
+                return
+            if shown is not None and shown[1] == int(p.value):
+                return
+            from core.config import HEIGHT_PROPOSAL_IMPLAUSIBLE
+            s = app.settings
+            zone_h = int(s.roi_h) if getattr(s, "roi_enabled", False) and int(s.roi_h or 0) > 0 else 0
+            if zone_h <= 0:
+                zone_h = int(getattr(getattr(getattr(app, "camera", None), "state", None), "height", 0) or 0)
+            implausible = bool(zone_h > 0 and p.value > HEIGHT_PROPOSAL_IMPLAUSIBLE * zone_h)
+            self._height_proposal_shown = (p, int(p.value))
+            app.bus.publish(api.HeightProposal(int(p.old), int(p.value), str(p.why), implausible, zone_h))
+        except Exception as e:  # noqa: BLE001 - an offer on screen must never kill the loop
+            print(f"[HeightGuard] proposal tick failed: {e}")
 
     def _emit_ops_alert(self, alert):
         app = self.app

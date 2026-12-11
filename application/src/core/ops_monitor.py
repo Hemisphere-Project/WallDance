@@ -860,9 +860,11 @@ class HealthMonitor:
              height_gate: Optional[Tuple[float, float]] = None,
              light_ratio: Optional[float] = None, light_ref: str = "",
              picture_dn: Optional[float] = None,
-             points: Optional[dict] = None) -> List[Alert]:
+             points: Optional[dict] = None,
+             height_proposal: Optional[int] = None) -> List[Alert]:
         out: List[Alert] = []
         self._points = points          # F4h: what OSC sends (core/points_report.points_summary), None = unknown
+        self._height_proposal = height_proposal   # #t-082: the height guard's proposal on screen (px), None = none
         live = (in_run and camera_open and not camera_reconnecting
                 and not playback_active and model_ready)
 
@@ -955,9 +957,13 @@ class HealthMonitor:
                     f"Person height calibration looks stale - live median "
                     f"detection ~{height_median:.0f}px outside the gate "
                     f"{lo:.0f}-{hi:.0f}px for "
-                    f"{now - self._height_stale_since:.0f}s - no confident full skeleton to "
-                    f"re-measure it yet (Advanced > Person height)",
-                    {"median": height_median, "lo": lo, "hi": hi}), out)
+                    f"{now - self._height_stale_since:.0f}s - "
+                    + (f"the height guard proposes {int(height_proposal)} px: Use it or Ignore on the band over "
+                       f"the picture" if height_proposal else
+                       "no height proposed yet (the height guard needs confident full skeletons; it never sets "
+                       "the height itself) - Advanced > Person height"),
+                    {"median": height_median, "lo": lo, "hi": hi,
+                     **({"proposal": int(height_proposal)} if height_proposal else {})}), out)
         else:
             self._height_stale_since = None
 
@@ -1526,7 +1532,11 @@ def health_alert_rows(mon: HealthMonitor, now: float) -> List[CheckResult]:
         out.append(CheckResult("over cap", "warn", f"more people than max_persons for {s:.0f} s - "
                                                    + MAX_DANCERS_HOW))
     s = held(mon._height_stale_since, mon.height_stale_s)
-    if s is not None:
+    prop = getattr(mon, "_height_proposal", None)       # #t-082: the guard proposes, the operator decides
+    if s is not None and prop:
+        out.append(CheckResult("height", "warn", f"the dancers' height looks stale - the band proposes {int(prop)} px: "
+                                                 "Use it or Ignore"))
+    elif s is not None:
         out.append(CheckResult("height", "warn", "the dancers' height looks stale - a dancer standing 10 s at "
                                                  "the far wall"))
     return out

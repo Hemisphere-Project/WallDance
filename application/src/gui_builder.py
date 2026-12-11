@@ -400,7 +400,7 @@ def build_top_bar(gui: Any):
                 with dpg.tooltip(autosave_txt):
                     dpg.add_text("Every change is saved to the project by itself, a few seconds after the last one;\n"
                                  "a successful Calibrate at once.  The way back: 1 Rig > Config version.\n"
-                                 "Not saved by themselves: the height guard's own height, and Use it until FPS\n"
+                                 "Not saved by themselves: Use it until FPS\n"
                                  "stayed out of the red for 10 s of RUN (Ctrl+S saves everything as it runs).")
 
                 dpg.add_spacer(width=scaled(12))
@@ -498,6 +498,7 @@ def build_video_panel(gui: Any):
         dpg.bind_item_theme("trt_banner_window", _trt_banner_theme)
         build_playback_banner(gui)
         build_support_band(gui)
+        build_height_proposal_band(gui)       # #t-082: the height guard proposes, the operator decides
         dpg.add_image(
             gui.frame_texture_tag,
             width=gui.video_width,
@@ -559,6 +560,46 @@ def build_support_band(gui: Any):
             dpg.add_theme_style(dpg.mvStyleVar_ChildBorderSize, 2)
             dpg.add_theme_style(dpg.mvStyleVar_FrameBorderSize, 2)
     dpg.bind_item_theme("support_band_window", _support_band_theme)
+
+
+HEIGHT_PROPOSAL_TITLE = "PERSON HEIGHT - PROPOSAL"
+HEIGHT_PROPOSAL_IGNORE_LABEL = "Ignore"
+
+
+def height_proposal_use_label(value: int) -> str:
+    return f"Use {int(value)} px"
+
+
+def height_proposal_text(old: int, value: int, implausible: bool = False, zone_h: int = 0,
+                         expire_s: float = 25.0) -> str:
+    """#t-082: the band's sentence -- what was measured, that nothing changed, and when it goes by itself."""
+    text = (f"Bodies of ~{int(value)} px seen. The person height stays {int(old)} px until you choose "
+            f"(goes away by itself {expire_s:.0f} s after the last body of that size).")
+    if implausible:
+        text += (f" Someone near the camera? {int(value)} px is more than a quarter of the zone"
+                 + (f" ({int(zone_h)} px high)." if zone_h else "."))
+    return text
+
+
+def build_height_proposal_band(gui: Any):
+    """#t-082: a blue band over the preview, hidden; gui.show_height_proposal shows the height guard's proposal there
+    (« Use N px » / « Ignore »), gui.clear_height_proposal takes it down.  Like the support band: no modal."""
+    with dpg.child_window(tag="height_proposal_window", autosize_x=True, height=scaled(64), border=True,
+                          no_scrollbar=True, show=False):
+        with dpg.group(horizontal=True):
+            dpg.add_text(HEIGHT_PROPOSAL_TITLE, tag="height_proposal_title", color=(255, 255, 255))
+        with dpg.group(horizontal=True):
+            dpg.add_button(label=height_proposal_use_label(0), tag="height_proposal_use_btn", width=scaled(96),
+                           height=scaled(30), callback=getattr(gui, "_on_height_proposal_use", None))
+            dpg.add_button(label=HEIGHT_PROPOSAL_IGNORE_LABEL, tag="height_proposal_ignore_btn", width=scaled(72),
+                           height=scaled(30), callback=getattr(gui, "_on_height_proposal_ignore", None))
+            dpg.add_text("", tag="height_proposal_text", color=(255, 255, 255),
+                         wrap=max(scaled(200), gui.video_width - scaled(190)))
+    with dpg.theme() as _height_proposal_theme:
+        with dpg.theme_component(dpg.mvAll):
+            dpg.add_theme_color(dpg.mvThemeCol_ChildBg, (30, 80, 160))
+            dpg.add_theme_color(dpg.mvThemeCol_Border, (255, 255, 255))
+    dpg.bind_item_theme("height_proposal_window", _height_proposal_theme)
 
 
 def build_bottom_bar(gui: Any):
@@ -1568,7 +1609,7 @@ def build_detection_section(gui: Any):
             )
             _add_slider_row("person_height_slider", 5, 20, 800, gui._on_person_height_change)
         with dpg.tooltip(height_slider):
-            dpg.add_text("Expected dancer height in pixels: the tracking gates scale\nfrom it.  The height guard re-measures it on the dancers\n(confident full skeletons) and follows them; a value set\nhere is kept until it clearly drops the dancers.")
+            dpg.add_text("Expected dancer height in pixels: the tracking gates scale\nfrom it.  The height guard re-measures it on the dancers\n(confident full skeletons) and, when the gate drops them,\nPROPOSES a new height on a band over the picture: it never\nchanges the height by itself.")
 
         dpg.add_spacer(height=scaled(6))
 

@@ -53,6 +53,7 @@ NOT_A_SETTING = frozenset({
     "PlaybackControl", "SelectSlot", "PlaySlotRecording", "StartRecordingSlot", "StopRecording",
     "ImportVideoToSlot", "RequestIssueReport", "SubmitIssue", "IssueDialogClosed", "ShowQr",
     "SetRemoteControl", "SupportMessage", "AckSupportMessage",
+    "IgnoreHeightProposal",          # #t-082 (« Use N px » is a setting change: it saves)
 })
 
 # The model and its input, as a project saves them: « Use it » changes them, held back until its FPS hold
