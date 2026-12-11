@@ -1,42 +1,46 @@
-"""Rope finder, offline research (walldance#t-087, step 1).
+"""Rope finder, offline research (walldance#t-087, step 1) -- v1.
 
 Each dancer hangs on her own rope. Under the IR the rope is a thin dark line
 (2-3 px, 10-18 % darker than the wall) from the roof edge to the dancer, and it
 stops at her. This script asks, with no operator input:
 
-  * can the ropes be found as lines on the raw frame?
-  * can each rope's anchor be found from the swing? (a rope pivots around its
-    anchor, so its lines over time all pass through one point, even when that
-    point is off-frame or in the dark part of the wall)
+  * where are the ropes' anchors? (a rope pivots around its anchor, so its
+    lines over time all pass through one point, even off-frame or in the dark)
+  * how many ropes leave each anchor, at which angle, frame by frame?
   * where does each rope end (= where its dancer is)?
 
-Per sampled frame:
-  1. dark-line response: black-hat (closing - image) with a small kernel;
-  2. each pixel judged against its own history over the window: minus its
-     temporal median (window frames, joints, stains do not move; a swinging
-     rope does), divided by its own noise (MAD), kept at z >= --z. A rope pixel
-     alone is weak (dip 2-3 x the noise); the line search adds up its length;
-  3. line segments by probabilistic Hough.
-Over the window:
-  4. anchors, one at a time: every remaining segment votes along its whole
-     infinite line on a canvas padded past the frame (anchors may be
-     off-frame); the peak is an anchor; the segments whose line passes within
-     --assign-px of it are its rope and leave the vote; repeat while the next
-     peak keeps --anchor-min of the first one;
-  5. the rope's end in a frame is its segment point farthest from the anchor.
-Check: each end against the nearest bright blob of that frame (the dancer's
-lit costume or tape); `blob_dist` in ends.csv, its median per rope in the
-summary. A rope that the static-median step took out (nobody moved for the
-whole window) is not seen by this version.
+ANCHORS (over the window, or --anchors / --anchors-from another run):
+  1. dark-line response: black-hat (closing - image) on a light blur;
+  2. each pixel judged against its own history (minus its temporal median,
+     divided by its MAD noise), kept at z >= --z: only what moves is left;
+  3. Hough segments; anchors one at a time as the point the remaining
+     segments' lines pass through, each anchor's segments leaving the vote.
+  A rope that never moves in the window gives no anchor: take the anchors
+  from another window of the same evening (the app would keep them).
 
-Outputs in --out: overlay.png (a mid-window frame, the ropes, anchors, the ends
-over time), overlay.mp4 (every sampled frame, half size), accum.png, ends.csv,
-summary.json. Frames are read in the recorded (raw, unrotated) orientation.
+ROPES, per frame and per anchor (v1 -- on the RAW response, no temporal
+median, so a rope that does not move stays):
+  4. polar image: the response sampled along rays from the anchor, every
+     --dtheta degrees over +-SPAN around the direction of the frame centre
+     (the roof edge, at ~90 degrees from the ropes, falls outside);
+  5. minus its local mean across neighbouring rays (+-BG degrees) at the same
+     distance: what is wide across rays (walls, windows, edges) goes, a line
+     through the anchor stays;
+  6. a rope from the anchor to an unknown end: for each ray, the best prefix
+     score  max_L  sum_{r<=L} D / (sigma sqrt(n));  its argmax L is the end;
+  7. peaks over the rays (z >= --zmin, one per --nms degrees, at least
+     --min-len px in frame, dark on --coverage of its length) = the ropes;
+  8. ropes followed over time by angle, per anchor (nearest within --gate deg).
+Check: each end against the nearest bright blob (the dancer's lit costume).
 
-Example (08/10 long duet, one minute from frame 5550, every 9th frame ~ 2 Hz):
-  application/.venv/bin/python tmp_analysis/ropes/rope_finder.py \
-      projects/jeudi0809_mur/recordings/slot_3_20261008_201808.avi \
-      --start 5550 --frames 1110 --step 9 --out tmp_analysis/t087/mur3_5550
+Outputs in --out: overlay.png, overlay.mp4 (half size), sino_A<k>.png (rays
+across, frames down: the ropes over time), ends.csv, summary.json.
+Frames are read in the recorded (raw, unrotated) orientation.
+
+Example (08/10 long duet, one minute from frame 5550; ropes every 3rd frame ~ 6 Hz):
+  application/.venv/bin/python tmp_analysis/ropes/rope_finder.py \\
+      projects/jeudi0809_mur/recordings/slot_3_20261008_201808.avi \\
+      --start 5550 --frames 1110 --out tmp_analysis/t087/mur3_5550
 """
 from __future__ import annotations
 
@@ -50,9 +54,11 @@ import cv2
 import numpy as np
 
 CONTAINER_FPS = 30.0  # the recorder writes 30 in the container whatever the real rate
-COLOURS = [(0, 0, 255), (0, 200, 0), (255, 80, 0), (0, 200, 255), (255, 0, 255), (255, 255, 0)]
+COLOURS = [(0, 0, 255), (0, 200, 0), (255, 80, 0), (0, 200, 255), (255, 0, 255), (255, 255, 0),
+           (128, 128, 255), (128, 255, 128)]
 
 
+# ---------------------------------------------------------------- frames
 def probe_size(path: str) -> tuple[int, int]:
     out = subprocess.run(
         ["ffprobe", "-v", "error", "-select_streams", "v:0",
@@ -85,22 +91,15 @@ def read_frames(path: str, start: int, frames: int, step: int):
 
 
 def line_response(gray: np.ndarray, ksize: int) -> np.ndarray:
-    """Darkness of thin dark structures narrower than `ksize`, in grey levels x8, as uint8.
-
-    A light blur first: it lowers the noise more than it lowers a 2-3 px rope.
-    """
+    """Darkness of thin dark structures narrower than `ksize`, in grey levels x8, as uint8."""
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksize, ksize))
     g = cv2.GaussianBlur(gray.astype(np.float32), (0, 0), 0.8)
     closed = cv2.morphologyEx(g, cv2.MORPH_CLOSE, k)
     return np.clip((closed - g) * 8.0, 0, 255).astype(np.uint8)
 
 
+# ---------------------------------------------------------------- anchors (moving lines)
 def zscore_stack(stack: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray]:
-    """Per-pixel temporal median and robust noise (MAD) of the response, both in x8 units.
-
-    The median takes out what does not move (window frames, joints, stains); the
-    noise lets one threshold hold in the lit pool and in the dim part alike.
-    """
     med = np.median(stack, axis=0).astype(np.float32)
     mad = np.median(np.abs(stack.astype(np.int16) - med.astype(np.int16)), axis=0).astype(np.float32)
     return med, np.maximum(1.4826 * mad, floor * 8.0)
@@ -135,7 +134,6 @@ def vote_lines(segs_all: list[np.ndarray], w: int, h: int, pad: int, scale: floa
 
 
 def line_dists(ax: float, ay: float, segs: np.ndarray) -> np.ndarray:
-    """Distance from (ax, ay) to each segment's infinite line."""
     if len(segs) == 0:
         return np.zeros(0, np.float32)
     x1, y1, x2, y2 = segs.T
@@ -144,16 +142,13 @@ def line_dists(ax: float, ay: float, segs: np.ndarray) -> np.ndarray:
     return np.abs(dy * (ax - x1) - dx * (ay - y1)) / n
 
 
-def find_anchors(segs_all: list[np.ndarray], w: int, h: int, a) -> tuple[list[dict], np.ndarray]:
+def find_anchors(segs_all: list[np.ndarray], w: int, h: int, a) -> list[dict]:
     """Anchors one at a time; each one's segments leave the vote before the next peak."""
     remaining = [np.ones(len(s), bool) for s in segs_all]
     anchors: list[dict] = []
-    first_acc = None
     peak0 = 0.0
     for _ in range(a.max_anchors):
         acc = vote_lines([s[m] for s, m in zip(segs_all, remaining)], w, h, a.pad, a.acc_scale)
-        if first_acc is None:
-            first_acc = acc
         sm = cv2.GaussianBlur(acc, (0, 0), 2.0)
         _, val, _, (px, py) = cv2.minMaxLoc(sm)
         if val <= 0 or (anchors and val < a.anchor_min * peak0):
@@ -168,7 +163,95 @@ def find_anchors(segs_all: list[np.ndarray], w: int, h: int, a) -> tuple[list[di
             m &= ~near
         anchors.append({"x": round(float(ax), 1), "y": round(float(ay), 1), "votes": round(float(val)),
                         "rel": round(float(val / peak0), 3), "frames_voting": taken})
-    return anchors, (first_acc if first_acc is not None else np.zeros((1, 1), np.float32))
+    return anchors
+
+
+# ---------------------------------------------------------------- ropes (polar search)
+class Polar:
+    """Rays from one anchor: flat pixel indices (theta x r) and their in-frame mask."""
+
+    def __init__(self, ax: float, ay: float, w: int, h: int, span: float, dtheta: float):
+        self.ax, self.ay = ax, ay
+        centre = np.degrees(np.arctan2(h / 2 - ay, w / 2 - ax))
+        self.theta = np.arange(centre - span, centre + span + 1e-9, dtheta)
+        rmax = int(np.hypot(w, h) + np.hypot(min(ax, 0) - max(ax - w, 0), min(ay, 0) - max(ay - h, 0))) + 2
+        r = np.arange(0, rmax, 1.0, dtype=np.float32)
+        t = np.radians(self.theta).astype(np.float32)
+        xi = np.rint(ax + np.cos(t)[:, None] * r[None, :]).astype(np.int32)
+        yi = np.rint(ay + np.sin(t)[:, None] * r[None, :]).astype(np.int32)
+        self.inside = (xi >= 0) & (xi < w) & (yi >= 0) & (yi < h)
+        self.flat = np.where(self.inside, yi * w + xi, 0)
+        self.n = np.cumsum(self.inside, axis=1).astype(np.float32)
+        self.insf = self.inside.astype(np.float32)
+
+    def score(self, resp_dil: np.ndarray, bg_rays: int, min_len: int):
+        """Per ray: best prefix z, its end distance r, and the dark coverage of that prefix."""
+        p = resp_dil.ravel()[self.flat].astype(np.float32) * self.insf
+        # mean of the in-frame neighbours across rays at the same distance (normalised box filter)
+        num = cv2.blur(p, (1, bg_rays), borderType=cv2.BORDER_REFLECT)
+        den = cv2.blur(self.insf, (1, bg_rays), borderType=cv2.BORDER_REFLECT)
+        d = (p - num / np.maximum(den, 1e-3)) * self.insf
+        vals = d[self.inside]
+        sigma = float(1.4826 * np.median(np.abs(vals - np.median(vals)))) if vals.size else 1.0
+        sigma = max(sigma, 1e-3)
+        cs = np.cumsum(d, axis=1)
+        z = cs / (sigma * np.sqrt(np.maximum(self.n, 1.0)))
+        z[self.n < min_len] = -np.inf
+        best = np.argmax(z, axis=1)
+        zbest = z[np.arange(len(best)), best]
+        pos = np.cumsum((d > 0) & self.inside, axis=1)
+        rows = np.arange(len(best))
+        cover = pos[rows, best] / np.maximum(self.n[rows, best], 1.0)
+        return zbest, best.astype(np.float32), cover
+
+    def point(self, theta_deg: float, r: float) -> tuple[float, float]:
+        t = np.radians(theta_deg)
+        return self.ax + np.cos(t) * r, self.ay + np.sin(t) * r
+
+
+def ray_peaks(z: np.ndarray, cover: np.ndarray, zmin: float, cov_min: float, nms: int) -> list[int]:
+    zz = np.where(np.isfinite(z) & (cover >= cov_min), z, -np.inf)
+    padded = np.pad(zz, nms, constant_values=-np.inf)
+    win = np.lib.stride_tricks.sliding_window_view(padded, 2 * nms + 1).max(axis=1)
+    return [int(i) for i in np.flatnonzero((zz >= zmin) & (zz == win))]
+
+
+class Tracks:
+    """Ropes of one anchor followed by angle.
+
+    Each track predicts its next angle from its last two (the swing); peaks and
+    tracks are paired greedily by predicted-angle distance within `gate`; a peak
+    left over starts a new track; a track unseen for `retire` samples ends.
+    """
+
+    def __init__(self, gate: float, retire: int):
+        self.gate, self.retire = gate, retire
+        self.tr: dict[int, dict] = {}  # id -> {theta, vel, miss}
+
+    def assign(self, thetas: list[float], next_id) -> list[int]:
+        pred = {t: d["theta"] + float(np.clip(d["vel"], -15.0, 15.0)) for t, d in self.tr.items()}
+        pairs = sorted((abs(pred[t] - th), j, t) for j, th in enumerate(thetas) for t in pred)
+        ids = [-1] * len(thetas)
+        used: set[int] = set()
+        for cost, j, t in pairs:
+            if cost > self.gate or ids[j] >= 0 or t in used:
+                continue
+            ids[j] = t
+            used.add(t)
+        for t in list(self.tr):
+            if t not in used:
+                self.tr[t]["miss"] += 1
+                self.tr[t]["vel"] = 0.0
+                if self.tr[t]["miss"] > self.retire:
+                    del self.tr[t]
+        for j, th in enumerate(thetas):
+            if ids[j] < 0:
+                ids[j] = next_id()
+                self.tr[ids[j]] = {"theta": th, "vel": 0.0, "miss": 0}
+            else:
+                d = self.tr[ids[j]]
+                d["vel"], d["theta"], d["miss"] = th - d["theta"], th, 0
+        return ids
 
 
 def bright_blobs(gray: np.ndarray, level: int, min_area: int) -> np.ndarray:
@@ -177,45 +260,38 @@ def bright_blobs(gray: np.ndarray, level: int, min_area: int) -> np.ndarray:
     return cents[keep].astype(np.float32) if keep else np.zeros((0, 2), np.float32)
 
 
-def rope_ends(segs: np.ndarray, anchors: list[dict], assign_px: float) -> dict[int, tuple]:
-    """Per rope k: (end_x, end_y, distance from anchor, n segments), segment to its nearest anchor."""
-    out: dict[int, tuple] = {}
-    if not anchors or len(segs) == 0:
-        return out
-    d = np.stack([line_dists(an["x"], an["y"], segs) for an in anchors])  # anchors x segs
-    best = d.argmin(axis=0)
-    for j, s in enumerate(segs):
-        k = int(best[j])
-        if d[k, j] > assign_px:
-            continue
-        ax, ay = anchors[k]["x"], anchors[k]["y"]
-        for ex, ey in ((s[0], s[1]), (s[2], s[3])):
-            dist = float(np.hypot(ex - ax, ey - ay))
-            prev = out.get(k)
-            if prev is None or dist > prev[2]:
-                out[k] = (float(ex), float(ey), dist, prev[3] if prev else 0)
-        ex, ey, dist, n = out[k]
-        out[k] = (ex, ey, dist, n + 1)
-    return out
-
-
+# ---------------------------------------------------------------- main
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video")
     ap.add_argument("--start", type=int, default=0, help="first frame index")
     ap.add_argument("--frames", type=int, default=1110, help="frames spanned (container frames)")
-    ap.add_argument("--step", type=int, default=9, help="keep every Nth frame")
+    ap.add_argument("--step", type=int, default=3, help="ropes: keep every Nth frame")
+    ap.add_argument("--anchor-step", type=int, default=9, help="anchors: keep every Nth frame")
     ap.add_argument("--ksize", type=int, default=7, help="black-hat kernel, wider than a rope")
-    ap.add_argument("--z", type=float, default=2.0, help="pixel kept when its darkening is z x its own noise")
-    ap.add_argument("--noise-floor", type=float, default=0.75, help="grey levels, the least noise assumed")
-    ap.add_argument("--votes", type=int, default=150, help="Hough votes for a line (pixels on it)")
-    ap.add_argument("--min-len", type=int, default=150)
+    # anchors
+    ap.add_argument("--anchors", help="'x,y;x,y' -- skip the anchor search")
+    ap.add_argument("--anchors-from", help="summary.json of another run of the same evening")
+    ap.add_argument("--z", type=float, default=2.0, help="anchors: pixel kept at z x its own noise")
+    ap.add_argument("--noise-floor", type=float, default=0.75, help="anchors: least noise, grey levels")
+    ap.add_argument("--votes", type=int, default=150, help="anchors: Hough votes for a line")
+    ap.add_argument("--hough-len", type=int, default=150, help="anchors: least segment length")
     ap.add_argument("--max-gap", type=int, default=25)
-    ap.add_argument("--pad", type=int, default=800, help="canvas padding for off-frame anchors")
+    ap.add_argument("--pad", type=int, default=800, help="anchors may be this far off-frame")
     ap.add_argument("--acc-scale", type=float, default=0.25)
     ap.add_argument("--max-anchors", type=int, default=6)
-    ap.add_argument("--anchor-min", type=float, default=0.25, help="next anchor's votes vs the first one")
+    ap.add_argument("--anchor-min", type=float, default=0.25, help="next anchor's votes vs the first")
     ap.add_argument("--assign-px", type=float, default=25.0, help="segment line to anchor, at most")
+    # ropes
+    ap.add_argument("--span", type=float, default=75.0, help="rays: +- degrees around the frame centre")
+    ap.add_argument("--dtheta", type=float, default=0.1, help="rays: degrees between two")
+    ap.add_argument("--bg", type=float, default=3.0, help="background: +- degrees across rays")
+    ap.add_argument("--zmin", type=float, default=40.0, help="a rope's least prefix z")
+    ap.add_argument("--coverage", type=float, default=0.62, help="a rope's least dark fraction")
+    ap.add_argument("--min-len", type=int, default=120, help="a rope's least in-frame length, px")
+    ap.add_argument("--nms", type=float, default=0.4, help="two ropes of one anchor: degrees apart")
+    ap.add_argument("--gate", type=float, default=12.0, help="tracking: degrees off the predicted angle")
+    ap.add_argument("--retire", type=int, default=12, help="tracking: samples unseen before a rope ends")
     ap.add_argument("--blob-level", type=int, default=200, help="bright blob check: grey level")
     ap.add_argument("--blob-area", type=int, default=15, help="bright blob check: least area, px")
     ap.add_argument("--no-video", action="store_true")
@@ -226,103 +302,150 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     w, h = probe_size(a.video)
 
-    idx, grays, resp = [], [], []
-    for i, g in read_frames(a.video, a.start, a.frames, a.step):
-        idx.append(i)
-        grays.append(g)
-        resp.append(line_response(g, a.ksize))
-    if not resp:
-        raise SystemExit("no frames read")
-    stack = np.stack(resp)
-    med, noise = zscore_stack(stack, a.noise_floor)
-
-    segs_all = []
-    for r in stack:
-        z = (r.astype(np.float32) - med) / noise
-        binary = (z >= a.z).astype(np.uint8) * 255
-        segs_all.append(segments(binary, a.votes, a.min_len, a.max_gap))
-
-    anchors, acc = find_anchors(segs_all, w, h, a)
-    # ropes numbered along the roof edge: by the anchor coordinate with the wider spread
+    # pass 1 -- anchors
+    if a.anchors:
+        anchors = [{"x": float(p.split(",")[0]), "y": float(p.split(",")[1]), "source": "given"}
+                   for p in a.anchors.split(";") if p.strip()]
+    elif a.anchors_from:
+        prev = json.loads(Path(a.anchors_from).read_text())
+        anchors = [{"x": an["x"], "y": an["y"], "source": a.anchors_from} for an in prev["anchors"]]
+    else:
+        stack = np.stack([line_response(g, a.ksize)
+                          for _, g in read_frames(a.video, a.start, a.frames, a.anchor_step)])
+        med, noise = zscore_stack(stack, a.noise_floor)
+        segs_all = []
+        for r in stack:
+            zimg = (r.astype(np.float32) - med) / noise
+            segs_all.append(segments((zimg >= a.z).astype(np.uint8) * 255, a.votes, a.hough_len, a.max_gap))
+        del stack, med, noise
+        anchors = find_anchors(segs_all, w, h, a)
+        for an in anchors:
+            an["source"] = "moving lines"
+    if not anchors:
+        raise SystemExit("no anchor found")
     if len(anchors) > 1:
         xs = [an["x"] for an in anchors]
         ys = [an["y"] for an in anchors]
         key = "y" if (max(ys) - min(ys)) >= (max(xs) - min(xs)) else "x"
         anchors.sort(key=lambda an: an[key])
 
-    rows = []
-    per_frame: list[dict[int, tuple]] = []
-    for i, g, segs in zip(idx, grays, segs_all):
-        ends = rope_ends(segs, anchors, a.assign_px)
-        per_frame.append(ends)
+    # pass 2 -- ropes, frame by frame (streamed)
+    polars = [Polar(an["x"], an["y"], w, h, a.span, a.dtheta) for an in anchors]
+    bg_rays = max(3, int(round(2 * a.bg / a.dtheta)) | 1)
+    nms = max(1, int(round(a.nms / a.dtheta)))
+    tracks = [Tracks(a.gate, a.retire) for _ in anchors]
+    counter = [0]
+
+    def next_id() -> int:
+        counter[0] += 1
+        return counter[0]
+
+    pad = 200
+
+    def colour(tid: int) -> tuple:
+        return COLOURS[(tid - 1) % len(COLOURS)]
+
+    def draw(gray: np.ndarray, here: list[tuple], trail_rows: list[dict] | None) -> np.ndarray:
+        canvas = np.zeros((h + 2 * pad, w + 2 * pad, 3), np.uint8)
+        canvas[pad:pad + h, pad:pad + w] = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+        for r in trail_rows or []:
+            cv2.circle(canvas, (int(r["end_x"]) + pad, int(r["end_y"]) + pad), 2, colour(r["rope"]), -1)
+        for k, tid, ex, ey in here:
+            an = anchors[k]
+            cv2.line(canvas, (int(an["x"]) + pad, int(an["y"]) + pad), (int(ex) + pad, int(ey) + pad),
+                     colour(tid), 2, cv2.LINE_AA)
+            cv2.circle(canvas, (int(ex) + pad, int(ey) + pad), 9, colour(tid), 2)
+            cv2.putText(canvas, str(tid), (int(ex) + pad + 12, int(ey) + pad + 8), cv2.FONT_HERSHEY_SIMPLEX,
+                        1.0, colour(tid), 2)
+        for k, an in enumerate(anchors):
+            p = (int(np.clip(an["x"] + pad, 5, w + 2 * pad - 5)), int(np.clip(an["y"] + pad, 5, h + 2 * pad - 5)))
+            cv2.drawMarker(canvas, p, (255, 255, 255), cv2.MARKER_CROSS, 40, 2)
+            cv2.putText(canvas, f"A{k + 1}", (p[0] - 50, p[1] - 12), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
+                        (255, 255, 255), 2)
+        return canvas
+
+    vsize = ((w + 2 * pad) // 2, (h + 2 * pad) // 2)
+    vw = None if a.no_video else cv2.VideoWriter(str(out / "overlay.mp4"), cv2.VideoWriter_fourcc(*"mp4v"),
+                                                 12.0, vsize)
+    expected = (a.frames + a.step - 1) // a.step
+    rope_of: dict[int, int] = {}
+    sino: list[list[np.ndarray]] = [[] for _ in polars]
+    rows: list[dict] = []
+    counts: list[int] = []
+    mid_gray, mid_here = None, []
+    dil = np.ones((3, 3), np.uint8)
+    idx: list[int] = []
+    for fi, (i, g) in enumerate(read_frames(a.video, a.start, a.frames, a.step)):
+        idx.append(i)
+        rd = cv2.dilate(line_response(g, a.ksize), dil)
         blobs = bright_blobs(g, a.blob_level, a.blob_area)
-        for k, (ex, ey, dist, n) in sorted(ends.items()):
-            bd = float(np.hypot(blobs[:, 0] - ex, blobs[:, 1] - ey).min()) if len(blobs) else float("nan")
-            ang = float(np.degrees(np.arctan2(ey - anchors[k]["y"], ex - anchors[k]["x"])))
-            rows.append({"frame": i, "rope": k + 1, "end_x": round(ex, 1), "end_y": round(ey, 1),
-                         "length": round(dist, 1), "angle_deg": round(ang, 2), "segments": n,
-                         "blob_dist": round(bd, 1)})
+        here = []
+        for k, pol in enumerate(polars):
+            z, end_r, cover = pol.score(rd, bg_rays, a.min_len)
+            sino[k].append(np.where(np.isfinite(z), z, 0.0).astype(np.float32))
+            peaks = ray_peaks(z, cover, a.zmin, a.coverage, nms)
+            ids = tracks[k].assign([float(pol.theta[j]) for j in peaks], next_id)
+            for j, tid in zip(peaks, ids):
+                rope_of[tid] = k
+                ex, ey = pol.point(float(pol.theta[j]), float(end_r[j]))
+                bd = float(np.hypot(blobs[:, 0] - ex, blobs[:, 1] - ey).min()) if len(blobs) else float("nan")
+                rows.append({"frame": i, "anchor": k + 1, "rope": tid, "theta": round(float(pol.theta[j]), 2),
+                             "z": round(float(z[j]), 1), "cover": round(float(cover[j]), 2),
+                             "end_r": round(float(end_r[j]), 1), "end_x": round(ex, 1), "end_y": round(ey, 1),
+                             "blob_dist": round(bd, 1)})
+                here.append((k, tid, ex, ey))
+        counts.append(len(here))
+        last_g, last_here = g, here
+        if fi == expected // 2:
+            mid_gray, mid_here = g.copy(), here
+        if vw is not None:
+            img = draw(g, here, None)
+            cv2.putText(img, f"frame {i}", (pad, pad - 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
+            vw.write(cv2.resize(img, vsize, interpolation=cv2.INTER_AREA))
+    if vw is not None:
+        vw.release()
+    n_frames = len(idx)
+    if not idx:
+        raise SystemExit("no frames read")
+    if mid_gray is None:  # the take ended before the middle of the asked window
+        mid_gray, mid_here = last_g.copy(), last_here
 
     with open(out / "ends.csv", "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["frame"])
         wr.writeheader()
         wr.writerows(rows)
 
-    n_frames = len(idx)
-    seg_counts = [len(s) for s in segs_all]
+    ropes_per_frame = np.bincount(counts, minlength=1)
     per_rope = []
-    for k, an in enumerate(anchors):
-        mine = [r for r in rows if r["rope"] == k + 1]
+    for tid in sorted(rope_of):
+        mine = [r for r in rows if r["rope"] == tid]
         bd = np.array([r["blob_dist"] for r in mine], float)
         bd = bd[~np.isnan(bd)]
-        per_rope.append(dict(an, rope=k + 1, frames_with_end=len(mine),
-                             frac_frames=round(len(mine) / n_frames, 3),
-                             blob_dist_median=round(float(np.median(bd)), 1) if len(bd) else None,
-                             end_within_40px_of_blob=round(float((bd <= 40).mean()), 3) if len(bd) else None))
+        per_rope.append({"rope": tid, "anchor": rope_of[tid] + 1, "frames": len(mine),
+                         "frac_frames": round(len(mine) / n_frames, 3),
+                         "first_frame": mine[0]["frame"], "last_frame": mine[-1]["frame"],
+                         "theta_range": [min(r["theta"] for r in mine), max(r["theta"] for r in mine)],
+                         "z_median": round(float(np.median([r["z"] for r in mine])), 1),
+                         "blob_dist_median": round(float(np.median(bd)), 1) if len(bd) else None,
+                         "end_within_40px_of_blob": round(float((bd <= 40).mean()), 3) if len(bd) else None})
     summary = {
         "video": a.video, "size": [w, h], "frames_read": n_frames, "first": idx[0], "last": idx[-1],
         "params": {k: v for k, v in vars(a).items() if k not in ("video", "out")},
-        "segments_per_frame": {"mean": round(float(np.mean(seg_counts)), 2), "max": int(np.max(seg_counts)),
-                               "zero_frames": int(sum(c == 0 for c in seg_counts))},
+        "anchors": anchors,
+        "ropes_per_frame": {str(n): int(c) for n, c in enumerate(ropes_per_frame)},
         "ropes": per_rope,
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
 
-    accv = acc / (acc.max() or 1.0)
-    cv2.imwrite(str(out / "accum.png"), (np.sqrt(accv) * 255).astype(np.uint8))
-
-    pad = 200
-
-    def draw(gray: np.ndarray, ends: dict[int, tuple], trail: bool) -> np.ndarray:
-        canvas = np.zeros((h + 2 * pad, w + 2 * pad, 3), np.uint8)
-        canvas[pad:pad + h, pad:pad + w] = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
-        if trail:
-            for r in rows:
-                c = COLOURS[(r["rope"] - 1) % 6]
-                cv2.circle(canvas, (int(r["end_x"]) + pad, int(r["end_y"]) + pad), 3, c, -1)
-        for k, (ex, ey, _, _) in ends.items():
-            an = anchors[k]
-            cv2.line(canvas, (int(an["x"]) + pad, int(an["y"]) + pad), (int(ex) + pad, int(ey) + pad),
-                     COLOURS[k % 6], 2, cv2.LINE_AA)
-            cv2.circle(canvas, (int(ex) + pad, int(ey) + pad), 9, COLOURS[k % 6], 2)
-        for k, an in enumerate(anchors):
-            p = (int(np.clip(an["x"] + pad, 5, w + 2 * pad - 5)), int(np.clip(an["y"] + pad, 5, h + 2 * pad - 5)))
-            cv2.drawMarker(canvas, p, COLOURS[k % 6], cv2.MARKER_CROSS, 40, 3)
-            cv2.putText(canvas, f"rope {k + 1}", (p[0] + 12, p[1] - 12), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
-                        COLOURS[k % 6], 2)
-        return canvas
-
-    mid = n_frames // 2
-    cv2.imwrite(str(out / "overlay.png"), draw(grays[mid], per_frame[mid], trail=True))
-    if not a.no_video:
-        size = ((w + 2 * pad) // 2, (h + 2 * pad) // 2)
-        vw = cv2.VideoWriter(str(out / "overlay.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 8.0, size)
-        for i, g, ends in zip(idx, grays, per_frame):
-            img = draw(g, ends, trail=False)
-            cv2.putText(img, f"frame {i}", (pad, pad - 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
-            vw.write(cv2.resize(img, size, interpolation=cv2.INTER_AREA))
-        vw.release()
-    print(json.dumps({k: summary[k] for k in ("frames_read", "segments_per_frame", "ropes")}, indent=1))
+    for k, rows_k in enumerate(sino):
+        sk = np.stack(rows_k)
+        img = (np.clip(sk / 40.0, 0, 1) * 255).astype(np.uint8)
+        reps = max(1, 300 // max(1, sk.shape[0]))
+        cv2.imwrite(str(out / f"sino_A{k + 1}.png"), np.repeat(img, reps, axis=0))
+    cv2.imwrite(str(out / "overlay.png"), draw(mid_gray, mid_here, rows))
+    print(json.dumps({k: summary[k] for k in ("frames_read", "anchors", "ropes_per_frame")}, indent=1))
+    for r in per_rope:
+        print(r)
 
 
 if __name__ == "__main__":
