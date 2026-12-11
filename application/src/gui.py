@@ -1226,6 +1226,42 @@ class WallDanceGUI:
             return
         self.callbacks['on_support_ack'](msg_id, time.time())
 
+    # --- #t-082: the height guard's proposal band (gui_builder.build_height_proposal_band) -----------------------
+    def show_height_proposal(self, old: int, value: int, implausible: bool = False, zone_h: int = 0):
+        from core.config import HEIGHT_PROPOSAL_EXPIRE_S
+        from gui_builder import height_proposal_text, height_proposal_use_label
+        if not dpg.does_item_exist("height_proposal_window"):
+            return
+        if getattr(self, "_height_proposal_value", None) is None:
+            self._height_proposal_shown_t = time.monotonic()    # a new band: the double-click guard starts
+        self._height_proposal_value = int(value)
+        dpg.configure_item("height_proposal_use_btn", label=height_proposal_use_label(value))
+        dpg.set_value("height_proposal_text", height_proposal_text(old, value, implausible, zone_h,
+                                                                   HEIGHT_PROPOSAL_EXPIRE_S))
+        dpg.configure_item("height_proposal_window", show=True)
+
+    def clear_height_proposal(self):
+        self._height_proposal_value = None
+        if dpg.does_item_exist("height_proposal_window"):
+            dpg.configure_item("height_proposal_window", show=False)
+
+    def _height_proposal_clickable(self) -> bool:
+        if getattr(self, "_height_proposal_value", None) is None:
+            return False
+        # a click within SUPPORT_ACK_GUARD_S of the band coming on screen: a double click meant for the preview
+        return time.monotonic() - getattr(self, "_height_proposal_shown_t", 0.0) >= SUPPORT_ACK_GUARD_S
+
+    def _on_height_proposal_use(self, sender=None, app_data=None):
+        if self._height_proposal_clickable() and 'on_height_proposal_use' in self.callbacks:
+            value = int(self._height_proposal_value)
+            self.clear_height_proposal()
+            self.callbacks['on_height_proposal_use'](value)
+
+    def _on_height_proposal_ignore(self, sender=None, app_data=None):
+        if self._height_proposal_clickable() and 'on_height_proposal_ignore' in self.callbacks:
+            self.clear_height_proposal()
+            self.callbacks['on_height_proposal_ignore']()
+
     def _on_rig_field(self, sender, value, user_data=None):
         if 'on_rig_field' in self.callbacks and user_data:
             self.callbacks['on_rig_field'](user_data, value)

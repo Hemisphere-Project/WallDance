@@ -18,6 +18,8 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+from core.auto_height import in_size_band
+
 from core.config import (
     CV2_NUM_THREADS,
     BG_SUBTRACT_ENABLED,
@@ -47,7 +49,7 @@ from core.config import (
     BELT_STATIC_EVERY_N, BELT_STATIC_ALPHA, BELT_STATIC_ON,
     FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
     HEIGHT_GUARD_OUTSIDE, HEIGHT_GUARD_FOLLOW_S, HEIGHT_GUARD_FOLLOW_MIN_SECONDS, HEIGHT_GUARD_FOLLOW_RATIO,
-    HEIGHT_GUARD_FOLLOW_KPT_CONF,
+    HEIGHT_GUARD_FOLLOW_KPT_CONF, HEIGHT_PROPOSAL_BAND, HEIGHT_PROPOSAL_EXPIRE_S, HEIGHT_PROPOSAL_MUTE_S,
     IDENTITY_SLOTS_USE_IR_BELT,
     OSC_SEND_STATE,
     CAMERA_STALL_HOLD, CAMERA_STALL_PERIODS, CAMERA_STALL_MAX_S,
@@ -561,10 +563,15 @@ class FrameProcessor:
         self._auto_height = None            # core.auto_height.AutoHeight when settings.auto_height
         self._height_guard = None           # core.auto_height.AutoHeight on raw detections (height guard)
         self.height_guard_event: Optional[Tuple[int, int]] = None   # (old, new) px, popped by the main loop
-        self._height_owned_px: Optional[int] = None   # the height the guard set last (it then follows)
-        # #t-080: the height someone else set before the guard's (the operator, a load, the dancer step): what an
-        # automatic save keeps while the guard owns the live one (app._autosave_flat); None: no guard height held
+        # #t-082: the height the operator took from the guard's proposal last (the follow may then propose again)
+        self._height_owned_px: Optional[int] = None
+        # #t-080: the height someone else set before the guard's (app._autosave_flat holds it back); since #t-082
+        # the guard sets no height by itself, so nothing sets this any more: an accepted proposal is the operator's
         self.height_before_guard_px: Optional[int] = None
+        # #t-082: what the guard would adopt, offered on screen (core.auto_height.HeightProposal), and the size
+        # bands « Ignore » muted: [(px, until hold-clock s)]
+        self.height_proposal = None
+        self._height_mutes: List[Tuple[int, float]] = []
         self._height_follow = None          # AutoHeight over HEIGHT_GUARD_FOLLOW_S while the guard owns it
         # The dancers' measured height (median px of the confident full skeletons over >= 2 s, samples,
         # wall time) and the original -> YOLO-input scale: the readiness "dancer size" row (D29)
@@ -2047,11 +2054,12 @@ class FrameProcessor:
         detections (original px, before the size gate), over the last 10 s.  When the size gate around
         ``person_height_px`` rejects >= HEIGHT_GUARD_OUTSIDE of them and they agree on a height (spread
         <= HEIGHT_GUARD_MAX_SPREAD), the configured height is wrong for the people actually seen: their
-        median is adopted (used from the next frame).  A minority outside the gate (somebody near the
-        camera) is what the gate is for; a spread-out population (people walking toward the lens) has
-        no single height to adopt.  Once the guard has set the height it follows the dancers over a
-        longer window (HEIGHT_GUARD_FOLLOW_*): the first population it saw may be a walk-in close to
-        the camera, not the wall."""
+        median is PROPOSED to the operator (#t-082: never applied by the guard itself -- 8/12 it adopted a
+        736 px set-up walk-in over the 63-81 px facade dancers).  A minority outside the gate (somebody near
+        the camera) is what the gate is for; a spread-out population (people walking toward the lens) has
+        no single height to propose.  Once the operator took a proposal the guard follows the dancers over
+        a longer window (HEIGHT_GUARD_FOLLOW_*) and proposes again when they leave that height: the first
+        population it saw may be a walk-in close to the camera, not the wall."""
         if self._height_guard is None:
             from core.auto_height import AutoHeight
             self._height_guard = AutoHeight(min_samples=HEIGHT_GUARD_MIN_SAMPLES)
@@ -2070,7 +2078,17 @@ class FrameProcessor:
         if self._height_owned_px is not None and int(ph) != self._height_owned_px:
             self._height_owned_px = None              # set by someone else (config, slider): theirs now
         if not self.settings.height_guard or self.settings.auto_height:
+            if self.height_proposal is not None:
+                self._end_height_proposal("withdrawn")
             return
+        p = self.height_proposal
+        if p is not None:                             # #t-082: its evidence -- a full skeleton of its size
+            for d in dets:
+                h = self._height_follow._sample(d)
+                if h is not None and in_size_band(h, p.value, HEIGHT_PROPOSAL_BAND):
+                    p.seen_t = t
+                    break
+            self.tick_height_proposal(t)
         lo = ph * float(self.settings.person_height_min_ratio)
         hi = ph * float(self.settings.person_height_max_ratio)
         hw, seconds = self._height_follow.per_second()     # each second with a skeleton weighs 1
@@ -2081,14 +2099,14 @@ class FrameProcessor:
             if spread <= HEIGHT_GUARD_MAX_SPREAD:
                 if self._height_owned_px is not None:
                     if not ph / HEIGHT_GUARD_FOLLOW_RATIO <= med <= ph * HEIGHT_GUARD_FOLLOW_RATIO:
-                        self._adopt_person_height(
+                        self._propose_person_height(
                             ph, med, f"the dancers measure {med:.0f} px over {seconds} s of confident full "
                                      f"skeletons in the last {HEIGHT_GUARD_FOLLOW_S:.0f} s")
                         return
                 else:
                     outside = sum(w for h, w in hw if not lo <= h <= hi) / float(seconds)
                     if outside >= HEIGHT_GUARD_OUTSIDE:
-                        self._adopt_person_height(
+                        self._propose_person_height(
                             ph, med, f"{outside:.0%} of {seconds} s of confident full skeletons (median "
                                      f"{med:.0f} px) fall outside the size gate {lo:.0f}-{hi:.0f} px")
                         return
@@ -2099,19 +2117,78 @@ class FrameProcessor:
         med = hs[len(hs) // 2]
         spread = (hs[(3 * len(hs)) // 4] - hs[len(hs) // 4]) / max(med, 1.0)
         if outside >= HEIGHT_GUARD_OUTSIDE and spread <= HEIGHT_GUARD_MAX_SPREAD:
-            self._adopt_person_height(
+            self._propose_person_height(
                 ph, med, f"{outside:.0%} of the confident full skeletons ({len(hs)}, median {med:.0f} px) "
                          f"fall outside the size gate {lo:.0f}-{hi:.0f} px")
 
-    def _adopt_person_height(self, old: float, med: float, why: str) -> None:
+    # ------------------------------------------------------------------ #t-082: the guard proposes, never applies
+    def _propose_person_height(self, old: float, med: float, why: str) -> None:
+        """What the guard used to adopt, offered instead (``height_proposal``): the same size keeps one proposal
+        alive (its value follows the median), a size « Ignore » muted raises nothing, another size replaces it.
+        ``person_height_px`` is not touched."""
         new = max(1, int(round(med)))
-        print(f"[HeightGuard] person height {old:.0f} -> {new} px: {why}")
-        if (getattr(self, "height_before_guard_px", None) is None or self._height_owned_px is None
-                or int(old) != self._height_owned_px):
-            self.height_before_guard_px = int(old)   # #t-080: not the guard's own: the last one someone set
-        self.height_guard_event = (int(old), new)
+        t = self._hold_now()
+        p = self.height_proposal
+        if p is not None and in_size_band(new, p.value, HEIGHT_PROPOSAL_BAND):
+            p.value, p.why = new, why                 # its evidence (seen_t) is the frames', not the windows'
+            return
+        self._height_mutes = [(px, until) for px, until in self._height_mutes if until > t]
+        if any(in_size_band(new, px, HEIGHT_PROPOSAL_BAND) for px, _until in self._height_mutes):
+            return
+        # fresh evidence only: the follow's 60 s window outlives an expired proposal of the same size
+        seen = [ts for ts, h in getattr(self._height_follow, "_samples", ()) if in_size_band(h, new, HEIGHT_PROPOSAL_BAND)]
+        if not seen or t - max(seen) > HEIGHT_PROPOSAL_EXPIRE_S:
+            return
+        if p is not None:
+            self._end_height_proposal("replaced")
+        from core.auto_height import HeightProposal
+        self.height_proposal = HeightProposal(old=int(old), value=new, why=why, since=t, seen_t=max(seen))
+        print(f"[HeightGuard] proposes person height {old:.0f} -> {new} px (not applied, the operator's call): {why}")
+
+    def _end_height_proposal(self, outcome: str):
+        p = self.height_proposal
+        if p is None:
+            return None
+        p.outcome = outcome
+        self.height_proposal = None
+        print(f"[HeightGuard] proposal {p.value} px {outcome}; person height {self.settings.person_height_px} px")
+        return p
+
+    def tick_height_proposal(self, t: Optional[float] = None):
+        """The proposal goes by itself (returned, ``outcome`` set) once no full skeleton of its size was seen for
+        HEIGHT_PROPOSAL_EXPIRE_S, or when the height it was measured against was changed another way.  Called by
+        the guard on every frame and by the main loop once a second (STANDBY runs no detector)."""
+        p = self.height_proposal
+        if p is None:
+            return None
+        if int(self.settings.person_height_px) != int(p.old):
+            return self._end_height_proposal("withdrawn")
+        t = self._hold_now() if t is None else t
+        if t - p.seen_t > HEIGHT_PROPOSAL_EXPIRE_S:
+            return self._end_height_proposal("expired")
+        return None
+
+    def ignore_height_proposal(self):
+        """« Ignore »: the proposal goes and its size band stays quiet for HEIGHT_PROPOSAL_MUTE_S."""
+        p = self._end_height_proposal("ignored")
+        if p is not None:
+            self._height_mutes.append((int(p.value), self._hold_now() + HEIGHT_PROPOSAL_MUTE_S))
+        return p
+
+    def use_height_proposal(self, px: int):
+        """« Use N px »: the operator takes the proposal on screen (``px``: the value its button showed; None when
+        no proposal of that size stands -- it went a moment before the press).  His change: the autosave keeps it;
+        the guard follows it from now on (its follow proposes again if the dancers leave that height)."""
+        p = self.height_proposal
+        if p is None or not in_size_band(int(px), p.value, HEIGHT_PROPOSAL_BAND):
+            return None
+        p = self._end_height_proposal("used")
+        new = max(1, int(px))
+        p.value = new
+        self.height_before_guard_px = None
         self.settings.person_height_px = new
         self._height_owned_px = new
+        return p
 
     def _fg_protect(self, cands, t: float):
         """Boxes (original px) the plate update must not absorb: slots measured live or by a

@@ -524,6 +524,21 @@ HEIGHT_GUARD_FOLLOW_KPT_CONF = 0.3     # head / ankle keypoint confidence of a f
                                        # night take s2c the still dancer at the back wall gives NO head + ankle
                                        # >= 0.5 for 140 s, ~1 s in 4 at 0.4, every second at 0.3 (median
                                        # 127-128 px = its box height); the first adoption keeps 0.5
+# The guard proposes, it never applies (walldance#t-082, Thomas 11/12).  8/12 17:35:54: somebody standing close to
+# the camera during set-up (736 px) made the dense rule above adopt 736 over the deliberate 150 px of the ~63-81 px
+# facade dancers; at 736 the size gate (0.3-2.5 x: 221-1840 px) dropped them, and the project was saved twice so.
+# Now whatever the rules above would adopt (the first rule, the follow) is a PROPOSAL: a band over the picture
+# (« Use N px » / « Ignore ») and a HeightProposal event; person_height_px stays as set.  It goes by itself once no
+# confident full skeleton of its size (within HEIGHT_PROPOSAL_BAND x either way, head + ankle >= the follow's
+# keypoint threshold) was seen for HEIGHT_PROPOSAL_EXPIRE_S -- nothing changed -- or when the height is set another
+# way.  « Ignore » puts it away and mutes that size band for HEIGHT_PROPOSAL_MUTE_S.  « Use » is the operator's
+# change: the autosave saves it, and the follow may then propose again on the dancers.  A size above
+# HEIGHT_PROPOSAL_IMPLAUSIBLE of the zone's height (the ROI, else the frame) is worded « someone near the camera? »:
+# a hint on the band, not a rule.
+HEIGHT_PROPOSAL_EXPIRE_S = 25.0
+HEIGHT_PROPOSAL_MUTE_S = 300.0
+HEIGHT_PROPOSAL_BAND = 1.5
+HEIGHT_PROPOSAL_IMPLAUSIBLE = 0.25
 # Empty-wall YOLO check (core/empty_wall.py, D29): Calibrate ends by stepping the enhancement down
 # (gamma, then CLAHE) until YOLO finds no person on the empty wall.
 EMPTY_WALL_CHECK = True

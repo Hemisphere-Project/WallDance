@@ -67,6 +67,7 @@ POLICY: Dict[str, str] = {
     "CheckReadiness": SAFE, "SetRigSheet": SAFE, "ToggleOverlay": SAFE,
     "CancelSettingsSwipe": SAFE,       # P5: stopping a swipe only gives the GPU back
     "DismissSwipeNotice": SAFE,        # P5: dismisses advice / acknowledges a failed Apply, changes nothing live
+    "IgnoreHeightProposal": SAFE,      # #t-082: puts the height guard's proposal away, changes nothing live
     "SetPreviewScale": SAFE, "TogglePreviewCap": SAFE,
     # control: changes what the show does -- free in STANDBY, gated in RUN
     "SetState": CONTROL, "StartRecordingSlot": CONTROL, "StopRecording": CONTROL,
@@ -80,7 +81,7 @@ POLICY: Dict[str, str] = {
     "SetStaticGhostGuard": CONTROL, "SetStaticRelease": CONTROL, "SetSlotFilterInput": CONTROL,
     "SetIntermittentConfirm": CONTROL, "SetTrackingMode": CONTROL, "SetSmartHold": CONTROL,
     "CapturePlate": CONTROL, "SetForeground": CONTROL,
-    "SetPersonHeight": CONTROL, "SetTrackerMaxAge": CONTROL, "SetMog2Scale": CONTROL,
+    "SetPersonHeight": CONTROL, "UseHeightProposal": CONTROL, "SetTrackerMaxAge": CONTROL, "SetMog2Scale": CONTROL,
     "ResetTracker": CONTROL, "ToggleEnhance": CONTROL, "ToggleEnhanceLite": CONTROL,
     "ToggleEnhanceForce": CONTROL, "ToggleGreyscale": CONTROL,
     "SetEnhanceParam": CONTROL, "BgCapture": CONTROL, "BgClear": CONTROL,
