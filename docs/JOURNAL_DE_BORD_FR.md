@@ -25,6 +25,46 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
+## Séance du 11 décembre 2026 — les prises du 8 décembre, la sauvegarde seule, les réglages du 12/12 <!-- src: hub log 2026-12-11 ; hub log 2026-12-08 ; commit walldance: the project saves itself after a change, and after a Calibrate ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+
+En bref : les prises du 8 décembre, rejouées, donnent le bon nombre de points environ 95 % du temps. La version du 12/12 sauvegarde seule chaque réglage et suit par défaut la bande réfléchissante du costume. <!-- src: hub log 2026-12-11 ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+
+### Où on en était
+
+- Le 8 décembre, Nico a monté la soirée seul, comme un nouveau lieu, sur la copie de test du portable. Deux danseuses ont été enregistrées. <!-- src: hub log 2026-12-08 -->
+- Un calibrage du soir est resté non sauvegardé jusqu'à une sauvegarde faite à distance. <!-- src: hub log 2026-12-08 -->
+- L'assistance à distance a attendu que Nico coche `Allow remote control during RUN` avant de pouvoir agir en jeu. <!-- src: hub log 2026-12-08 -->
+
+### Ce qu'on a observé
+
+- **Le nombre de points** : juste environ 95 % du temps, sur l'ensemble des prises avec danseuses. <!-- src: hub log 2026-12-11 -->
+- **La caméra** : 20 images par seconde, aucun gel. <!-- src: hub log 2026-12-08 ; hub log 2026-12-11 -->
+- **La bande réfléchissante du costume** porte 50 à 90 % des points. Un projet créé par `New` partait pourtant avec `Markers` décoché. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **Deux danseuses proches**, à environ 25 px l'une de l'autre, se fondent en un seul point, jusqu'à 20 s. <!-- src: hub log 2026-12-11 -->
+- **Un point maintenu** arrivait à TouchDesigner comme un point vu : 60 % des points en trop des prises 6 et 8. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **Le point tremble** encore un peu, surtout quand il passe du corps, vu par le détecteur, à la bande réfléchissante. <!-- src: hub log 2026-12-11 -->
+
+### Ce qu'on a fait
+
+- **La sauvegarde seule** : chaque réglage est sauvegardé 3 s après le dernier changement, au plus 30 s après le premier. En haut, à côté de la disquette : `saved …`, `saving...` ou `NOT saved` en rouge. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Un calibrage à vide réussi se sauvegarde seul** : la carte dit `Saved to project.`, puis `Close`. Le bouton `Keep this session only` disparaît ; le retour en arrière passe par `Config version`. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Attendent une confirmation** : `Use it`, sauvegardé après 10 s de `RUN` avec `FPS:` hors du rouge ; la taille des danseurs que WallDance change seul. `Ctrl+S` sauvegarde tout. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Par défaut** : `Markers` coché ; l'état de chaque point envoyé sur une nouvelle adresse OSC, `/walldance/dancer/state` ; `Allow remote control during RUN` coché au lancement. Les messages OSC existants ne changent pas. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **`Stability` à 1.25** dans le projet du spectacle. Mesuré sur les prises du 8 décembre : le tremblement fin divisé par deux, pour environ 15 ms de retard. <!-- src: hub log 2026-12-11 -->
+- La check-list du 12/12, la fiche, le guide et la page des messages décrivent cette version. <!-- src: hub log 2026-12-11 -->
+
+### Ce que ça apporte
+
+- Une relance ne perd plus un calibrage ni un réglage oublié.
+- TouchDesigner peut distinguer un point maintenu d'un point vu, et l'estomper.
+- L'assistance à distance peut agir en jeu sans attendre une case cochée ; Nico peut la décocher.
+
+### Limites et ce qui reste
+
+- Deux danseuses très proches peuvent encore se fondre en un seul point.
+- Au-dessus de 2, `Stability` fait traîner le point derrière les gestes rapides. <!-- src: hub log 2026-12-11 -->
+- Un projet sauvegardé avec `Markers` décoché le garde décoché : la case se vérifie chaque soir.
+
 ## Séance des 7 et 8 décembre 2026 — la répétition, les gels de la caméra, la check-list du 12/12 <!-- src: hub log 2026-12-08 ; hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
 
 En bref : la répétition du 7 décembre montre que les gels venaient du lien de la caméra, et que la bande réfléchissante du costume est le signal le plus fort de l'image. Le lendemain, la limite de débit corrige les gels ; les vidéos de la répétition, rejouées, fixent les réglages du 12/12. <!-- src: hub log 2026-12-08 -->

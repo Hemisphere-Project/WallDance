@@ -33,7 +33,7 @@ LABELS = {
     # fields, sliders, lists, panels the régisseur sets
     "Max dancers", "Markers", "Region of Interest", "Exclusion Mask", "Drops <-> Ghosts", "Hold (s)", "Stability",
     "Detection", "Gap bridging", "Dancer IDs", "IR belt", "Enhancement", "OSC", "Input", "Model", "Rig sheet",
-    "Target Address", "Project:", "Config version",
+    "Target Address", "Project:", "Config version", "Send /dancer/state",
     "Auto:", "Auto: off", "Auto: suggest", "Auto: switch",
     # keys
     "Ctrl+S", "Ctrl+Shift+E", "Save config (Ctrl+S)",
