@@ -938,3 +938,26 @@ def test_the_step_asks_her_to_move_slowly_side_to_side():
     flows2._cb_dancer_step()
     _main_loop(flows2, proc2, settings2)                   # a still group: no yardstick, the message says move
     assert "moving slowly side to side" in flows2.ui.show_toast.call_args[0][0]
+
+
+def test_the_step_never_sets_the_height_below_the_reach_floor():
+    """#t-085 (Thomas, 11/12): her measured height (100 px here) stays in the card and in calibration_state,
+    but the person height the tracker uses is held at the reach floor (150): the 8/12 takes replayed lose a
+    small dancer at her own height.  An accidental « Keep and save » cannot shrink the tracking scale."""
+    flows, proc, settings = _flows(_helps)
+    settings.reach_floor_px = 150
+    flows._cb_dancer_step()
+    assert _main_loop(flows, proc, settings) == 200
+    assert settings.person_height_px == 150                       # held at the floor
+    flows.ui.sync_slider.assert_any_call("person_height", 150)
+    line, _details = flows.ui.show_dancer_card.call_args[0]
+    assert "person height 150 px (hers 100 px, held at the floor 150)" in line
+    assert flows.calibration_state["dancer_step"]["height_px"] == 100.0   # her measure is kept
+
+
+def test_the_floor_off_lets_the_step_set_her_height():
+    flows, proc, settings = _flows(_helps)
+    settings.reach_floor_px = 0                                   # 0 = off: the step sets what it measured
+    flows._cb_dancer_step()
+    assert _main_loop(flows, proc, settings) == 200
+    assert settings.person_height_px == 100
