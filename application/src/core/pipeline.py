@@ -79,6 +79,7 @@ from core.camera_stall import CameraStallClock, stall_states
 from core.identity_slots import (IdentitySlots, SlotParams, STATE_BELT, STATE_LIVE,
                                  candidate_from_track)
 from core.tracker import DancerTrack, DancerTracker, MarkerConfidence, MarkerTag, tag_marker
+from core.marker_offset import body_centroid
 from core.swipe import FrameCollector, Observation, SwipeParams
 from core.swipe_runner import ExclusionCells
 from core.yolo_runner import PoseRunner
@@ -543,6 +544,7 @@ class FrameProcessor:
         self._marker_failed = False
         self._marker_was_on = False          # the key on the previous frame: an off -> on edge starts afresh
         self._marker_last_frame = None       # (frame number, monotonic s) of the last frame it read: a gap -> afresh
+        self._marker_offsets = None          # core/marker_offset.MarkerOffsets: tape -> body centre per cluster
         self.marker_error = ""               # why it stopped (readiness row), "" while it runs
         self.marker_seen_frames = 0          # frames with a marker detection since the key went on
         self.marker_points_frames = 0        # frames with points out while the key is on
@@ -1327,19 +1329,26 @@ class FrameProcessor:
         try:
             from core.marker_detector import MarkerDetector
             det = self._marker_detector
+            from core.marker_offset import MarkerOffsets
+            if self._marker_offsets is None:
+                self._marker_offsets = MarkerOffsets()
             if det is None:
                 det = self._marker_detector = MarkerDetector()
                 self._marker_plate_seen = None
+                self._marker_offsets.reset()
                 print("[Markers] marker source on")
             elif not self._marker_was_on:
                 # the tick box turned it back on (live, RUN included): the tapes it tracked before are
                 # stale -- start afresh (here, on the processing thread, never from the GUI's)
                 det.reset()
+                self._marker_offsets.reset()
                 print("[Markers] marker source on")
             elif self._marker_gap(frame_number):
                 # frames went by unread (STANDBY, a stall): the tapes it tracked are stale, the lights it
                 # learned are not
                 det.reset_tracks()
+                self._marker_offsets.reset()
+            self._marker_offsets.step()
             if not self._marker_was_on:
                 self._marker_last_frame = (frame_number, time.monotonic())
             self._marker_was_on = True
@@ -1382,9 +1391,14 @@ class FrameProcessor:
                     k, cf, b = detections[i]
                     if not isinstance(cf, MarkerTag) or cf.seen < c.seen:
                         detections[i] = (k, tag_marker(cf, c.track, c.seen, reach), b)
+                    # learn where YOLO puts this tape's dancer (her keypoint centroid vs the tape)
+                    self._marker_offsets.learn(c.track, (cx, cy), body_centroid(k, cf, b), float(b[3]))
                 continue
             _bx, _by, bw, bh = c.box(p.box_w, p.box_h)
             w, h = bw * s, bh * s
+            # YOLO missed her: put the detection where YOLO would have (tape + learned offset), so a
+            # YOLO <-> marker switch is no step in the point TD gets (rehearsal 8/12: 13-29 px steps)
+            cx, cy = self._marker_offsets.apply(c.track, (cx, cy))
             out.append((np.full((17, 2), (cx, cy), dtype=np.float64),
                         MarkerConfidence(17, seen=c.seen, cluster=c.track, reach=reach),
                         np.array([cx - w / 2.0, cy - h / 2.0, w, h], dtype=np.float64)))
