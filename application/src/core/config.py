@@ -281,6 +281,10 @@ TRACKER_DUP_TAKEOVER_HITS = 4            # Qualifying frames within the window �
 TRACKER_DUP_TAKEOVER_WINDOW = 8          # … of this many pair-coexistence frames
 TRACKER_DUP_COFED_VETO = 3               # Pair co-fed frames ≥ this ⇒ two real
                                          # dancers — never takeover-merge them
+# The streak merge's veto (antimerge 11/12): a pair whose tracks both had a real
+# YOLO skeleton in the same frame on this many frames (1 s at 20 fps) is two
+# dancers — never streak-merge them, however close they hug.  0 = off (as before).
+TRACKER_DUP_STREAK_COFED_VETO = 20
 
 # Production refinements — identity lock, close-dancing resilience
 # Once a track is established (hits >= TRACKER_ESTABLISHED_FRAMES), it

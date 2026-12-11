@@ -31,7 +31,7 @@ from core.config import (
     SHADOW_PROXIMITY_RATIO,
     TRACKER_DUPLICATE_MERGE_PROXIMITY, TRACKER_DUPLICATE_MERGE_FRAMES,
     TRACKER_DUP_TAKEOVER_PROXIMITY_RATIO, TRACKER_DUP_TAKEOVER_HITS,
-    TRACKER_DUP_TAKEOVER_WINDOW, TRACKER_DUP_COFED_VETO,
+    TRACKER_DUP_TAKEOVER_WINDOW, TRACKER_DUP_COFED_VETO, TRACKER_DUP_STREAK_COFED_VETO,
     TRACKER_ESTABLISHED_MAX_AGE_MULT, TRACKER_CLOSE_PROXIMITY_RATIO,
     TRACKER_CLOSE_POS_WEIGHT, TRACKER_CLOSE_KPT_WEIGHT,
     TRACKER_CLOSE_SIZE_WEIGHT, TRACKER_ESTABLISHED_SEP_BOOST,
@@ -1042,6 +1042,10 @@ class DancerTracker:
         # co-fed frame count (both tracks skeleton-fed the same frame) and
         # the rolling qualifying-frame window, per established pair.
         self._pair_cofed: dict[tuple[int, int], int] = {}
+        # Frames both tracks of a pair had a real YOLO skeleton (tape and cold blobs excluded): the streak
+        # merge's veto (TRACKER_DUP_STREAK_COFED_VETO).  Pairs it already spared, logged once (MERGE_VETO).
+        self._pair_cofed_skel: dict[tuple[int, int], int] = {}
+        self._streak_vetoed: set = set()
         self._dup_takeover_hist: dict[tuple[int, int], deque] = {}
         self._separation_penalty_weight = TRACKER_SEPARATION_PENALTY_WEIGHT
         self._velocity_prediction_influence = TRACKER_VELOCITY_PREDICTION_INFLUENCE
@@ -1224,6 +1228,8 @@ class DancerTracker:
         self._dormant = []
         self._pair_distances = {}
         self._pair_cofed = {}
+        self._pair_cofed_skel = {}
+        self._streak_vetoed = set()
         self._dup_takeover_hist = {}
         self._motion_blob_cells = {}
         self._merge_swap_cooldown = {}
@@ -3805,6 +3811,21 @@ class DancerTracker:
                 dist = float(np.linalg.norm(ca - cb))
                 if dist > merge_dist:
                     continue
+                # Two bodies YOLO saw apart in the same frame for TRACKER_DUP_STREAK_COFED_VETO frames are two
+                # dancers: hugging on one detection they stay two tracks (the one not fed bridges), and the streak
+                # merge must not absorb the second dancer (8/12 mardi s3: 63 px dancers, 10 long-lived tracks
+                # absorbed 2-28 px apart, each an orphan point in TD until a rebind).  The takeover merge keeps its
+                # own veto (_pair_cofed); this one counts skeletons only, so a tape track on her own body (tape +
+                # skeleton the same frame) is still absorbed.
+                pkey = self._pair_key(ta.track_id, tb.track_id)
+                if (TRACKER_DUP_STREAK_COFED_VETO
+                        and self._pair_cofed_skel.get(pkey, 0) >= TRACKER_DUP_STREAK_COFED_VETO):
+                    if pkey not in self._streak_vetoed:
+                        self._streak_vetoed.add(pkey)
+                        self.logger.log("MERGE_VETO", {
+                            "mode": "streak", "a": ta.track_id, "b": tb.track_id,
+                            "distance": round(dist, 1), "cofed_skel": self._pair_cofed_skel.get(pkey, 0)})
+                    continue
 
                 # Both established and close — bump streak on the
                 # lower-quality / younger track.
@@ -3908,6 +3929,8 @@ class DancerTracker:
                     fed_b = tb._frames_since_skeleton == 0 or getattr(tb, "_frames_since_marker", 1) == 0
                     if fed_a and fed_b:
                         self._pair_cofed[key] = self._pair_cofed.get(key, 0) + 1
+                    if ta._frames_since_skeleton == 0 and tb._frames_since_skeleton == 0:
+                        self._pair_cofed_skel[key] = self._pair_cofed_skel.get(key, 0) + 1
 
                     dist = float(np.linalg.norm(
                         ta.get_centroid() - tb.get_centroid()))
@@ -3958,7 +3981,7 @@ class DancerTracker:
         active_ids = {t.track_id for t in self.tracks}
         dormant_ids = {s.track_id for s in self._dormant}
         known = active_ids | dormant_ids
-        for d in (self._pair_cofed, self._dup_takeover_hist):
+        for d in (self._pair_cofed, self._pair_cofed_skel, self._dup_takeover_hist):
             stale = [k for k in d if k[0] not in known and k[1] not in known]
             for k in stale:
                 del d[k]
