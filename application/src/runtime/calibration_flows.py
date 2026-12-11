@@ -1004,6 +1004,16 @@ class CalibrationFlows:
                 self.ui.sync_slider("clahe", float(enh.clahe))
             self._dancer_set_enabled(enh.enabled)
 
+    def _dancer_floor(self) -> int:
+        """#t-085 (Thomas, 11/12): the step never sets the person height below the reach floor (project key
+        ``reach_floor_px``, 150 by default, 0 = off).  The 8/12 takes replayed: at her measured 63-70 px the
+        tracker loses a dancer, at 150 it holds both; the height also scales every tracking gate, and these small
+        dancers move fast for their size.  Her measure stays in the card and in calibration_state."""
+        try:
+            return max(0, int(getattr(self.settings, "reach_floor_px", 0) or 0))
+        except (TypeError, ValueError):
+            return 0
+
     def _dancer_set_height(self, px: int) -> None:
         self.settings.person_height_px = int(px)
         self.tracker.set_person_height(int(px))
@@ -1100,6 +1110,9 @@ class CalibrationFlows:
         where = f"{int(where[0])}x{int(where[1])}" if where else f"{int(self.settings.imgsz)}"
         size = (f"person height {r.height_px:.0f} px (~{net:.0f} px at the network, {where})" if net
                 else f"person height {r.height_px:.0f} px")
+        floor = self._dancer_floor()
+        if floor and r.height_px < floor:          # #t-085: her height is measured, the tracker keeps the floor
+            size = f"person height {floor} px (hers {r.height_px:.0f} px, held at the floor {floor})"
         if r.chosen is None:
             enh = ("enhancement unchanged (no clean empty-wall check: 2 Calibrate first)" if r.ceiling is None
                    else "enhancement unchanged (too few frames of her to judge it)")
@@ -1153,7 +1166,7 @@ class CalibrationFlows:
                 self.ui.set_calibrate_status(None)
                 self.ui.show_toast(line, duration=8.0, color=(255, 180, 80))
         else:
-            self._dancer_set_height(int(round(r.height_px)))
+            self._dancer_set_height(max(int(round(r.height_px)), self._dancer_floor()))
             knobs = ["person_height_px", "dancer_step"]
             if r.chosen is not None:
                 if r.chosen.enabled:
