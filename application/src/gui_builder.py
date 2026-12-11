@@ -2090,20 +2090,38 @@ def build_exclusion_mask_section(gui: Any):
 
 
 FIT_USE_LABEL = "Use it"
+# #t-083: « Use it » is a clear button on 1 Rig, in STANDBY and in RUN -- its label in RUN says the cost (the reload,
+# core.fit_input.USE_IT_COST); with no engine for the proposal it shows disabled and says so (never a build)
+FIT_USE_LABEL_RUN = "Use it - a few s without tracking"
+FIT_USE_LABEL_NO_ENGINE = "Use it - no engine on this laptop"
 
 
 def build_fit_line(gui: Any):
-    """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (STANDBY: the
-    model reloads at that input; hidden in RUN, and with no engine for it).  Empty and hidden until the app has a zone
-    to fit (``WallDanceGUI.show_fitted_input``)."""
+    """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (the model
+    reloads at that input; #t-083: STANDBY and RUN, a clear blue button, disabled with no engine for it).  Empty and
+    hidden until the app has a zone to fit (``WallDanceGUI.show_fitted_input``)."""
+    with dpg.theme() as theme:
+        with dpg.theme_component(dpg.mvButton):
+            dpg.add_theme_color(dpg.mvThemeCol_Button, (40, 100, 170, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonHovered, (60, 125, 200, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (80, 150, 225, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_Text, (255, 255, 255, 255))
+        with dpg.theme_component(dpg.mvButton, enabled_state=False):
+            dpg.add_theme_color(dpg.mvThemeCol_Button, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonHovered, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_Text, (140, 140, 140, 255))
+    gui._fit_use_theme = theme
     dpg.add_text("", tag="roi_fit_text", color=TEXT_MUTED, wrap=scaled(300), show=False)
-    btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(80), height=scaled(24),
+    btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(300), height=scaled(30),
                          show=False, callback=getattr(gui, "_on_fit_use", None))
-    dpg.bind_item_theme(btn, gui._btn_standby_theme)
+    dpg.bind_item_theme(btn, theme)
     with dpg.tooltip(btn):
-        dpg.add_text("STANDBY only: the model reloads at the network input fitted\n"
-                     "to your zone -- a few seconds without tracking.  Not saved:\n"
-                     "Save the project to keep it.")
+        dpg.add_text("The model reloads at the network input fitted to your zone:\n"
+                     "a few seconds without tracking and without OSC (in RUN too:\n"
+                     "the dancers come back once the picture moves again).\n"
+                     "It saves itself after 10 s of RUN with FPS out of the red.\n"
+                     "Never a build: with no engine for it, the button stays off.")
 
 
 def build_roi_section(gui: Any):

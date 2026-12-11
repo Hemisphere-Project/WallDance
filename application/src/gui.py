@@ -1014,13 +1014,17 @@ class WallDanceGUI:
 
     def show_fitted_input(self, state: str, text: str, use: bool):
         """#t-070 F2a: the line under the zone (the network input fitted to it) and its « Use it » button; hidden
-        while there is no zone to fit.  Orange when its engine is missing, green when it runs."""
+        while there is no zone to fit.  Orange when its engine is missing, green when it runs.  #t-083: the button
+        shows in STANDBY and in RUN (its RUN label says the cost), and disabled, saying so, with no engine."""
+        from gui_builder import FIT_USE_LABEL, FIT_USE_LABEL_NO_ENGINE, FIT_USE_LABEL_RUN
         if dpg.does_item_exist("roi_fit_text"):
             color = {"runs": OK_GREEN, "no_engine": WARN_ORANGE}.get(state, TEXT_MUTED)
             dpg.set_value("roi_fit_text", text)
             dpg.configure_item("roi_fit_text", color=color, show=bool(text))
         if dpg.does_item_exist("roi_fit_use_btn"):
-            dpg.configure_item("roi_fit_use_btn", show=bool(use and text))
+            label = {"use_run": FIT_USE_LABEL_RUN, "no_engine": FIT_USE_LABEL_NO_ENGINE}.get(state, FIT_USE_LABEL)
+            shown = bool(text) and (bool(use) or state == "no_engine")
+            dpg.configure_item("roi_fit_use_btn", show=shown, label=label, enabled=bool(use and text))
 
     def _on_calibrate_all(self):
         """ALL button → open the guided Calibrate All wizard (GUI-local)."""

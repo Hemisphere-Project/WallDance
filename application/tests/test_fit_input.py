@@ -213,10 +213,11 @@ def test_the_zone_line_in_each_state(engines):
     p = fit_input(*FACADE, rotation=0, dancer_h_zone=108.0, model=L, timing=LAPTOP_SEED)
     text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=False)
     assert text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 32 ms - "
-                    "press 'Use it' (STANDBY)") and state == "use" and use
+                    "press 'Use it'") and state == "use" and use
     text, state, use = zone_line(p, running_hw=(1536, 1536), in_run=True)
-    assert text.endswith("- 'Use it' after the show, in STANDBY") and state == "use_later"
-    assert not use                                                     # hidden in RUN, not only refused
+    # #t-083: in RUN too, a button to press, its cost said (was « after the show, in STANDBY », hidden)
+    assert text == ("Network input 1920 x 1056 fits your zone: dancers about 117 px, a frame about 32 ms - "
+                    "'Use it' switches now: a few s without tracking") and state == "use_run" and use
     text, state, use = zone_line(p, running_hw=(1920, 1056), in_run=False)
     assert text.endswith("- it runs now") and state == "runs" and not use
     assert zone_line(None, running_hw=(1536, 1536), in_run=False) == ("", "none", False)
@@ -255,9 +256,9 @@ def test_the_tip_for_the_band_and_the_readiness_row(engines):
     p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)
     sq = 1280 / 1771                                                  # the 1280 square on that zone
     assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=False) == \
-        "1920 x 1056 fits your zone (~117 px): 'Use it' under the zone (1 Rig, STANDBY)"
+        "1920 x 1056 fits your zone (~117 px): 'Use it' under the zone (1 Rig)"
     assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=True) == \
-        "1920 x 1056 fits your zone (~117 px): after the show, 'Use it' under the zone (1 Rig, STANDBY)"
+        "1920 x 1056 fits your zone (~117 px): 'Use it' under the zone (1 Rig) - a few s without tracking"
     assert fitted_tip(p, running_scale=p.scale, net_px=105.0, in_run=False) == ""     # it runs: nothing larger
     assert fitted_tip(p, running_scale=sq, net_px=78.0, in_run=False, smaller=True) == ""
     big = fit_input(*FACADE, rotation=0, dancer_h_zone=250.0, model=L, timing=LAPTOP_SEED)
