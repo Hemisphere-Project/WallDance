@@ -84,6 +84,7 @@ def main() -> None:
     label_on = {}  # truth dancer -> label at the previous clean sample
     id_checks = id_changes = 0
     changes = []
+    n_any = n_all = n_two = n_two_all = n_dist_eq = 0  # every dancer covered; distinct points (copies merged)
     for f in frames:
         if f >= T.frames:
             break
@@ -103,6 +104,17 @@ def main() -> None:
             pts.append((h_raw - 1 - y, x, 1.0))
         dz = [((p[0], p[1]), b) for _, p, b, _, _ in present]
         m = assign(pts, dz, H)
+        distinct = []
+        for x, y, _ in pts:
+            if all(math.hypot(x - u, y - v) > 1.0 for u, v in distinct):
+                distinct.append((x, y))
+        n_dist_eq += len(distinct) == nt
+        if nt:
+            n_any += 1
+            n_all += len(m) == nt
+        if nt == 2:
+            n_two += 1
+            n_two_all += len(m) == 2
         tot_d += nt
         rec += len(m)
         tot_e += nr
@@ -120,7 +132,10 @@ def main() -> None:
         if not clean:
             label_on = {}
             continue
-        for i, j in m.items():
+        # identity: « Exactly N » copies are not identity claims -- match the other points only
+        keep = [j for j, e in enumerate(ends) if e.get("copy") != "1"]
+        m_id = {i: keep[j] for i, j in assign([pts[j] for j in keep], dz, H).items()} if keep else {}
+        for i, j in m_id.items():
             d = present[i][0]
             lab = ends[j][col]
             if d in label_on:
@@ -130,7 +145,7 @@ def main() -> None:
                     changes.append((f, d, label_on[d], lab))
             label_on[d] = lab
         for d in list(label_on):
-            if d not in {present[i][0] for i in m}:
+            if d not in {present[i][0] for i in m_id}:
                 del label_on[d]
 
     n = len([f for f in frames if f < T.frames])
@@ -140,6 +155,8 @@ def main() -> None:
         "count_equal_off_roof": round(n_wall_eq / max(n_wall, 1), 3), "samples_off_roof": n_wall,
         "count_pairs": {f"{k[0]}t{k[1]}r": v for k, v in sorted(count_pairs.items())},
         "recall": round(rec / max(tot_d, 1), 3), "precision": round(prec / max(tot_e, 1), 3),
+        "all_on": round(n_all / max(n_any, 1), 3), "both_on_2": round(n_two_all / max(n_two, 1), 3) if n_two else None,
+        "samples_2": n_two, "count_equal_distinct": round(n_dist_eq / n, 3),
         "offset_median": round(float(np.median(offs)), 1) if offs else None,
         "offset_p90": round(float(np.percentile(offs, 90)), 1) if offs else None,
         "along_median": round(float(np.median(along)), 1) if along else None,
@@ -147,7 +164,7 @@ def main() -> None:
         "spare_rows_left_out": spare,
         "id_checks": id_checks, "id_changes": id_changes, "label_column": col,
         "labels": len({r[col] for r in rows}),
-        "first_changes": changes[:12],
+        "first_changes": changes[:12], "change_frames": sorted({c[0] for c in changes}),
     }
     print(json.dumps(res, indent=1))
     if a.json:
