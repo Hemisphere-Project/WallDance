@@ -66,6 +66,9 @@ def test_phase_live_builds_with_output_controls():
         # Dancer ids (identity slots, CONT-6): the on-site knobs + defaults.
         from core import config as C
         assert dpg.get_value("identity_slots_checkbox") is C.IDENTITY_SLOTS_ENABLED
+        # Stable IDs are always on (11/12): the box exists for the syncs, ticked and hidden.
+        assert dpg.get_value("identity_slots_checkbox") is True
+        assert dpg.get_item_configuration("identity_slots_checkbox")["show"] is False
         assert dpg.get_value("max_dancers_slider") == C.IDENTITY_SLOTS_MAX_DANCERS
         assert dpg.get_value("stability_slider") == pytest.approx(C.IDENTITY_SLOTS_STABILITY)
         assert dpg.get_value("coast_s_slider") == pytest.approx(C.IDENTITY_SLOTS_COAST_S)

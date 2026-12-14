@@ -1287,10 +1287,14 @@ def build_identity_slot_controls(gui: Any):
     Output-only: they shape the OSC stream TouchDesigner gets, never detection."""
     cfg = gui.config
     dpg.add_text("Dancer IDs", color=TEXT_NORMAL)
+    # Stable IDs are always on and the box is hidden (Thomas, 11/12): an unticked box
+    # made the points jump between 0 and 6.  The item stays (hidden, always ticked) so
+    # the GUI syncs that address it keep working.
     slots_chk = dpg.add_checkbox(
         label="Stable IDs (D1..Dn, hold through losses)",
         tag="identity_slots_checkbox",
-        default_value=bool(cfg.get("identity_slots_enabled", IDENTITY_SLOTS_ENABLED)),
+        default_value=True,
+        show=False,
         callback=gui._on_identity_slots_toggle,
     )
     with dpg.tooltip(slots_chk):

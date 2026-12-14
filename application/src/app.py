@@ -2212,7 +2212,16 @@ class WallDanceApp:
 
     def _cb_identity_slots(self, sync: bool = True, **kw):
         """Dancer-id knobs (identity slots, CONT-6; phase 6 Live + remote API).
-        Output-only: applied live, no reprocess of detection needed."""
+        Output-only: applied live, no reprocess of detection needed.
+
+        Stable IDs are always on (Thomas, 11/12, the eve of the first show): with the
+        box unticked for an hour on 11/12 the points sent jumped between 0 and 6.  A
+        project saved with them off, the remote API or any caller asking for OFF is
+        overruled here, the one door every dancer-id change goes through."""
+        if "identity_slots_enabled" in kw:
+            if not kw["identity_slots_enabled"]:
+                print("Dancer ids: Stable IDs are always on - the request to turn them off is ignored")
+            kw["identity_slots_enabled"] = True
         self.processor.configure_identity_slots(**kw)
         s = self.settings
         for key in kw:
