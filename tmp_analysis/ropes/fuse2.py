@@ -24,8 +24,9 @@ Inputs: the 12/12 build's emitted stream on a take (a1212/<take>, replay1212.py)
 Writes <out>/<take>/ends.csv + summary.json (score_ropes.py --label rope reads them), acts.json, and why.json
 (per sample: why it acted or not, read by why_gap.py).
 
-Bars (Thomas 14/12, « take those improvements »): --pair 1.0 H (0.5 refused a swinging dancer whose rope end
-sits 0.5-1 H from the app's point) and --far 0.05 (was 0.1): mur2 6 both covered 71.8 -> 81.0 %.
+Bars (Thomas 14/12): --far 0.05 (was 0.1: a lost dancer's free rope end shows little foreground): mur2 6 both
+covered 71.8 -> 77.2 %. --pair stays 0.5 H: 1 H gave mur2 6 81.0 % but +17 name changes over six takes (mur2 8
+12 -> 21), and a name change (the visuals jumping dancer) shows more than a few points of coverage.
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ def main() -> None:
     ap.add_argument("--fg", type=float, default=0.05)
     ap.add_argument("--stable", type=int, default=3)
     ap.add_argument("--min-sep", type=float, default=25.0)
-    ap.add_argument("--pair", type=float, default=1.0)
+    ap.add_argument("--pair", type=float, default=0.5)
     ap.add_argument("--near", type=float, default=1.0)
     ap.add_argument("--far", type=float, default=0.05)
     ap.add_argument("--alive", type=float, default=8.0)
