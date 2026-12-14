@@ -216,6 +216,13 @@ class SetMarkerSource(Command):
 
 
 @dataclass(frozen=True)
+class SetRopeSource(Command):
+    """#t-092: the ropes as a co-detector of the sent points (« Ropes », 3 Live; project key rope_source,
+    default off).  Off = exactly the output without it."""
+    enabled: bool
+
+
+@dataclass(frozen=True)
 class SetStaticGhostGuard(Command):
     """Static-ghost guard: a figure that never moves cannot take or keep a slot
     a moving dancer needs (default ON)."""

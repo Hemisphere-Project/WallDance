@@ -381,6 +381,15 @@ PLATE_CAPTURE_FRAMES = 40               # 2 s at 20 fps
 # On by default since 11/12 (#t-081, Thomas: the tape carried 50-90 % of the points on 8/12; a `New` project started
 # with it off).  With no tape in view nothing changes; a project saved with it off stays off.
 MARKER_SOURCE = True
+# Rope source (#t-092, core/rope_source.py + core/rope_fusion.py): the ropes the dancers hang on, found on their
+# own thread (~10 Hz) in the full frame; a rope's END is where its dancer is.  A co-detector of the OUTPUT only: where
+# the app sends a doubled id (an « Exactly N » copy, two tracks on one body) while a dancer is missed or merged, that
+# id goes to a free, moving, loaded rope end (walldance#t-087: mur2 6 both dancers covered 64 -> 77 %); two ids that
+# traded ropes are swapped back.  The app's own points are never moved; the tracker and the identity slots never see
+# it.  Project key ``rope_source`` + the « Ropes » tick box in 3 Live.  On by default (Thomas 14/12: « Make the Rope
+# checkbox selected by default »): with no rope in view it learns no anchor and moves nothing; it acts only where it
+# is clearly useful, never as the primary detection; a project saved with it off stays off.
+ROPE_SOURCE = True
 # Settings swipe (Plan Cordée P5, core/swipe.py + core/swipe_runner.py): while the foreground is valid the
 # pipeline keeps the frames a swipe runs on -- the newest frames with a dancer on the wall, whatever the live
 # setting did on them, one per SwipeParams.min_gap_s at most (SwipeParams.frames = 150, 1 s apart: two and a half

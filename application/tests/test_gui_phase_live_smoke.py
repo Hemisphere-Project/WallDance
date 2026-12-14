@@ -32,7 +32,7 @@ def test_phase_live_builds_with_output_controls():
             _on_max_dancers_change=noop,
             _on_stability_change=noop,
             _on_coast_s_change=noop,
-            _on_ir_belt_toggle=noop, _on_markers_toggle=noop,
+            _on_ir_belt_toggle=noop, _on_markers_toggle=noop, _on_ropes_toggle=noop,
             _on_static_guard_toggle=noop, _on_smart_hold_toggle=noop, _on_osc_state_toggle=noop,
             _on_foreground_toggle=noop, _on_capture_plate=noop,
             _on_remote_control_toggle=noop,
@@ -74,6 +74,8 @@ def test_phase_live_builds_with_output_controls():
         assert dpg.get_value("coast_s_slider") == pytest.approx(C.IDENTITY_SLOTS_COAST_S)
         assert dpg.get_value("ir_belt_checkbox") is C.IDENTITY_SLOTS_USE_IR_BELT
         assert dpg.get_value("markers_checkbox") is C.MARKER_SOURCE         # #t-076, on by default since 11/12 (#t-081)
+        assert dpg.get_value("ropes_checkbox") is C.ROPE_SOURCE is True     # #t-092, on by default (Thomas 14/12)
+        assert dpg.get_value("ropes_status_text") == "ropes: starting"
         assert dpg.get_value("osc_state_checkbox") is C.OSC_SEND_STATE     # on by default since 11/12 (#t-081)
         assert dpg.does_item_exist("identity_slots_status_text")
         # Conditional Dial B (build #3): the gap-bridging group is hideable, and

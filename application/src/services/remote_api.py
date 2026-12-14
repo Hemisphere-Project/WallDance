@@ -78,6 +78,7 @@ POLICY: Dict[str, str] = {
     "SetIdentitySlots": CONTROL, "SetMaxDancers": CONTROL, "SetStability": CONTROL,
     "SetCoastSeconds": CONTROL, "ToggleIrBelt": CONTROL, "ToggleOscState": CONTROL,
     "SetMarkerSource": CONTROL,        # #t-076: the costume tape as a source -- changes what the show sends
+    "SetRopeSource": CONTROL,          # #t-092: the ropes place doubled ids -- changes what the show sends
     "SetStaticGhostGuard": CONTROL, "SetStaticRelease": CONTROL, "SetSlotFilterInput": CONTROL,
     "SetIntermittentConfirm": CONTROL, "SetTrackingMode": CONTROL, "SetSmartHold": CONTROL,
     "CapturePlate": CONTROL, "SetForeground": CONTROL,

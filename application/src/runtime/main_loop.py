@@ -454,6 +454,8 @@ class MainLoop:
         # A2 ②: a quit keeps the live plate of its last seconds, not of the last minute-save
         step("live plate save", lambda: getattr(app, "_save_live_plate", lambda wait: None)(wait=True))
         step("watchdog stop", app._watchdog.stop)
+        step("rope source close",                                              # #t-092: its thread
+             lambda: getattr(app.processor, "close_rope_source", lambda: None)())
         step("web monitor stop", stop_web_monitor)
         step("remote API stop", stop_remote)
         step("recorder close", app.recorder.close)
@@ -1227,6 +1229,7 @@ class MainLoop:
             return "ids: raw tracker ids (stable ids off)"
         try:
             states = proc.slot_states()
+            states = getattr(proc, "sent_slot_states", lambda s: s)(states)   # #t-092: the ids OSC sends
             belt = proc.belt_status
         except Exception:  # noqa: BLE001 - a readout must never stop the loop
             return ""
@@ -1359,6 +1362,7 @@ class MainLoop:
         light_median, light_ref = self._light_median(now)
         picture_dn = self._picture_level(now)     # H2: « no light » (HealthMonitor.tick)
         self._plate_tick()
+        self._ropes_tick()                    # #t-092: the « ropes » status line
         self._reference_tick(in_run)          # H4 (#t-063): the references watched, off the frame path
         try:
             alerts = app._health.tick(
@@ -1471,6 +1475,19 @@ class MainLoop:
             samples.popleft()
         return (float(np.median([v for _t, v in samples]))
                 if len(samples) >= LIGHT_CHANGE_MIN_SAMPLES else None)
+
+    def _ropes_tick(self) -> None:
+        """#t-092: the « ropes » status line under the Ropes tick box updates itself (1 Hz, as the empty wall's):
+        off / starting / the finder's own words (« learning 40 % », « 2 ropes ») / what it does to the points /
+        failed."""
+        app = self.app
+        try:
+            text = "ropes: " + str(app.processor.rope_status)
+        except Exception:  # noqa: BLE001 - monitoring must never kill the loop
+            return
+        if app.bus.ui_ready and text != getattr(self, "_ropes_text", None):
+            self._ropes_text = text
+            app._sync("input", "ropes_status", text)
 
     def _plate_tick(self) -> None:
         """F2 (Plan Cordée rev 2, C5 ②): the « empty wall » status line updates itself (1 Hz), so a plate

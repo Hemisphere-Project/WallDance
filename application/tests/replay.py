@@ -29,6 +29,9 @@ from pathlib import Path
 from typing import Dict, Optional
 
 
+_MS = os.environ.get("WD_REPLAY_MS") == "1"   # #t-092: per-frame cost in the rows (off: rows as before)
+
+
 def _bootstrap_cuda_libs() -> None:
     """Make torch's bundled CUDA/cuDNN libs win over the system ones.
 
@@ -312,8 +315,11 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
     settings.fg_plate_path = str(config.get("fg_plate_path", "") or "")
     # #t-076 marker source (project key, off by default); its static map takes the project's plate as the
     # app does (plates/latest.npz, resolved by main() into "marker_plate_path"), the foreground untouched
-    from core.config import MARKER_SOURCE, TRACKER_REACH_MIN_PX
+    from core.config import MARKER_SOURCE, ROPE_SOURCE, TRACKER_REACH_MIN_PX
     settings.marker_source = bool(config.get("marker_source", MARKER_SOURCE))
+    # #t-092 rope source (project key, off by default): the full frame to its thread, the sent stream placed;
+    # its plate is the markers' (the loaded fg plate, else plates/latest.npz as "marker_plate_path")
+    settings.rope_source = bool(config.get("rope_source", ROPE_SOURCE))
     settings.reach_floor_px = int(config.get("reach_floor_px", TRACKER_REACH_MIN_PX))   # t-077 (project key)
     settings.roi_enabled = bool(config.get("roi_enabled", False))
     settings.roi_x = int(config.get("roi_x", 0))
@@ -346,7 +352,7 @@ def _build_processor(config: dict, model_name: str, imgsz: int,
 
     proc = FrameProcessor(model=model, settings=settings,
                           enhancer=enhancer, tracker=tracker)
-    if settings.marker_source and config.get("marker_plate_path"):
+    if (settings.marker_source or settings.rope_source) and config.get("marker_plate_path"):
         from core.foreground import CleanPlate
         proc.set_marker_plate(CleanPlate.load(config["marker_plate_path"]))
         print(f"[replay] marker source: static map from {config['marker_plate_path']}")
@@ -672,6 +678,9 @@ def replay_recording(
             per_frame.append(per_frame_record(
                 processed, start_frame + consumed, tracks, track_details,
                 emitted=getattr(proc, "last_emitted", None)))
+            if _MS:   # #t-092 gate: the frame's own cost and the ropes' share of it (WD_REPLAY_MS=1)
+                per_frame[-1]["ms"] = {"lat": round(float(_lat), 3) if _lat is not None else None,
+                                       "ropes": _timing.get("ropes"), "total": _timing.get("total")}
             if stall_info is not None:
                 per_frame[-1]["stall"] = stall_info
             if reference and ref_holder["ref"] is not None:
@@ -700,6 +709,7 @@ def replay_recording(
     finally:
         cap.release()
         proc.tracker.logger.close()
+        getattr(proc, "close_rope_source", lambda: None)()   # #t-092: the rope finder's thread (if any)
 
     summary = _summary_from_log(
         tmp, Path(video_path).name, model_name, imgsz, start_frame,
@@ -889,8 +899,9 @@ def main():
         plate = Path(str(config["fg_plate"]))
         config["fg_plate_path"] = str(plate if plate.is_absolute()
                                       else PROJECTS_DIR / args.project / plate)
-    if config.get("marker_source") and not config.get("fg_plate_path"):
+    if (config.get("marker_source") or config.get("rope_source")) and not config.get("fg_plate_path"):
         # #t-076: the app loads plates/latest.npz with the project; the marker source's static map uses it
+        # (#t-092: and the rope source)
         latest = PROJECTS_DIR / args.project / "plates" / "latest.npz"
         if latest.is_file():
             config["marker_plate_path"] = str(latest)

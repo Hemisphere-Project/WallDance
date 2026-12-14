@@ -95,6 +95,8 @@ INPUT_ROTATIONS = (0, 90, 180, 270)
 _BOOL_KEYS += ("support_line",)
 # #t-076: the marker source (core/marker_detector.py), a project key: off unless the file says true.
 _BOOL_KEYS += ("marker_source",)
+# #t-092: the rope source (core/rope_source.py + core/rope_fusion.py), a project key: off unless the file says true.
+_BOOL_KEYS += ("rope_source",)
 
 # Rig sheet (MRK-0): the shooting setup the camera cannot report -- entered once
 # per project in phase 1 Rig, copied into every recording's .meta. A shared key

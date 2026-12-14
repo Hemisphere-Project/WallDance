@@ -49,7 +49,7 @@ from core.config import (
     IDENTITY_SLOTS_COAST_S, IDENTITY_SLOTS_STATIC_GUARD,
     IDENTITY_SLOTS_STATIC_RELEASE_S, IDENTITY_SLOTS_FILTER_INPUT, IDENTITY_SLOTS_SMART_HOLD,
     BELT_STATIC_EVERY_N, BELT_STATIC_ALPHA, BELT_STATIC_ON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, ROPE_SOURCE, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
     HEIGHT_GUARD_OUTSIDE, HEIGHT_GUARD_FOLLOW_S, HEIGHT_GUARD_FOLLOW_MIN_SECONDS, HEIGHT_GUARD_FOLLOW_RATIO,
     HEIGHT_GUARD_FOLLOW_KPT_CONF, HEIGHT_PROPOSAL_BAND, HEIGHT_PROPOSAL_EXPIRE_S, HEIGHT_PROPOSAL_MUTE_S,
     IDENTITY_SLOTS_USE_IR_BELT,
@@ -84,6 +84,7 @@ from core.identity_slots import (IdentitySlots, SlotParams, STATE_BELT, STATE_LI
                                  candidate_from_track)
 from core.tracker import DancerTrack, DancerTracker, MarkerConfidence, MarkerTag, tag_marker
 from core.marker_offset import body_centroid
+from core.rope_fusion import SentPoint
 from core.swipe import FrameCollector, Observation, SwipeParams
 from core.swipe_runner import ExclusionCells
 from core.yolo_runner import PoseRunner
@@ -174,6 +175,7 @@ class ProcessingSettings:
     fg_clip_aware: bool = FOREGROUND_CLIP_AWARE  # F1: the clip-aware comparison (False = the old rule)
     fg_plate_path: str = ""                     # absolute path of the plate (.npz), "" = none
     marker_source: bool = MARKER_SOURCE         # #t-076: the costume's tape as detections (off = as before)
+    rope_source: bool = ROPE_SOURCE             # #t-092: the ropes as a co-detector of the OUTPUT (off = as before)
     reach_floor_px: int = TRACKER_REACH_MIN_PX  # t-077: the tracker's reach floor, original px (0 = off; a project key)
     osc_send_state: bool = OSC_SEND_STATE
     exact_n: bool = IDENTITY_SLOTS_EXACT_N       # #t-086: fewer points than Max dancers -> the missing ids ride on a seen dancer
@@ -443,6 +445,10 @@ class _BeltHook:
         return self.batch([(slot_id, x, y, gate_px, None)]).get(slot_id)
 
 
+class _RopeSourceError(RuntimeError):
+    """#t-092: the rope source's thread stopped on an error (its own words)."""
+
+
 class FrameProcessor:
     """Encapsulates the main video processing steps."""
 
@@ -554,6 +560,19 @@ class FrameProcessor:
         self.marker_seen_frames = 0          # frames with a marker detection since the key went on
         self.marker_points_frames = 0        # frames with points out while the key is on
         self.marker_last: List[tuple] = []   # this frame's marker detections: (x, y) original px
+        # Rope source (#t-092, lazily built while settings.rope_source): core/rope_source.RopeSource finds the
+        # ropes on its own thread in the full (transformed) frame, handed over non-blocking (``_rope_feed``);
+        # core/rope_fusion.RopeFusion moves the sent stream's doubled ids onto free rope ends and swaps back two
+        # ids that traded ropes (``_rope_fuse``, after ``_fill_to_n``).  OUTPUT ONLY: the tracker, the slots and
+        # the returned tracks never see it.  Key off: nothing built, nothing called.
+        self._rope_source = None
+        self._rope_fusion = None
+        self._rope_failed = False
+        self._rope_was_on = False            # the key on the previous frame: an off -> on edge starts afresh
+        self._rope_plate_seen = None         # identity of the plate the source holds
+        self._rope_perm: Dict[int, int] = {}  # the ids swapped back (app id -> sent id): the OSC states follow it
+        self.rope_error = ""                 # why it stopped (the status line), "" while it runs
+        self.rope_placed = 0                 # points sent on a rope end this frame
         # Clean-plate foreground (core/foreground.py): detector built from the plate file
         # (settings.fg_plate_path) or a live capture; this frame's FgFrame for the slots.
         self._fg_detector = None
@@ -709,6 +728,9 @@ class FrameProcessor:
             frame, self._gpu_pipeline._resolve_roi(original_w, original_h),
             timing, mono_raw=False)
 
+        # #t-092: the full frame to the rope finder's thread (non-blocking; key off: nothing)
+        self._rope_frame(frame, frame_number, timing)
+
         # 1. GPU Pipeline: Upload + Enhance + YOLO prep
         try:
             yolo_tensor, preview_frame, gpu_timing = self._gpu_pipeline.process(
@@ -765,6 +787,9 @@ class FrameProcessor:
         motion = self._start_motion_feed(
             raw_frame, self._gpu_pipeline._resolve_roi(original_w, original_h),
             timing, mono_raw=True)
+
+        # #t-092: the camera's CPU copy of the frame (transformed, full) to the rope finder's thread
+        self._rope_frame(raw_frame, frame_number, timing)
 
         # 1. GPU Pipeline: process_gpu_tensor (skip upload, already on GPU)
         try:
@@ -1419,6 +1444,195 @@ class FrameProcessor:
         timing["marker_n"] = len(out)
         return out
 
+    # ------------------------------------------------------------------
+    # Rope source (#t-092): the ropes as a co-detector of the output
+    # ------------------------------------------------------------------
+    def reset_rope_stats(self) -> None:
+        """The key turned on (the tick box, a project load): a source a failure had stopped is tried again (a fresh
+        one, built on the processing thread)."""
+        self._rope_failed = False
+        self.rope_error = ""
+
+    @property
+    def rope_failed(self) -> bool:
+        return bool(getattr(self, "_rope_failed", False))
+
+    @property
+    def rope_status(self) -> str:
+        """The operator's words for the rope source: « off », « starting », the source's own status (« learning
+        40 % », « 2 ropes »), « failed: ... », and what the ropes do to the output now."""
+        if not getattr(self.settings, "rope_source", False):
+            return "off"
+        if self.rope_failed:
+            return f"failed: {self.rope_error} - untick and tick Ropes to retry"
+        src = self._rope_source
+        if src is None:
+            return "starting"
+        try:
+            st = src.latest()
+        except Exception:  # noqa: BLE001 - a status line never stops the loop
+            st = None
+        text = (str(st.status) if st is not None and st.status else "starting")
+        if not getattr(self.settings, "identity_slots_enabled", False):
+            return text + " - idle: needs Stable IDs"
+        extra = []
+        if self.rope_placed:
+            extra.append(f"{self.rope_placed} point{'s' if self.rope_placed > 1 else ''} on a rope")
+        if self._rope_perm and any(k != v for k, v in self._rope_perm.items()):
+            extra.append("ids swapped back")
+        return text + ("" if not extra else " - " + ", ".join(extra))
+
+    def sent_slot_states(self, states):
+        """#t-092: the slot states under the ids OSC sends -- the ids the ropes swapped back -- by id (the OSC
+        /dancer/state and the operator's « ids » line).  Key off or nothing swapped: ``states`` as given."""
+        perm = getattr(self, "_rope_perm", None) if getattr(self.settings, "rope_source", False) else None
+        if not perm:
+            return states
+        return sorted(((perm.get(sid, sid), st, age) for sid, st, age in states), key=lambda s: s[0])
+
+    def close_rope_source(self) -> None:
+        """The app closing (or a replay's end): the rope finder's thread stops."""
+        src, self._rope_source = getattr(self, "_rope_source", None), None
+        if src is not None:
+            try:
+                src.close()
+            except Exception as exc:  # noqa: BLE001 - closing never raises
+                print(f"[Ropes] close failed: {type(exc).__name__}: {exc}")
+
+    def forget_rope_anchors(self) -> None:
+        """The picture turned or mirrored (Mirror/Rotate): the ropes' anchors are learned again, the fusion starts
+        afresh.  (A new frame size does it by itself.)"""
+        src = getattr(self, "_rope_source", None)
+        if src is not None:
+            try:
+                src.forget_anchors()
+            except Exception as exc:  # noqa: BLE001
+                self._rope_fail(exc)
+        if getattr(self, "_rope_fusion", None) is not None:
+            self._rope_fusion = None
+            self._rope_perm = {}
+
+    def _rope_fail(self, exc: BaseException) -> None:
+        """Any failure turns the rope source off until the tick box is ticked again, logged: the show goes on
+        exactly as without it (no placement, no id swapped back)."""
+        self._rope_failed = True
+        self.rope_error = str(exc) if isinstance(exc, _RopeSourceError) else f"{type(exc).__name__}: {exc}"
+        self._rope_perm = {}
+        self._rope_fusion = None
+        self.rope_placed = 0
+        src, self._rope_source = self._rope_source, None
+        if src is not None:   # off the frame thread: a stuck finder thread must not hold the show
+            threading.Thread(target=src.close, name="rope-close", daemon=True).start()
+        print(f"[Ropes] rope source failed, off until the tick box is ticked again ({self.rope_error})")
+
+    def _rope_frame(self, frame, frame_number, timing: Dict[str, float]) -> None:
+        """Both GPU paths, before the network: key on -> ``_rope_feed``; key off -> nothing submitted, the next
+        tick starts afresh."""
+        if self.settings.rope_source:
+            self._rope_feed(frame, frame_number, timing)
+        else:
+            self._rope_was_on = False
+
+    def _rope_feed(self, frame, frame_number, timing: Dict[str, float]) -> None:
+        """#t-092: this frame (full, transformed: the space ``out_tracks`` and OSC live in) to the rope source,
+        non-blocking (its thread samples ~10 Hz).  Built lazily; the tick box turned back on: ``reset()``; the
+        plate the markers get (the loaded one, else a replay's) handed over, again when it changes."""
+        if frame is None or self._rope_failed:
+            return
+        t0 = time.perf_counter()
+        try:
+            src = self._rope_source
+            if src is None:
+                from core.rope_source import RopeSource
+                # its clock = the output's: the wall live, the frame clock in a replay (a replay faster or slower
+                # than real time samples the ropes as live would, and the fusion ages a state on that clock)
+                src = self._rope_source = RopeSource(clock=lambda: self._output_clock())
+                self._rope_plate_seen = None
+                self._rope_fusion = None
+                self._rope_perm = {}
+                print("[Ropes] rope source on")
+            elif not self._rope_was_on:
+                src.reset()                   # ticked again: the ropes of before are stale, start afresh
+                self._rope_fusion = None
+                self._rope_perm = {}
+                print("[Ropes] rope source on")
+            self._rope_was_on = True
+            err = src.error
+            if err:                           # its thread died (it says why)
+                raise _RopeSourceError(str(err))
+            fgd = self._fg_detector if self._fg_detector is not None else self._ensure_plate()
+            plate = getattr(fgd, "plate", None) if fgd is not None else self._marker_plate
+            if plate is not self._rope_plate_seen:
+                self._rope_plate_seen = plate
+                src.set_plate(None if plate is None else plate.plate,
+                              int(getattr(plate, "ds", 4) or 4) if plate is not None else 4,
+                              tuple(plate.frame_size) if plate is not None else None)
+            src.submit(frame, frame_number)
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._rope_fail(exc)
+        timing["ropes"] = timing.get("ropes", 0.0) + (time.perf_counter() - t0) * 1000
+
+    def _rope_fuse(self, out_tracks, frame_number, timing: Dict[str, float], slots_on: bool):
+        """#t-092: the sent stream with the ropes' help (core/rope_fusion.py): a doubled id (an « Exactly N »
+        copy, ``_filled_ids``, or a second track on one body) moved onto a free, moving, loaded rope end -- every
+        position field of it translated rigidly (box, skeleton, centroids), its velocity the rope end's -- and the
+        ids swapped back where two traded ropes.  New ScaledTracks: ``out_tracks``' own (shared with the copies
+        and with the returned tracks when the slots are off) are never written.  No source yet, the slots off, a
+        stale rope state: the stream as it came."""
+        self.rope_placed = 0
+        src = self._rope_source
+        if src is None or self._rope_failed or not self._rope_was_on or not slots_on:
+            self._rope_perm = {}
+            return out_tracks
+        t0 = time.perf_counter()
+        try:
+            fus = self._rope_fusion
+            if fus is None:
+                from core.rope_fusion import RopeFusion
+                fus = self._rope_fusion = RopeFusion()
+            fus.n_max = int(self.settings.max_dancers)
+            filled = set(getattr(self, "_filled_ids", ()))
+            pts = []
+            for t in out_tracks:
+                x, y = self.sent_xy(t)
+                pts.append(SentPoint(int(t.track_id), x, y, float(t.bbox[3]), int(t.track_id) in filled))
+            res = fus.update(pts, src.latest(), frame_number, self._output_clock())
+            self._rope_perm = dict(fus.perm)
+            if res.changes(pts):
+                out = []
+                for i, t in enumerate(out_tracks):
+                    if i in res.moved:
+                        out.append(self._rope_moved(t, res.ids[i], *res.moved[i]))
+                    elif res.ids[i] != int(t.track_id):
+                        out.append(dataclasses.replace(t, track_id=res.ids[i]))
+                    else:
+                        out.append(t)
+                out_tracks = out
+                self.rope_placed = len(res.moved)
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._rope_fail(exc)
+        timing["ropes"] = timing.get("ropes", 0.0) + (time.perf_counter() - t0) * 1000
+        return out_tracks
+
+    @classmethod
+    def _rope_moved(cls, t, oid: int, x: float, y: float, vx: float, vy: float) -> ScaledTrack:
+        """``t`` sent at (x, y): its sent point (``sent_xy``: the smoothed centroid, else the box centre) lands
+        there; the box, the skeleton and the raw centroid move with it (rigidly); its velocity is the rope end's."""
+        sx, sy = cls.sent_xy(t)
+        d = np.array([x - sx, y - sy], dtype=np.float64)
+        b = np.array(t.bbox, dtype=np.float64)
+        b[0] += d[0]
+        b[1] += d[1]
+        return dataclasses.replace(
+            t, track_id=int(oid), bbox=b,
+            keypoints=np.asarray(t.keypoints, dtype=np.float64) + d,
+            smoothed_centroid=(None if t.smoothed_centroid is None
+                               else np.asarray(t.smoothed_centroid, dtype=np.float64)[:2] + d),
+            centroid_raw=(None if t.centroid_raw is None
+                          else np.asarray(t.centroid_raw, dtype=np.float64)[:2] + d),
+            velocity=np.array([vx, vy], dtype=np.float64),
+            history=[])
+
     def _sync_gpu_settings(self):
         """Sync ProcessingSettings to GpuPipelineSettings."""
         if self._gpu_pipeline is None:
@@ -1626,6 +1840,9 @@ class FrameProcessor:
         if slots_on and self.last_fg is not None:
             timing["fg"] = self._last_fg_ms
         out_tracks = self._fill_to_n(out_tracks) if slots_on else out_tracks
+        # #t-092: the ropes place the doubled ids (OUTPUT ONLY; key off: not called, the stream untouched)
+        if self.settings.rope_source:
+            out_tracks = self._rope_fuse(out_tracks, frame_number, timing, slots_on)
 
         self._emit(out_tracks, original_w, original_h, L, osc_on, lagged_active, slots_on)
         if self.settings.marker_source and out_tracks:
@@ -1693,6 +1910,8 @@ class FrameProcessor:
             filled = set(getattr(self, "_filled_ids", ()))
             if filled:                     # #t-086: a missing id sent on a seen dancer
                 states = [(sid, "follow" if sid in filled else st, age) for sid, st, age in states]
+            if self.settings.rope_source and self._rope_perm:   # #t-092: ids swapped back, their states with them
+                states = self.sent_slot_states(states)
             self.osc.send_states(states)
         if sent is not None:
             # what a camera stall's keep-alive re-sends (D34), stamped with the live frame
@@ -1829,6 +2048,13 @@ class FrameProcessor:
         det = getattr(self, "_marker_detector", None)   # #t-076: the tape's cluster tracks + online static map
         if det is not None:                             # (getattr: a processor built without __init__, as tests do)
             det.reset()
+        fus = getattr(self, "_rope_fusion", None)       # #t-092: who was on which rope, the ids swapped back
+        if fus is not None:
+            fus.reset()
+            self._rope_perm = {}
+        src = getattr(self, "_rope_source", None)       # ... and the ropes it followed (its anchors stay)
+        if src is not None:
+            src.reset()
 
     def slot_states(self) -> List[tuple]:
         """[(slot id, state, age_s)] for every slot (lost included)."""

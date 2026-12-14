@@ -815,6 +815,10 @@ class WallDanceGUI:
         if 'on_markers_toggle' in self.callbacks:
             self.callbacks['on_markers_toggle'](bool(value))
 
+    def _on_ropes_toggle(self, sender, value):
+        if 'on_ropes_toggle' in self.callbacks:
+            self.callbacks['on_ropes_toggle'](bool(value))
+
     def _on_capture_plate(self, sender=None, value=None):
         if 'on_capture_plate' in self.callbacks:
             self.callbacks['on_capture_plate']()
@@ -2213,6 +2217,7 @@ class WallDanceGUI:
             'smart_hold': ['smart_hold_checkbox'],
             'foreground': ['foreground_checkbox'],
             'markers': ['markers_checkbox'],
+            'ropes': ['ropes_checkbox'],
             'osc_state': ['osc_state_checkbox'],
         }
         # Visualization toggles - update toolbar button themes instead of checkboxes
@@ -2437,6 +2442,7 @@ class WallDanceGUI:
             'osc_ip': 'osc_ip_input',
             'osc_port': 'osc_port_input',
             'fg_status': 'fg_status_text',
+            'ropes_status': 'ropes_status_text',
         }
         if name.startswith('rig.'):
             tag = f"rig_{name[4:]}_input"

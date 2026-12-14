@@ -62,7 +62,7 @@ from core.config import (
     SHOW_ID,
     SHOW_KEYPOINTS,
     SHOW_SKELETON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, TRACKER_REACH_MIN_PX,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, ROPE_SOURCE, TRACKER_REACH_MIN_PX,
     PLATE_CAPTURE_FRAMES,
     SHOW_BALL,
     SHOW_TRAILS,
@@ -1042,6 +1042,7 @@ class WallDanceApp:
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
             "marker_source": self.settings.marker_source,
+            "rope_source": self.settings.rope_source,
         }
 
     def _show_qr(self):
@@ -1100,6 +1101,7 @@ class WallDanceApp:
         reg(api.CapturePlate, lambda c: self._cb_capture_plate(int(c.frames), "command"))
         reg(api.SetForeground, lambda c: self._cb_foreground(c.enabled))
         reg(api.SetMarkerSource, lambda c: self._cb_marker_source(c.enabled))
+        reg(api.SetRopeSource, lambda c: self._cb_rope_source(c.enabled))
         reg(api.SetStaticGhostGuard,
             lambda c: self._cb_identity_slots(static_ghost_guard=c.enabled))
         reg(api.SetStaticRelease, lambda c: self._cb_identity_slots(static_release_s=c.value))
@@ -1339,6 +1341,7 @@ class WallDanceApp:
         self._sync_input_transform_ui()
         if t == old:
             return
+        getattr(self.processor, "forget_rope_anchors", lambda: None)()   # #t-092: anchors of the old orientation
         if self.recorder.is_playing:
             self.recording._apply_playback_dimensions()
         elif self.camera.state.is_open:
@@ -1503,6 +1506,7 @@ class WallDanceApp:
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
             "marker_source": self.settings.marker_source,      # #t-076
+            "rope_source": self.settings.rope_source,          # #t-092
             "reach_floor_px": self.settings.reach_floor_px,    # t-077 (no GUI: a project key, 0 = off)
             "exact_n": self.settings.exact_n,                  # #t-086 (no GUI: a project key; Max dancers = N)
             "camera_stall_hold": self.settings.camera_stall_hold,
@@ -1851,6 +1855,8 @@ class WallDanceApp:
             self._cb_foreground(bool(config.get("fg_enabled", FOREGROUND_ENABLED)))
         if "marker_source" in config or full_config:         # #t-076 (project key + the 3 Live tick box)
             self._cb_marker_source(bool(config.get("marker_source", MARKER_SOURCE)))
+        if "rope_source" in config or full_config:           # #t-092 (project key + the 3 Live tick box)
+            self._cb_rope_source(bool(config.get("rope_source", ROPE_SOURCE)))
         if "exact_n" in config or full_config:               # #t-086 (no GUI: a project key; absent = on)
             self.settings.exact_n = bool(config.get("exact_n", IDENTITY_SLOTS_EXACT_N))
         if "reach_floor_px" in config or full_config:        # t-077 (no GUI: a project key; absent = 150, 0 = off)
@@ -2282,6 +2288,17 @@ class WallDanceApp:
             self.processor.reset_marker_stats()
         self._sync("checkbox", "markers", self.settings.marker_source)
         print(f"Markers (costume tape): {'ON' if enabled else 'OFF'}")
+
+    def _cb_rope_source(self, enabled: bool) -> None:
+        """#t-092: the ropes as a co-detector of the output (« Ropes », 3 Live; live, no reprocess).  Turned on:
+        a source a failure stopped is tried again."""
+        was = bool(getattr(self.settings, "rope_source", False))
+        self.settings.rope_source = bool(enabled)
+        if enabled and not was:
+            self.processor.reset_rope_stats()
+        self._sync("checkbox", "ropes", self.settings.rope_source)
+        self._sync("input", "ropes_status", "ropes: " + str(getattr(self.processor, "rope_status", "off")))
+        print(f"Ropes (co-detector): {'ON' if enabled else 'OFF'}")
 
     def _cb_foreground(self, enabled: bool) -> None:
         self.settings.fg_enabled = bool(enabled)

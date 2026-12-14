@@ -17,7 +17,8 @@ import numpy as np
 from core.config import (RECORDING_SLOTS, IDENTITY_SLOTS_ENABLED, IDENTITY_SLOTS_MAX_DANCERS,
                          IDENTITY_SLOTS_STABILITY, IDENTITY_SLOTS_COAST_S,
                          IDENTITY_SLOTS_STATIC_GUARD, IDENTITY_SLOTS_SMART_HOLD, FOREGROUND_ENABLED,
-                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS, MARKER_SOURCE)
+                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS, MARKER_SOURCE,
+                         ROPE_SOURCE)
 from core.swipe_auto import LABELS as SWIPE_AUTO_LABELS, default_mode, released_modes   # read when the panel is built
 from core.swipe_auto import apply_released as swipe_auto_apply_released                 # ... and this one too
 from gui_icons import Icons
@@ -1376,6 +1377,23 @@ def build_identity_slot_controls(gui: Any):
                      "Lights on the empty-wall snapshot (Calibrate) are ignored.\n"
                      "The point sits on a light, or jumps to one? Untick it:\n"
                      "tracking goes on exactly as without it.")
+    # #t-092: the ropes, a live switch on the OUTPUT only (off = the points exactly as without it); on by default
+    rp_chk = dpg.add_checkbox(
+        label="Ropes", tag="ropes_checkbox",
+        default_value=bool(cfg.get("rope_source", ROPE_SOURCE)),
+        callback=gui._on_ropes_toggle,
+    )
+    with dpg.tooltip(rp_chk):
+        dpg.add_text("Find the ropes the dancers hang on: a rope's end is where\n"
+                     "its dancer is.  Where Max dancers sends one dancer twice\n"
+                     "(the other missed or merged), that point goes to a free\n"
+                     "rope end that moves with a dancer on it; two ids that\n"
+                     "traded ropes are swapped back.  The app's own points never\n"
+                     "move.  Learns the wall first ('learning ... %').\n"
+                     "A point jumps to a rope nobody is on? Untick it:\n"
+                     "tracking goes on exactly as without it.")
+    dpg.add_text("ropes: starting" if bool(cfg.get("rope_source", ROPE_SOURCE)) else "ropes: off",
+                 tag="ropes_status_text", color=TEXT_DIM)
     hold_chk = dpg.add_checkbox(
         label="Smart hold (earned, none at exits)", tag="smart_hold_checkbox",
         default_value=bool(cfg.get("smart_hold", IDENTITY_SLOTS_SMART_HOLD)),
