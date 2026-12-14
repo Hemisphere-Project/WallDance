@@ -21,7 +21,11 @@ Inputs: the 12/12 build's emitted stream on a take (a1212/<take>, replay1212.py)
 
   fuse2.py <take> [--ropes v11] [--app a1212] [--out fused2] [--ids] [--no-place]
 
-Writes <out>/<take>/ends.csv + summary.json (score_ropes.py --label rope reads them) and acts.json.
+Writes <out>/<take>/ends.csv + summary.json (score_ropes.py --label rope reads them), acts.json, and why.json
+(per sample: why it acted or not, read by why_gap.py).
+
+Bars (Thomas 14/12, « take those improvements »): --pair 1.0 H (0.5 refused a swinging dancer whose rope end
+sits 0.5-1 H from the app's point) and --far 0.05 (was 0.1): mur2 6 both covered 71.8 -> 81.0 %.
 """
 from __future__ import annotations
 
@@ -46,14 +50,14 @@ def main() -> None:
     ap.add_argument("--ropes", default="v11")
     ap.add_argument("--ropes-take", help="the rope run's name when it differs (mur2_8 -> mur2_8s)")
     ap.add_argument("--app", default="a1212")
-    ap.add_argument("--out", default="fused2")
+    ap.add_argument("--out", default="fused3")
     ap.add_argument("--dup", type=float, default=0.3)
     ap.add_argument("--fg", type=float, default=0.05)
     ap.add_argument("--stable", type=int, default=3)
     ap.add_argument("--min-sep", type=float, default=25.0)
-    ap.add_argument("--pair", type=float, default=0.5)
+    ap.add_argument("--pair", type=float, default=1.0)
     ap.add_argument("--near", type=float, default=1.0)
-    ap.add_argument("--far", type=float, default=0.1)
+    ap.add_argument("--far", type=float, default=0.05)
     ap.add_argument("--alive", type=float, default=8.0)
     ap.add_argument("--alive-n", type=int, default=10)
     ap.add_argument("--ids", action="store_true")
@@ -82,6 +86,7 @@ def main() -> None:
     rope_of: dict[str, str] = {}   # output id -> the rope it was last on
     perm: dict[str, str] = {}      # app id -> output id (who is who)
     out_rows = []
+    why: dict[int, dict] = {}  # sample -> why it acted or not (why_gap.py)
     acts = {"samples": 0, "short": 0, "acted": 0, "acted_near": 0, "acted_far": 0, "id_swaps_undone": 0,
             "refused_disagree": 0, "refused_dead": 0}
     for si, f in enumerate(frames):
@@ -150,10 +155,15 @@ def main() -> None:
         # 2-3. a doubled id onto a free, alive rope end
         moved: dict[int, dict] = {}  # index in pts -> rope end
         doubled = [p for c in clusters for p in c[1:]]
+        why[f] = {'reason': 'no_doubled' if not doubled else ('app_shows_n' if len(clusters) >= max(n_max, 1) else ''),
+                  'clusters': [[float(c[0]['end_x']), float(c[0]['end_y']), ci in c_end] for ci, c in enumerate(clusters)],
+                  'ends': [[float(e['end_x']), float(e['end_y']), e['rope'] in used] for e in ends],
+                  'raw_loaded': [[float(r['end_x']), float(r['end_y']), float(r['fg']), sum(hist[r['rope']])] for r in rr if r['loaded'] == '1' and r['hidden'] == '0']}
         if doubled and not a.no_place and len(clusters) < max(n_max, 1):
             acts["short"] += 1
             if len(c_end) < len(clusters):
                 acts["refused_disagree"] += 1
+                why[f]['reason'] = 'disagree'
             else:
                 free = [e for e in ends if e["rope"] not in used]
                 alive = []
@@ -163,6 +173,7 @@ def main() -> None:
                         alive.append(e)
                 if free and not alive:
                     acts["refused_dead"] += 1
+                why[f]['reason'] = 'no_free_end' if not free else ('dead' if not alive else 'far_low_fg')
                 for e in alive:
                     d_seen = min(np.linalg.norm(xy(e) - xy(c[0])) for c in clusters)
                     if d_seen > a.near * H and float(e["fg"]) < a.far:
@@ -177,6 +188,7 @@ def main() -> None:
                     acts["acted_near" if d_seen <= a.near * H else "acted_far"] += 1
                 if moved:
                     acts["acted"] += 1
+                    why[f]['reason'] = 'acted'
 
         for i, p in enumerate(pts):
             if i in moved:
@@ -197,6 +209,7 @@ def main() -> None:
     acts["H_app"] = round(H, 1)
     (od / "acts.json").write_text(json.dumps(acts, indent=1))
     print(json.dumps(acts))
+    (od / 'why.json').write_text(json.dumps(why))
 
 
 if __name__ == "__main__":

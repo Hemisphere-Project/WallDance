@@ -3,7 +3,7 @@
 build (16482ee, a1212/), the ropes alone (v1.1, v11/) and the ropes as a co-detector of the 12/12 build
 (fuse2.py, --fused), all scored by score_ropes.py at the rope samples (every 3rd frame).
 
-  stepA_table.py [--fused fused2_0.1] [--json out.json]
+  stepA_table.py [--fused fused3] [--json out.json]
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ def score(run, label=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--fused", default="fused2_0.1")
+    ap.add_argument("--fused", default="fused3")
     ap.add_argument("--json")
     a = ap.parse_args()
     counter = json.loads(COUNTER.read_text())
@@ -35,7 +35,7 @@ def main():
             continue
         subprocess.run([PY, str(HERE / "fuse.py"), t, "--out", "fused_base", "--stable", "5"], capture_output=True,
                        check=True)
-        subprocess.run([PY, str(HERE / "fuse2.py"), t, "--ids", "--far", "0.1", "--fg", "0.05", "--out", a.fused,
+        subprocess.run([PY, str(HERE / "fuse2.py"), t, "--ids", "--out", a.fused,
                         "--ropes-take", ROPES_RUN.get(t, t)],
                        capture_output=True, check=True)
         app, rop, fus = score(HERE / "fused_base" / t, "rope"), score(HERE / "v11" / ROPES_RUN.get(t, t)), score(HERE / a.fused / t, "rope")
