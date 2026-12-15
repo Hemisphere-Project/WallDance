@@ -25,6 +25,51 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
+## Séance des 14 et 15 décembre 2026 — les cordes comme second détecteur <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+
+En bref : chaque danseur est suspendu à sa corde, et le bas de la corde montre où il est. WallDance suit maintenant les cordes à côté du détecteur ; dans les duos, il retrouve plus souvent le danseur qu'il perdait. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+
+### Où on en était
+
+- La représentation du 12/12 s'est bien passée, selon Thomas. <!-- src: hub log 2026-12-14 -->
+- Les cordes avaient été étudiées sur les enregistrements, hors du logiciel : chaque danseur est suspendu à la sienne, visible en infrarouge sans marqueur. <!-- src: hub log 2026-12-14 -->
+- Le 14 décembre, Thomas les veut dans WallDance comme second détecteur : seulement là où elles aident, jamais à la place du détecteur. <!-- src: hub log 2026-12-14 -->
+
+### Ce qu'on a observé
+
+- **Les duos**, sur les prises du 8 octobre comparées au relevé fait à la main : WallDance perd souvent l'un des deux danseurs quand ils se croisent ou se suspendent côte à côte. Il envoie alors les deux points sur l'autre. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 -->
+- **Les cordes seules** voient les deux danseurs 95 % du temps sur le duo qui se balance (« mur2 6 »). <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 -->
+
+### Ce qu'on a fait
+
+- **La case `Ropes`**, dans `3 Live`, sous `Markers`. WallDance apprend seul où les cordes sont accrochées, à leur balancement, pendant les 20 à 70 premières secondes de danse. Aucun geste du régisseur. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- WallDance suit ensuite le bas de chaque corde, environ dix fois par seconde. Sans corde visible, il n'apprend rien et ne change rien.
+- **Jamais à la place du détecteur.** Quand WallDance voit moins de danseurs que `Max dancers`, il envoie un point en double. Si le bas d'une corde montre un danseur que le détecteur ne voit pas, ce point y va : chacun des deux danseurs a son point.
+- **Les numéros suivent les cordes** : deux danseurs suspendus à deux cordes, que WallDance échange, retrouvent chacun le leur.
+- **L'image de fond** : celle du calibrage à vide s'il y en a une ; sinon, les cordes font la leur à partir des images de la caméra.
+- **Cochée par défaut**, à la demande de Thomas le 14 décembre. Le projet garde la case : un projet sauvegardé avec la case décochée la garde décochée. `Mirror` et `Rotate` font réapprendre les cordes. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Case décochée** : exactement les points de la version du 12/12. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- Le guide, la fiche et la page des messages décrivent la case et sa ligne `ropes: …`.
+
+### Ce que ça apporte
+
+Rejoué sur la machine d'analyse avec le vrai logiciel, sur les prises du 8 octobre et la prise 6 du 8 décembre : <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+
+- **Les deux danseurs couverts** : 76 % du temps au lieu de 64 sur le duo qui se balance, 79 % au lieu de 76 sur « mur 3 », 81 % au lieu de 80 sur « mur 4 ». Les autres prises : à un point près. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Prise 6 du 8 décembre** : deux positions séparées 67 % du temps, au lieu de 27. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **La part des points posés sur un danseur** : inchangée.
+- **Les changements de nom**, toutes prises : 93 au lieu de 100. Moins sur « mur 3 » (35 au lieu de 54) et sur « mur 4 » (1 au lieu de 6). <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Plus de changements de nom sur trois prises.** Une danseuse seule sur le mur : le point en double se pose sur le bas de sa corde, 40 à 60 px plus loin. La mesure lui compte alors un changement de nom, alors que les deux points restent sur elle. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- Sur le duo qui se balance, la danseuse retrouvée par la corde reçoit un nom. Elle le perd quand WallDance la retrouve lui-même sous l'autre numéro.
+
+### Limites et ce qui reste
+
+- **Il faut des cordes qui se balancent** : deux danseurs suspendus immobiles ne leur apprennent rien (« mur2 5 »). <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Pendant les 20 à 70 premières secondes de danse**, les cordes s'apprennent : elles n'aident pas encore. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Une danseuse seule** peut recevoir son second point près du bas de sa corde, et non sur elle.
+- **Le coût**, sur la machine d'analyse (4 cœurs, 2012) : 3 ms de plus par image, 43,5 ms au lieu de 40,5 en médiane. Le temps sous lequel passent 95 % des images augmente de 7 ms. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- À vérifier sur le portable du spectacle, à côté de TouchDesigner, pendant la séance avec Nico.
+
 ## Séance du 11 décembre 2026 — les prises du 8 décembre, la sauvegarde seule, les réglages du 12/12 <!-- src: hub log 2026-12-11 ; hub log 2026-12-08 ; commit walldance: the project saves itself after a change, and after a Calibrate ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
 
 En bref : les prises du 8 décembre, rejouées, donnent le bon nombre de points environ 95 % du temps. La version du 12/12 sauvegarde seule chaque réglage et suit par défaut la bande réfléchissante du costume. <!-- src: hub log 2026-12-11 ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
@@ -466,6 +511,7 @@ En bref : le portable devient joignable à distance, son contenu est copié, un 
 - **Le détecteur, modèle « x » ou « l »** — le réseau de neurones qui repère une silhouette ; « l » est un cran plus léger que « x ».
 - **Le suivi** — relie les détections d'une image à l'autre et numérote les danseurs.
 - **Le point** — la position d'un danseur envoyée aux visuels ; **maintenu** (`held`) quand il est envoyé sans détection. <!-- src: commit status, health, watch: a held point that is sent is counted and named [F4] -->
+- **Les cordes** (`Ropes`) — chaque danseur est suspendu à une corde ; le bas de la corde est là où il est. **Le point en double** — quand WallDance voit moins de danseurs que `Max dancers`, il envoie un même point deux fois.
 - **L'amélioration d'image** (`Enhancement`) — le renforcement du contraste avant le détecteur.
 - **L'image donnée au détecteur** — sa taille, en largeur × hauteur ; WallDance peut la proposer à la forme de la zone. **Un moteur** — un modèle préparé pour la carte graphique du portable ; un moteur dynamique sert toutes les tailles.
 - **L'essai d'autres réglages** (`Try other settings`) — repasse les dernières images avec d'autres modèles et en conseille un. **L'essai automatique** fait de même en arrière-plan : `Auto: off`, `Auto: suggest`, `Auto: switch`. <!-- src: hub log 2026-11-26 ; commit feat(swipe): the automatic swipe's « suggest » is released for rehearsals [P6] -->

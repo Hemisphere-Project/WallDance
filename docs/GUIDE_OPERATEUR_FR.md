@@ -51,9 +51,15 @@ ticked, §4.4 the point state over OSC, §8.2 « Allow remote control during RUN
 there answered by his 11/12 default). Stability 1.25 (Thomas, 11/12, the 8/12 takes), the only change to « le reste
 du panneau ». Not changed: §5.3's « Keep and save » (the check-list says « Cancel - put back » until further word;
 reported, not settled), §5.6's Ctrl+S after a swipe Apply (reported: autosave saves a same-speed pick by itself).
+15/12 (hub walldance#t-092): brought to the build of 15/12 (t087-ropes: the rope co-detector, « Ropes » in 3 Live,
+ticked by default). The top line names that build. §5.5 step 3 adds « Ropes » ticked; one paragraph under Stability
+says what the box does in the régisseur's words (learns the ropes by itself, never replaces the detector, the doubled
+point goes to a rope end, swapped ids follow the ropes), the good state of its « ropes: » line, and unticked = the
+detector's points alone. Every « ropes: » text and its action is in docs/MESSAGES_FR.md §5 (and §2's FPS row), not
+here. New citations point at t087-ropes; the older ones still point at the 11/12 tree (the gate counts them as moved).
 -->
 
-**Pour qui.** Le régisseur (Nico), seul en régie, avec la version de répétition du 11/12 : représentation du 12/12. Chaque consigne finit par un geste fait seul : l'action, une note au cahier de régie (§6.5) ou le secours (§8.1).
+**Pour qui.** Le régisseur (Nico), seul en régie, avec la version de répétition du 15/12. Chaque consigne finit par un geste fait seul : l'action, une note au cahier de régie (§6.5) ou le secours (§8.1).
 
 **Lire.** <kbd>`CALIBRATE`</kbd> : le texte de l'écran (lexique au §9). « … » : une valeur écrite par WallDance. **[à compléter par Thomas : …]** : rempli avant l'impression ; vide, appliquer le reste de la phrase. <!-- src: gui_builder.py:900 «CALIBRATE» @«label="CALIBRATE"» -->
 
@@ -326,11 +332,13 @@ Les autres lignes de l'étape : [Messages §5](MESSAGES_FR.md#5-le-cadrage-limag
 
 1. <kbd>`3 Live`</kbd> : <kbd>`RUN`</kbd>, qui passe au vert. <!-- src: gui_builder.py:653 «3 Live» ; gui_builder.py:1170 «RUN» @«label="RUN"» -->
 2. En haut : <kbd>`RUN`</kbd>, `CAM:` `ON` `[IDS]`, `OSC:` `ON`, `[TRT]`. <!-- src: gui_builder.py:1170 «RUN» @«label="RUN"» ; gui_builder.py:423 «CAM:» @«"CAM:"» ; gui.py:2053 «ON» @«"ON" if camera_running» ; gui.py:2080 «ON» @«"ON" if osc_enabled» ; gui.py:2060 «[IDS]» @«"[IDS]"» ; gui_builder.py:439 «OSC:» @«"OSC:"» ; gui.py:2284 «[TRT]» @«"[TRT]"» -->
-3. Dans le panneau : <kbd>`Max dancers`</kbd> = le nombre de danseurs ; <kbd>`Use empty wall`</kbd> coché ; `empty wall: ready` ; <kbd>`Markers`</kbd> coché ; <kbd>`Stability`</kbd> à 1.25 (ci-dessous). <!-- src: gui_builder.py:1263 «Max dancers» ; gui_builder.py:1365 «Use empty wall» @«label="Use empty wall"» ; app.py:2240 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:1322 «Markers» @«label="Markers"» ; gui_builder.py:1273 «Stability» @«label="Stability"» -->
+3. Dans le panneau : <kbd>`Max dancers`</kbd> = le nombre de danseurs ; <kbd>`Use empty wall`</kbd> coché ; `empty wall: ready` ; <kbd>`Markers`</kbd> coché ; <kbd>`Ropes`</kbd> coché ; <kbd>`Stability`</kbd> à 1.25 (ci-dessous). <!-- src: gui_builder.py:1263 «Max dancers» ; gui_builder.py:1365 «Use empty wall» @«label="Use empty wall"» ; app.py:2240 «empty wall: ready» @«"empty wall: ready"» ; gui_builder.py:1322 «Markers» @«label="Markers"» ; gui_builder.py:1382 «Ropes» @«label="Ropes"» ; gui_builder.py:1273 «Stability» @«label="Stability"» -->
 
 **C'est bon quand :** le bandeau d'état est vert (`OK - all … checks fine (…)`), un point sur chaque danseur. <!-- src: core/ops_monitor.py:1581 «checks fine (» @«f"OK - all {len(rows)} checks fine ({shown})"» -->
 
 <kbd>`Stability`</kbd> : 1.25 dans le projet du spectacle. Ctrl+clic sur le curseur, taper 1.25, Entrée. Le point tremble surtout quand il passe du corps (le détecteur) à la bande réfléchissante du costume ; <kbd>`Stability`</kbd> adoucit ce passage, pour environ 15 ms de retard. Tremble encore : 1.5. Jamais plus de 2 : le point traîne derrière les gestes rapides. <!-- src: gui_builder.py:1273 «Stability» @«label="Stability"» -->
+
+<kbd>`Ropes`</kbd> : les cordes des danseurs, coché d'origine. WallDance apprend seul où elles sont accrochées, à leur balancement, pendant les 20 à 70 premières secondes de danse. Il ne remplace jamais le détecteur. Quand il voit moins de danseurs que <kbd>`Max dancers`</kbd>, il envoie un point en double ; si le bas d'une corde montre le danseur manquant, ce point y va. Deux danseurs échangés reprennent leur numéro. Bon : la ligne `ropes: …` sous la case dit `learning … %`, puis `… ropes` (les cordes vues). Décoché : les points du détecteur seul. Les autres lignes : [Messages §5](MESSAGES_FR.md#5-le-cadrage-limage-les-danseurs). <!-- src: gui_builder.py:1382 «Ropes» @«label="Ropes"» ; gui_builder.py:1309 «Max dancers» @«label="Max dancers"» ; runtime/main_loop.py:1485 «ropes: » @«text = "ropes: "» ; core/rope_source.py:1546 «learning » @«status = f"learning {pct} %"» ; core/rope_source.py:1554 «rope» @«status = f"{n} rope"» -->
 
 Le reste du panneau (<kbd>`Detection`</kbd>, <kbd>`Hold (s)`</kbd>…) : ne pas le changer. <!-- src: gui_builder.py:1182 «Detection» @«add_text("Detection"» ; gui_builder.py:1287 «Hold (s)» @«label="Hold (s)"» -->
 

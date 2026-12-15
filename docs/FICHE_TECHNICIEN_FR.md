@@ -88,6 +88,8 @@ lieu, autre soir : son projet, Launch », the fallback's step 4 « le projet du 
 project » only without it); ① adds Markers ticked and Stability 1.25 (Thomas, 11/12); §3's « Save FAILED » item
 takes the autosave's « NOT saved ». ③ left as it was (« Keep and save » or « Cancel - put back »): the check-list
 says « Cancel - put back » until further word -- reported, not settled.
+15/12 (hub walldance#t-092, the build t087-ropes): ① adds Ropes ticked (default on; a project saved with it off
+keeps it off). Its « ropes: » line is never orange or red, so §3 has no item for it: docs/MESSAGES_FR.md §5.
 -->
 
 **Pour Nico, seul en régie** — répétition 7–8/12, représentation 12/12. <kbd>`CALIBRATE`</kbd> = texte de l'écran ; **[à compléter par Thomas]** = rempli avant impression ; lien = ce cas en images ([*Situations*](SITUATIONS_FR.md)). **Noter** = au cahier de régie : l'heure, le message (premiers mots), ce qui a été fait. Toujours : l'action, ou noter et continuer, ou le secours (§4). <!-- src: gui_builder.py:900 «CALIBRATE» -->
@@ -104,7 +106,7 @@ says « Cancel - put back » until further word -- reported, not settled.
 
 - Zone de détection : <kbd>`Region of Interest`</kbd>, <kbd>`Enable ROI`</kbd>, double-clic sur l'image, tracer le mur dansé + marge. <!-- src: gui_builder.py:2111 «Region of Interest» ; gui_builder.py:2114 «Enable ROI» -->
 - Masque : <kbd>`Exclusion Mask`</kbd>, <kbd>`Edit`</kbd>, seulement où personne ne danse jamais ; dans le doute, rien. <!-- src: gui_builder.py:2065 «Exclusion Mask» ; gui_builder.py:2072 «Edit» -->
-- <kbd>`3 Live`</kbd> : <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur ; <kbd>`Markers`</kbd> coché ; <kbd>`Stability`</kbd> 1.25. <!-- src: gui_builder.py:653 «3 Live» ; gui_builder.py:1263 «Max dancers» ; gui_builder.py:1322 «Markers» ; gui_builder.py:1273 «Stability» -->
+- <kbd>`3 Live`</kbd> : <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur ; <kbd>`Markers`</kbd> et <kbd>`Ropes`</kbd> cochés ; <kbd>`Stability`</kbd> 1.25. <!-- src: gui_builder.py:653 «3 Live» ; gui_builder.py:1263 «Max dancers» ; gui_builder.py:1322 «Markers» ; gui_builder.py:1382 «Ropes» ; gui_builder.py:1273 «Stability» -->
 
 **② Le calibrage à vide — <kbd>`2 Calibrate`</kbd>** — mur vide, personne dans l'image. <!-- src: gui_builder.py:652 «2 Calibrate» -->
 
