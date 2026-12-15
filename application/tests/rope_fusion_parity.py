@@ -16,6 +16,9 @@ the decision is still taken on the points of the sample's frame, applied from fr
 ``--every-frame``: write every sent frame (from the first rope frame on), not only the rope frames: the live
 stream, a placement held until the next sample (score it the same way; the comparison with fuse2 stays at the
 rope frames).
+``--rules fuse2`` (default): the rules added after the port off (``sep=0``, ``hold=0``: the exact port);
+``--rules current``: RopeFusionParams' defaults (rules 5-6 on: the comparison with fuse2 then shows their effect).
+For the tuning loop on the live rope states, see ``rope_fusion_tune.py``.
 """
 from __future__ import annotations
 
@@ -84,11 +87,16 @@ def rope_state(f: int, rows) -> RopeState:
     return RopeState(frame_number=f, t=f / FPS, ends=ends, status=f"{len(ends)} ropes", ready=True)
 
 
-def run(take: str, t087: Path, hmode: str, out_dir: Path | None, lag: int = 0, every: bool = False) -> dict:
+FUSE2 = {"sep": 0.0, "hold": 0}     # the rules added after the port (rope_fusion.py rules 5-6) off
+
+
+def run(take: str, t087: Path, hmode: str, out_dir: Path | None, lag: int = 0, every: bool = False,
+        rules: str = "fuse2") -> dict:
     rs, asum, ropes, app, app_frames, frames, heights, rdir, adir = load(t087, take)
     hs = [h for f in app_frames for h in heights.get(f, []) if h > 0]
     H_take = float(np.median(hs)) if hs else 100.0
-    fus = RopeFusion(RopeFusionParams(), body_h=H_take if hmode == "take" else None, n_max=int(asum["n"]))
+    params = RopeFusionParams(**(FUSE2 if rules == "fuse2" else {}))
+    fus = RopeFusion(params, body_h=H_take if hmode == "take" else None, n_max=int(asum["n"]))
     rope_set = set(frames)
     arrive = {f + lag: f for f in frames}          # the frame a sample reaches the fusion -> its own frame
     state = None
@@ -178,11 +186,12 @@ def main() -> None:
     ap.add_argument("--every-frame", action="store_true")
     ap.add_argument("--out", default=None)
     ap.add_argument("--t087", default=str(T087))
+    ap.add_argument("--rules", choices=("fuse2", "current"), default="fuse2")
     a = ap.parse_args()
     out = Path(a.out) if a.out else None
     allres = []
     for take in a.takes:
-        r = run(take, Path(a.t087), a.h, out, lag=a.lag, every=a.every_frame)
+        r = run(take, Path(a.t087), a.h, out, lag=a.lag, every=a.every_frame, rules=a.rules)
         allres.append(r)
         print(json.dumps(r))
     tot = sum(r["frames"] for r in allres)

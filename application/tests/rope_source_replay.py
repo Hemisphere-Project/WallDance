@@ -27,8 +27,10 @@ Writes in ``--out``:
   * learned/ -- the same, from the first ready sample on (score_ropes.py <out>/learned: the following alone);
   * timing.json -- the worker's cost per sample (median / mean / p95; learning and following apart), the
     searches' durations, learning time (frames, seconds of take at the recording's actual fps), the finder's
-    largest arrays and the process's peak RSS, submit()'s cost, and a GIL probe (a thread sleeping 2 ms:
-    its overshoot is how long another thread held the interpreter).
+    largest arrays and the process's peak RSS, submit()'s cost, a GIL probe (realtime: a thread sleeping
+    2 ms, its overshoot is how long another thread held the interpreter), the searches' log, which wall
+    the loaded flags used, and (sim: decoded on one thread, nothing runs beside the worker) the finder's
+    process CPU by stage in core-seconds per second of take, learning and following apart.
 
   rope_source_replay.py <video> --out DIR [--frames N] [--plate auto|none|PATH] [--pace sim|realtime]
                         [--hz 10] [--fps 30] [--set key=value ...]
@@ -128,6 +130,25 @@ class GilProbe:
                 "max": round(float(o.max()), 1), "n": len(self.over)}
 
 
+def cpu_table(rows, hz):
+    """[(ready, {stage: cpu s})] -> {phase: {stage: core-s per s of take, ..., total}}."""
+    out = {}
+    for name, keep in (("learning", lambda r: not r), ("following", lambda r: r)):
+        sel = [d for r, d in rows if keep(r)]
+        if not sel:
+            continue
+        secs = len(sel) / hz
+        tot: dict = {}
+        for d in sel:
+            for k, v in d.items():
+                tot[k] = tot.get(k, 0.0) + v
+        ph = {k: round(v / secs, 4) for k, v in sorted(tot.items())}
+        ph["total"] = round(sum(tot.values()) / secs, 4)
+        ph["seconds"] = round(secs, 1)
+        out[name] = ph
+    return out
+
+
 def stats(v):
     v = np.asarray(v, float)
     if not v.size:
@@ -176,9 +197,13 @@ def main() -> None:
     src = RopeSource(a.hz, clock=(lambda: clock_now[0]) if sim else None, **params)
     if plate is not None:
         src.set_plate(plate.plate, plate.ds, tuple(plate.frame_size))
-    probe = GilProbe()
+    probe = None if sim else GilProbe()     # sim: no other thread, so the finder's CPU by stage is its own
+    cpu_rows: list = []
 
-    cap = cv2.VideoCapture(str(video))
+    # sim: decoded on this thread only (FFmpeg's own threads would decode ahead while the worker runs and
+    # count in its CPU); realtime: as the app
+    cap = (cv2.VideoCapture(str(video), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1]) if sim
+           else cv2.VideoCapture(str(video)))
     w_raw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h_raw = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     W, H = xf.output_size(w_raw, h_raw)
@@ -247,6 +272,7 @@ def main() -> None:
                     if a.busy:
                         busy_until = now + st.cost_ms / 1000.0
                     record(st)
+                    cpu_rows.append((st.ready, dict(src.finder.cpu_sample)))
                 peak_mem = max(peak_mem, src.finder.memory_bytes())
             elif not sim:
                 st = src.latest()
@@ -264,7 +290,8 @@ def main() -> None:
                 record(st)
     finally:
         wall = time.time() - t_wall
-        gil = probe.stop()
+        gil = probe.stop() if probe is not None else None
+        ru = resource.getrusage(resource.RUSAGE_SELF)
         f = src.finder
         stats_f = dict(f.stats)
         anchors_t = [(a_["x"], a_["y"], a_["zref"], a_["confirm"]) for a_ in f.anchors]
@@ -316,6 +343,11 @@ def main() -> None:
         "over_period": int(sum(c > 1000.0 / a.hz for c in cost_follow + cost_learn)),
         "submit_ms": stats(submit_ms), "gil_probe_ms": gil, "samples": len(frames),
         "wall_s": round(wall, 1), "cv2_threads": cv2.getNumThreads(), "pace": a.pace,
+        # sim: the finder's process CPU by stage, core-seconds per second of take (10 samples a second at
+        # --hz 10), learning (before ready) and following; the searches' at their adoption
+        "cpu_core_s_per_s": cpu_table(cpu_rows, a.hz),
+        "search_log": stats_f.get("search_log", []),
+        "process_cpu_s": round(ru.ru_utime + ru.ru_stime, 1),
         # the wall the loaded flags were measured against, over the samples once ready; the status kinds
         "wall": {"ready_samples": dict(collections.Counter(w or "none" for _, rd, w in walls if rd)),
                  "first_stream_frame": next((fr for fr, _, w in walls if w == "stream"), None),

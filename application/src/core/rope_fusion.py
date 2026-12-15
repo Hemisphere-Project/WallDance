@@ -7,8 +7,8 @@ primary detection: the app's own points are never moved, only its doubled ids (T
 clearly useful -- hard tracking, who is who, anti-merge).
 
 The decision is ``tmp_analysis/t087/fuse2.py`` ported line for line (its docstring is the spec), at the bars
-settled on 14/12 (``RopeFusionParams`` defaults = fuse2's).  At each rope sample, on the app's sent points of
-that sample's own frame:
+settled on 14/12, plus rules 5-6 below (``sep=0, hold=0`` = the exact port: ``tests/rope_fusion_parity.py``).  At
+each rope sample, on the app's sent points of that sample's own frame:
 
   1. The app's points are grouped by dancer: points closer than ``dup`` x H (H = the app's body height in the sent
      space: the median box height of the sent points) are one dancer (« Exactly N » copies, or two tracks on one
@@ -22,6 +22,28 @@ that sample's own frame:
      doubled id goes there: the id last seen on that rope, else the first doubled one.
   4. Who is who (``ids``): two ids that trade places between two ropes, both continuous (not hidden for ``clean``
      samples), are swapped back -- a permutation of the sent ids kept from then on.
+
+Two rules added on the name changes the live gate showed (#t-092 tune, ``tests/rope_fusion_tune.py``):
+
+  5. Two bodies, not one body on two ropes (``sep``): a free end goes only to a rope that stood at least ``sep`` x H
+     sideways from the rope of the dancer it would leave (each end's distance to the other rope's line) on one of
+     their last ``sep_n`` samples.  One dancer on the two strands of her rope (mur2 8), or a spare rope hanging past
+     her (mur5): a second end, loaded (her body), moving (she moves), near -- placed there, the doubled id sat on her
+     and took her name now and then (box off -> fuse2's rules -> with rule 5, name changes: mur2 8 5 -> 17 -> 5,
+     mur5 0 -> 12 -> 0; take 6, two positions apart: 27 -> 67 -> 65 %).  Those two ropes never stand a
+     torso's width (~0.25 H) apart; two dancers side by side do, now and then (8/12 take 6).  Near and far alike: a
+     rope in line with hers, its end a body below, is her rope's twin, not a lost dancer.
+  6. Hold (``hold``): a placement is kept through ``hold`` refused samples while its id is still doubled and its rope
+     end still there, with some foreground (>= ``hold_fg``) and no seen dancer on it: the swinging duet's lost
+     dancer (mur2 6) blinked on and off her rope end with every sample her end missed a bar (mur2 6 both covered
+     73.8 -> 75.4 %, name changes 28 -> 26; take 6 +2 points; precision unchanged).
+
+Tried on the same loop and left out (worse, or no better): the free end STEADY (jumps over its last 3 samples
+<= 30 px: mur2 6 both covered -3 points, its swinging ends jump; mur2 8 still 9 name changes); placing only after
+2-3 agreeing samples (mur2 6 -2..-3 points, take 6 -8..-13); a distinct ANCHOR (take 6's two dancers hang from one
+anchor, as mur4 / mur5 / mur2 7); the seen dancer keeping her previous rope (take 6 -8 points, mur2 8 unchanged);
+of a body the app tracks twice, the point nearest her rope end kept (mur2 6 +8 name changes); the names following
+the ropes when the app's point slides onto the dancer a placed id stood for (mur2 6 -1, mur5 +8).
 
 Live (the points go out every frame, the ropes come at ~10 Hz):
 
@@ -62,6 +84,11 @@ class RopeFusionParams:
     alive_n: int = 10         # ... over its last this many samples
     ids: bool = True          # who is who: swap back two ids that traded ropes
     clean: int = 10           # ... both ropes not hidden for this many samples
+    # #t-092 tune (name changes, rules 5-6)
+    sep: float = 0.25         # x H: a free end's rope stood this far sideways from the seen dancer's rope ...
+    sep_n: int = 30           # ... on one of their last this many samples (~3 s): two bodies, not one on two ropes
+    hold: int = 1             # samples a placement is kept through refused samples (id still doubled, end there) ...
+    hold_fg: float = 0.02     # ... with this much foreground at the end, at least (one that jumped off her: 0-0.02)
     # live
     max_age_s: float = 0.25   # a rope state whose FRAME is older than this places nothing (see ``fresh``)
     gap_frames: int = 20      # frame numbers jumping more than this (or back): afresh (as the marker source)
@@ -133,7 +160,8 @@ class RopeFusion:
         self._ready = False
         self._reset_ropes()
         self.acts = {"samples": 0, "decided": 0, "short": 0, "acted": 0, "acted_near": 0, "acted_far": 0,
-                     "id_swaps_undone": 0, "refused_disagree": 0, "refused_dead": 0, "placed_frames": 0}
+                     "id_swaps_undone": 0, "refused_disagree": 0, "refused_dead": 0, "placed_frames": 0,
+                     "refused_one_body": 0, "held": 0}
 
     def _reset_ropes(self) -> None:
         """The rope memory afresh (a new rope numbering may follow): histories, trails, which id was on which
@@ -146,6 +174,9 @@ class RopeFusion:
         self.placed: Dict[int, int] = {}           # output id -> rope id (this sample's decision)
         self._end_prev: Dict[int, Tuple[int, float, float]] = {}
         self._end_v: Dict[int, Tuple[float, float]] = {}
+        self._pair_side: Dict[frozenset, Deque[Tuple[int, float]]] = defaultdict(
+            lambda: deque(maxlen=max(1, self.p.sep_n)))
+        self._held: Dict[int, int] = {}            # output id -> refused samples its placement was held through
         self._last_sample_t: Optional[float] = None
 
     def body_height(self) -> Optional[float]:
@@ -264,6 +295,15 @@ class RopeFusion:
                 clusters.append([i])
         return {i for c in clusters for i in c[1:]}
 
+    @staticmethod
+    def _side(a, b) -> float:
+        """How far apart sideways two rope ends stand (px): each end's distance to the other rope's line (through
+        its end, along its angle), the smaller.  The two strands of one rope, or a spare rope hanging past a dancer,
+        stay within ~0.2 H of each other's line wherever their ends wander along her body."""
+        ta, tb = math.radians(float(a.theta)), math.radians(float(b.theta))
+        dx, dy = float(a.x) - float(b.x), float(a.y) - float(b.y)
+        return min(abs(dx * math.sin(tb) - dy * math.cos(tb)), abs(dx * math.sin(ta) - dy * math.cos(ta)))
+
     # ------------------------------------------------------------------ per rope sample (fuse2)
     def _sample(self, state, pts: Optional[Sequence[SentPoint]]) -> None:
         p = self.p
@@ -292,6 +332,15 @@ class RopeFusion:
         for k in list(self._hist):
             if k not in seen:
                 self._hist[k].append(False)
+        # rule 5's memory: how far apart sideways every two visible ropes stood, sample by sample
+        vis = [e for e in rr if not e.hidden]
+        for ia in range(len(vis)):
+            for ib in range(ia + 1, len(vis)):
+                key = frozenset((int(vis[ia].rope_id), int(vis[ib].rope_id)))
+                self._pair_side[key].append((si, self._side(vis[ia], vis[ib])))
+        if si % 50 == 0:      # pairs of ropes gone (retired tracks): out of the window, out of memory
+            for key in [k for k, v in self._pair_side.items() if not v or si - v[-1][0] >= p.sep_n]:
+                del self._pair_side[key]
         good = [e for e in rr if e.loaded and not e.hidden and sum(self._hist[int(e.rope_id)]) >= p.stable
                 and float(e.fg) >= p.fg]
         ends: list = []
@@ -299,7 +348,7 @@ class RopeFusion:
             if all(_d(float(e.x), float(e.y), float(q.x), float(q.y)) >= p.min_sep for q in ends):
                 ends.append(e)
 
-        self.placed = {}
+        prev, self.placed = self.placed, {}
         H = self._H = self.body_height()
         if pts is None or H is None:
             return
@@ -371,13 +420,18 @@ class RopeFusion:
                 dbl = set(id(q) for q in doubled)
                 for e in alive:
                     ex, ey = float(e.x), float(e.y)
-                    d_seen = min(_d(ex, ey, c[0].x, c[0].y) for c in clusters)
+                    d_seen, ci = min((_d(ex, ey, c[0].x, c[0].y), ci) for ci, c in enumerate(clusters))
                     if d_seen > p.near * H and float(e.fg) < p.far:
+                        continue
+                    rid = int(e.rope_id)
+                    # 5. two bodies: this rope stood a torso's width aside from that dancer's rope lately
+                    side = self._pair_side.get(frozenset((rid, int(c_end[ci].rope_id))), ())
+                    if p.sep > 0 and max((v for s_, v in side if si - s_ < p.sep_n), default=0.0) < p.sep * H:
+                        self.acts["refused_one_body"] += 1
                         continue
                     left = [q for q in P if id(q) in dbl and q.i not in moved]
                     if not left:
                         break
-                    rid = int(e.rope_id)
                     mine = [q for q in left if self.rope_of.get(q.oid) == rid]
                     q = mine[0] if mine else left[0]
                     moved[q.i] = e
@@ -385,5 +439,21 @@ class RopeFusion:
                     self.acts["acted_near" if d_seen <= p.near * H else "acted_far"] += 1
                 if moved:
                     self.acts["acted"] += 1
+        # 6. hold: last sample's placement kept through ``hold`` refused samples, its id still doubled (and the app
+        # still short of dancers), its rope end still there with some foreground and no seen dancer's
+        held = set()
+        if p.hold > 0 and prev and doubled and len(clusters) < max(int(self.n_max), 1):
+            there = {int(e.rope_id): e for e in rr if not e.hidden and float(e.fg) >= p.hold_fg}
+            taken = used | {int(e.rope_id) for e in moved.values()}    # a seen dancer's rope is hers
+            for oid, rid in prev.items():
+                q = next((q for q in doubled if q.oid == oid), None)
+                if (q is None or q.i in moved or rid in taken or rid not in there
+                        or self._held.get(oid, 0) >= p.hold):
+                    continue
+                moved[q.i] = there[rid]
+                taken.add(rid)
+                held.add(oid)
+                self.acts["held"] += 1
+        self._held = {oid: self._held.get(oid, 0) + 1 for oid in held}
         by_i = {q.i: q for q in P}
         self.placed = {by_i[i].oid: int(e.rope_id) for i, e in moved.items()}

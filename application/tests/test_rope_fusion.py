@@ -17,7 +17,7 @@ class End:
     rope_id: int
     x: float
     y: float
-    theta: float = 0.0
+    theta: float = 90.0              # the ropes hang down (image axes: 90 = +y)
     loaded: bool = True
     hidden: bool = False
     fg: float = 0.2
@@ -108,6 +108,62 @@ def test_a_far_rope_end_needs_foreground_005():
     assert not any(r.moved for _f, _p, r in _run(_fus(fg=0.0), range(60), _one_seen_and_her_copy, low))
     near = lambda f: [End(1, A[0], A[1] + 20.0), End(2, A[0] + 60.0 + 10 * math.sin(f / 4), A[1], fg=0.04)]
     assert any(r.moved for _f, _p, r in _run(_fus(fg=0.0), range(60), _one_seen_and_her_copy, near))
+
+
+def test_one_body_on_two_strands_is_no_second_dancer():
+    """mur2 8 / mur5 (08/10): ONE dancer, a second rope along her body (the two strands of her rope, or a spare
+    rope hanging past her): its end is loaded (her body), moving (she moves), near -- but the two ropes never stand
+    a body's width apart sideways.  Its end goes up and down her body, so a copy placed there would sit on her and
+    steal her name now and then.  Refused; the same end a torso's width aside (two dancers side by side) is taken."""
+    along = lambda f: [End(1, A[0], A[1] + 20.0), End(2, A[0] + 8.0, A[1] - 30.0 + 25.0 * math.sin(f / 3.0))]
+    fus = _fus()
+    assert not any(r.moved for _f, _p, r in _run(fus, range(120), _one_seen_and_her_copy, along))
+    assert fus.acts["refused_one_body"] > 20
+    # the bar off: placed (fuse2's rule took it)
+    assert any(r.moved for _f, _p, r in _run(_fus(sep=0.0), range(120), _one_seen_and_her_copy, along))
+    # side by side: the second end a torso's width (>= 0.25 H) aside
+    beside = lambda f: [End(1, A[0], A[1] + 20.0), End(2, A[0] + 32.0 + 8.0 * math.sin(f / 3.0), A[1] + 5.0)]
+    assert any(r.moved for _f, _p, r in _run(_fus(), range(120), _one_seen_and_her_copy, beside))
+    # the far case too: a rope in line with hers, its end a body below her (her rope's twin), is no lost dancer
+    below = lambda f: [End(1, A[0], A[1] + 20.0), End(2, A[0] + 6.0, A[1] + 150.0 + 12.0 * math.sin(f / 3.0))]
+    assert not any(r.moved for _f, _p, r in _run(_fus(), range(120), _one_seen_and_her_copy, below))
+
+
+def test_apart_lately_counts_for_sep_n_samples():
+    """Two dancers side by side, then pressed together: the ropes were a torso apart within the last ``sep_n``
+    samples, so the anti-merge keeps working; ``sep_n`` samples of pressed together, and it stops."""
+    def ropes(f):
+        dx, dy = (40.0, 0.0) if f < 40 else (12.0, -25.0)   # frame 40: pressed together, 4-20 px aside
+        return [End(1, A[0], A[1] + 20.0), End(2, A[0] + dx + 8.0 * math.sin(f / 3.0), A[1] + dy)]
+    res = _run(_fus(sep_n=30), range(200), _one_seen_and_her_copy, ropes)   # a sample every 2 frames
+    moved = {f for f, _p, r in res if r.moved}
+    assert any(f < 40 for f in moved)
+    assert any(60 <= f < 90 for f in moved)            # within 30 samples (60 frames) of the last apart one
+    assert not any(f >= 110 for f in moved)            # 30 samples after: refused
+
+
+def test_a_placement_holds_through_one_refused_sample():
+    """The flicker (mur2 8: placed, not placed, placed every few frames): a placement survives ``hold`` refused
+    samples while its id is still doubled and its rope end still there with some foreground; then it goes."""
+    def ropes(f):
+        fg = 0.03 if f in (30, 50, 52) else 0.2        # below the 0.05 bar at sample 30, and at 50 and 52
+        return [End(1, A[0], A[1] + 20.0), End(2, *_b(f), fg=fg)]
+    res = {f: r for f, _p, r in _run(_fus(), range(70), _one_seen_and_her_copy, ropes)}
+    assert res[29].moved and res[30].moved and res[31].moved           # sample 30 refused: held
+    assert res[50].moved and not res[52].moved                         # two refused in a row: gone at the 2nd
+    res0 = {f: r for f, _p, r in _run(_fus(hold=0), range(70), _one_seen_and_her_copy, ropes)}
+    assert res0[29].moved and not res0[30].moved                       # no hold: fuse2's flicker
+    # an end with no foreground at all (it jumped off her) is not held
+    nofg = lambda f: [End(1, A[0], A[1] + 20.0), End(2, *_b(f), fg=0.0 if f == 30 else 0.2)]
+    res = {f: r for f, _p, r in _run(_fus(), range(40), _one_seen_and_her_copy, nofg)}
+    assert res[29].moved and not res[30].moved
+    # nor one the seen dancer now sits on (her own rope end lost a bar, the placed one came to her)
+    def came(f):
+        if f == 30:
+            return [End(1, A[0], A[1] + 20.0, fg=0.0), End(2, A[0], A[1] - 25.0)]
+        return [End(1, A[0], A[1] + 20.0), End(2, *_b(f))]
+    res = {f: r for f, _p, r in _run(_fus(), range(40), _one_seen_and_her_copy, came)}
+    assert res[29].moved and not res[30].moved
 
 
 def test_own_points_are_never_moved():

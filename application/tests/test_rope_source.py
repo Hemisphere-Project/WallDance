@@ -468,3 +468,81 @@ def test_stream_wall_is_the_median_and_keeps_what_stays_off_it():
         inside = float(sw.wall[y + 3:y + 10, x + 3:x + 10].mean())
         assert (inside > 90.0) if keep else (inside < 40.0)
         assert sw.n == sw.p.wall_frames and sw.buf.nbytes == sw.p.wall_frames * h * w
+
+
+# ------------------------------------------------------------------------------------------------ the cost
+def test_serial_opencv_calls_give_the_pool_calls_results():
+    """Off OpenCV's thread pool (``cv_pool`` False): area resizes and remaps in pieces are the whole calls'
+    results; the blur by sepFilter2D moves a few pixels by one grey level, the rope stays where it was."""
+    from core.rope_source import _area, _remap, CvPolar
+    g = frame(2.0)
+    big = cv2.resize(g, (W * 3, H * 3), interpolation=cv2.INTER_LINEAR)
+    for ds in (2, 4):
+        whole = cv2.resize(big, (big.shape[1] // ds, big.shape[0] // ds), interpolation=cv2.INTER_AREA)
+        assert np.array_equal(_area(big, ds), whole)
+    pol = CvPolar(ANCHOR[0] * 3, ANCHOR[1] * 3, W * 3, H * 3, 75.0, 0.1, 2)
+    assert pol.map.shape[0] * pol.map.shape[1] > 4 * 65536
+    whole = cv2.remap(big, pol.map, None, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    assert np.array_equal(_remap(big, pol.map, False), whole)
+    r0, r1 = line_response(g, pool=True), line_response(g)
+    d = np.abs(r0.astype(int) - r1)
+    assert d.max() <= 16 and (d > 0).mean() < 0.03
+    pol = CvPolar(ANCHOR[0], ANCHOR[1], W, H, 75.0, 0.1, 2)
+    z0, e0, _ = pol.score(r0, 61, 120.0, None, 40.0)
+    z1, e1, _ = pol.score(r1, 61, 120.0, None, 40.0)
+    assert np.argmax(z0) == np.argmax(z1) and abs(e0[np.argmax(z0)] - e1[np.argmax(z1)]) <= 2
+
+
+def test_window_pieces_up_to_the_reach_read_what_the_whole_frame_gives():
+    """Between discovery samples a window's response is made in pieces along its rays, up to reach_px past the
+    rope's last end: the rays read there what the whole frame's response gives; a rope longer than that
+    reaches the limit (``last_trunc``) and is read whole."""
+    from core.rope_source import CvPolar, respond_boxes
+    t = 3.0
+    g = frame(t)
+    ex, ey, th = rope_end((ANCHOR[0], ANCHOR[1], 12.0, 4.0, 0.0, 450.0), t)
+    full = line_response(g)
+    pol = CvPolar(ANCHOR[0], ANCHOR[1], W, H, 75.0, 0.1, 2)
+    end_r = math.hypot(ex - ANCHOR[0], ey - ANCHOR[1])
+    for reach, cut in ((end_r + 150.0, False), (end_r - 120.0, True)):
+        rows, lim = pol.rows_lims([(th, 80, reach)])
+        canvas = np.zeros_like(full)
+        share = respond_boxes(g, canvas, pol.roi_pieces(rows, lim), 7, 16)
+        assert 0.0 < share < 0.5
+        z, e, _ = pol.score(canvas, 61, 120.0, rows, 40.0, 1.0, lim)
+        zf, ef, _ = pol.score(full, 61, 120.0, rows, 40.0, 1.0, lim)
+        assert np.array_equal(z, zf) and np.array_equal(e, ef)      # what is read is the whole frame's
+        j = int(np.argmax(z))
+        assert bool(pol.last_trunc[j]) == cut
+        if not cut:
+            assert abs(e[j] - end_r) < 12.0
+    respond_boxes(g, canvas, pol.roi_pieces(rows, None, lim), 7, 16)  # the rest of the rays
+    z, e, _ = pol.score(canvas, 61, 120.0, rows, 40.0, 1.0)
+    j = int(np.argmax(z))
+    assert abs(e[j] - end_r) < 12.0 and not pol.last_trunc.any()
+
+
+def test_searches_become_rare_once_settled_and_wake_for_a_new_candidate():
+    """Once the anchors are confirmed, searches found nothing new settle_searches times and every anchor's ropes
+    were seen within lost_s, a search comes every search_every_settled new frames and validates new candidates
+    only; a candidate away from the anchors (a rope hanging there) or an anchor unseen for lost_s brings them
+    back to search_every."""
+    p = RopeParams(search_thread=False, search_every=5, search_every_settled=15, settle_searches=2)
+    f = RopeFinder(p)
+    f.set_plate(plate_of(BASE), 4, (W, H))
+    run(f, 360)
+    log = f.stats["search_log"]
+    assert f.ready and any(s["settled"] for s in log)
+    s_of = [s["frame"] / 30.0 for s in log]                 # following: a stack frame a second
+    settled_at = next(i for i, s in enumerate(log) if s["settled"])
+    assert min(np.diff(s_of[:settled_at + 1])) < 7.0         # every 5 frames ...
+    assert len(s_of) > settled_at + 1 and min(np.diff(s_of[settled_at:])) >= 14.0   # ... then every 15
+    assert log[-1]["settled"] and [c.get("known") for c in f.last_candidates] == [True]  # not validated again
+    t = f.t_next
+    assert f._settled(t)
+    a = f.anchors[0]
+    far = {"x": a["x"] + 200.0, "y": a["y"], "kept": False, "dir": a.get("dir"), "seen": 0.9, "swing": 1.0}
+    assert f._adopt([far], t, 0) == (False, True)                    # a rope away from the anchors, still
+    assert f._adopt([dict(far, seen=0.05)], t, 0) == (False, False)  # not a rope: seen on 5 % of the stack
+    a["seen_t"] = t - p.lost_s - 1.0
+    assert not f._settled(t)                                          # an anchor unseen for lost_s

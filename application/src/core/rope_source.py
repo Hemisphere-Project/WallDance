@@ -29,7 +29,12 @@ ANCHORS, learned from the stream (the research learned them from 300 frames of t
     the lines makes tens of px along the rope: 08/10 mur 5 walked 50 px off at 4-7 degrees);
   * learning goes on while following (a full-frame response into the stack once a second, a search every
     20): a dancer who first moves later adds her anchor then, and a search that saw a wider swing moves a
-    known anchor (same anchor: within 12 px across its ropes and 80 px along).  Anchors are kept across
+    known anchor (same anchor: within 12 px across its ropes and 80 px along).  Once SETTLED -- 3 searches
+    in a row found nothing new, moved nothing and saw no candidate away from the anchors, and every anchor's
+    ropes were seen in the last 30 s -- a search comes every 60 new frames (a minute), works half the time
+    on its thread and validates new candidates only (the known anchors' lines refine them); a candidate
+    away from the anchors seen on 20 % of the stack (a rope hanging there, that may start to swing) or an
+    anchor unseen for 30 s brings back one every 20.  Anchors are kept across
     ``reset()``; a frame of another size, or ``forget_anchors()``, starts over.
   Nothing here knows where the roof is: anchors may lie up to 800 px off the frame on any side, the
   rays span +-75 degrees around the direction of the frame's centre, so any InputTransform works.
@@ -39,7 +44,9 @@ ROPES, per sample (research stages 6-9, live shape):
     (cv2.remap ray maps, a point every 2 px); a coarse discovery scan of the whole span (0.5 degree,
     every 4 px) every 10 samples AND at the next sample whenever a followed rope is missed (a camera
     stall moves a rope 18 degrees between two samples); a missed rope keeps its window 5 samples;
-    between discovery samples the line response is computed only in the windows' bounding box;
+    between discovery samples the line response is computed only in the windows, in pieces of 256 px
+    along their rays, each read up to 300 px past its rope's last end (a rope that reaches that: the rest
+    of its rays at once);
   * per ray the best prefix z from the anchor gives the rope and its end; anchors closer than 40 px
     make a group whose ropes are pooled (a rope seen from two of them kept once);
   * ids (``Tracks``): by predicted angle, then by ANGLE ORDER when the counts agree; a rope lost while
@@ -49,9 +56,10 @@ ROPES, per sample (research stages 6-9, live shape):
     the end, against the Calibrate plate (the empty wall, ``set_plate``) at its own 1/4 size scaled by
     the frame/plate brightness ratio (clip-aware like core/foreground.py: under the plate's clipped oval a
     cell is foreground when 22 levels under the wall there -- the frame's median over that oval, at least
-    250 x the ratio; 255 when it is still clipped, the app's rule -- elsewhere when 20 levels off); loaded when >= 30 % of the rope's last 12 seen samples had >= 5 % foreground.  A rope that
-    vanishes into saturated wall walks on (up to 300 px) to a dancer met there.  No plate, one of another
-    frame size, or one taken at another exposure (the frame darker than 0.6 x a plate with a clipped
+    250 x the ratio; 255 when it is still clipped, the app's rule -- elsewhere when 20 levels off); loaded
+    when >= 30 % of the rope's last 12 seen samples had >= 5 % foreground.  A rope that vanishes into
+    saturated wall walks on (up to 300 px) to a dancer met there.  No plate, one of another frame size, or
+    one taken at another exposure (the frame darker than 0.6 x a plate with a clipped
     area: the 08/10 « mur » plate at 25 ms on takes at ~12 ms; the app's X6 rule) -- then the wall comes
     from the stream itself (below; the status says "wall from the stream"); before that wall is ready,
     or with ``wall="plate"``, every end is reported with loaded False and the status says why.
@@ -60,31 +68,43 @@ ROPES, per sample (research stages 6-9, live shape):
     (usable after 10 s, while the anchors are still being learned), then one every 4 s, each replacing a
     fast one first, up to 60 (4 minutes of wall); around the end of a rope found loaded a frame brings the
     wall it replaces, not the dancer, so one who keeps still is not taken for the wall.  The median is
-    recomputed every 5 s, a band of rows a sample on the worker (~90 ms in all for 60 frames at 444 x 324,
-    ~4 ms a sample; fewer frames, wider bands);
-    9 MB.  ``wall``: auto (Calibrate's plate when usable, else the stream's), plate, stream.
+    recomputed every 5 s while the fast frames come in, then every 20 s (60 s while Calibrate's plate is
+    the wall in use), a band of rows a sample on the worker (~90 ms in all for 60 frames at 444 x 324,
+    ~4 ms a sample; fewer frames, wider bands); the frame at 1/4 only on the samples that add one or that
+    update the brightness ratio (one in 5); 9 MB.  ``wall``: auto (Calibrate's plate when usable, else the
+    stream's), plate, stream.
 
 THREAD: ``submit()`` (frame thread) never waits: it takes a frame only when the worker is idle and a
 sample is due (``hz``, default 10: one frame in 3 at 30 fps), and then copies its gray (~0.2 ms for a
 mono 1296 x 1776, ~0.5 ms out of BGR; the main loop may draw its overlay into the very array it
 handed the pipeline, so a reference alone is not safe).  ``latest()`` returns the last published
 state.  Any exception in the worker ends it: ``error`` is set and the state says "failed: ...".
-The OpenCV thread count is the app's (CV2_NUM_THREADS), never set here.
+The OpenCV thread count is the app's (CV2_NUM_THREADS), never set here, and the finder does not use
+OpenCV's thread pool (``cv_pool`` False): the pool's threads spin ~1 ms each after every call they serve
+(a 0.8 ms GaussianBlur cost 3.2 ms of CPU on 4 threads) and while one thread holds the pool another
+thread's calls run on that thread alone -- so the blur is a sepFilter2D, remaps and area resizes go in
+pieces OpenCV runs on the calling thread (under 65536 output pixels).  OpenCV has no per-thread count.
 
 Measured on mgr-ran (i7-3770K, cv2 x4): the 08/10 takes and the 8/12 take 6 replayed through RopeSource
 at 10 Hz (tests/rope_source_replay.py, scored with the research's score_ropes.py / take_two.py on the
-same frames as v1.1).  Once learned, every dancer on a rope end, rope_source vs v1.1: mur 4 0.933 / 0.925,
-mur2 6 0.949 / 0.954, mur 5 0.811 / 0.802, mur2 7 0.808 / 0.748, mur 3 0.961 / 0.963 once its second rope
-had swung; 8/12 take 6, two ropes seen >= 30 px apart 0.859 / 0.858.  Learning is causal (v1.1 learned
-from the whole take, future included): ready 18-20 s into a take whose ropes swing from the start,
-39-67 s when they hang still at first; a rope still for 130 s (mur 3) is found ~40 s after it starts to
-swing.  Anchors end within 0.4-4 px of v1.1's.  Per sample, alone on the box: 14 ms median, 24 ms p95,
-86 ms max when following (mur 4, real time); searches 1-3 s on their own thread; submit() 0.02 ms median;
-the finder holds <= 144 MB.  Two replays at once (box saturated): 16-29 ms median, p95 up to 84 ms.
-With the plates the app had loaded (refused on mur 3 / 4 / 5: another exposure, another size), the wall
-from the stream: mur 4 0.938 / 0.925, mur 5 0.811 / 0.802, mur 3 as with a plate; where the plate is
-usable, plate and stream within 0.2 points (mur2 6 0.950 / 0.948, mur2 7 0.807 / 0.808, take 6 equal).
-The stream wall adds ~2.5 ms a sample (p95 ~6) and 10 MB.
+same frames as v1.1).  Once learned, every dancer on a rope end, rope_source vs v1.1: mur 4 0.935 / 0.925,
+mur2 6 0.950 / 0.954, mur 5 0.808 / 0.803, mur2 7 0.795-0.807 / 0.747 (the searches' timing moves it by a
+point), mur 3 0.974 / 0.976 once its second rope is found; 8/12 take 6, two ropes seen >= 30 px apart
+0.846 / 0.859.  Learning is causal (v1.1 learned from the whole take, future included): ready 17-20 s into
+a take whose ropes swing from the start, 38-66 s when they hang still at first; mur 3's second rope (it
+hangs still, then swings) is adopted 89-108 s in, as before the 15/12 cuts (a rope seen hanging keeps a
+search every 20 s; one that appears only once the anchors are settled may wait up to a minute more: mur 3
+without that rule, 148 s).  Anchors end within 0.2-4 px of v1.1's.  Alone on the box, in real time,
+when following: 10-11 ms median, 24-29 ms p95, 69-104 ms max per sample (mur 4, mur2 6; 15-18 / 27-32 /
+93-100 before the 15/12 cuts); searches 1-3.5 s of CPU on their own thread (twice as long once settled);
+submit() 0.02 ms median; the finder holds <= 155 MB.  Its CPU, following, searches included: 0.15-0.24
+core-seconds per second of take (0.42-0.48 before the 15/12 cuts), ~0.15 once settled -- the windows'
+responses and scans ~0.1, searches 0.03-0.1, the wall 0.01; 0.2-0.46 while learning (a search every 4 s);
+the whole replay process in real time on mur2 6, 2.47 cores instead of 2.83.  With the plates the app
+had loaded (refused on mur 3 / 4 / 5: another exposure, another size), the wall from the stream: mur 4,
+mur 5, mur 3 as above; where the plate is usable, plate and stream within 0.2 points (mur2 6 0.950 /
+0.948, mur2 7 0.807 / 0.808, take 6 equal).  The stream wall costs 0.8-1.4 ms a sample on average, in
+use or spare, and 10 MB.
 """
 from __future__ import annotations
 
@@ -174,7 +194,11 @@ class RopeParams:
     wall_fast_s: float = 1.0
     wall_slow_s: float = 4.0        # ... then one every N s (replacing the fast ones first): minutes of wall
     wall_min: int = 10              # usable from N frames
-    wall_refresh_s: float = 5.0     # the median recomputed every N s ...
+    wall_refresh_s: float = 5.0     # the median recomputed every N s while the fast frames come in ...
+    wall_slow_refresh_s: float = 20.0   # ... every N s after (a frame every wall_slow_s) ...
+    wall_spare_refresh_s: float = 60.0  # ... and every N s while Calibrate's plate is the one in use
+    wall_gain_every: int = 5        # the frame / wall brightness ratio from one sample in N (the shares read
+                                    # the frame around each end only)
     wall_band: int = 20             # ... N rows of it per sample at wall_frames frames (more rows with fewer:
                                     # the same bounded cost on the worker)
     wall_mask_px: float = 90.0      # around a loaded rope's end a frame brings the wall it replaces, not the
@@ -188,13 +212,22 @@ class RopeParams:
     coarse_rstep: int = 4           # ... and px along a ray
     seed: float = 1.5               # a discovery peak seeds a fine window of +- this, degrees
     roi_margin: int = 16            # line response context around the windows' box, px
+    reach_px: float = 300.0         # between discovery samples a window's rays are read up to this far past
+                                    # its rope's last end (a rope that reaches it: read whole at once); 0 = whole
     # anchors, learned live
     learn_ds: int = 2               # the stack is at 1/learn_ds size
     learn_every: int = 2            # learning: one sample in N into the stack
     follow_learn_s: float = 1.0     # following: a full-frame response into the stack every N s at most
     learn_frames: int = 150         # the stack's length (rolling)
     learn_min: int = 40             # frames before the first search
-    search_every: int = 20          # new frames between two searches
+    search_every: int = 20          # new frames between two searches ...
+    search_every_settled: int = 60  # ... once settled: settle_searches searches in a row found nothing new, no
+    settle_searches: int = 3        # anchor moved settle_move_px, no candidate away from the anchors seen on
+                                    # min_seen of the stack (a rope hanging there that may start to swing: back
+                                    # to search_every), every anchor's ropes seen within lost_s
+    settle_move_px: float = 2.0
+    lost_s: float = 30.0
+    search_duty: float = 0.5        # once settled, a search (on its thread) works at most this share of the time
     median_frames: int = 64         # the temporal median / MAD from this many frames of the stack
     z: float = 3.0                  # a pixel kept at z x its own noise (v1.1: 2 at full size)
     hough_theta: float = 0.5        # Hough angle step, degrees (v1.1: 0.25)
@@ -224,20 +257,98 @@ class RopeParams:
     refine_min_px: float = 1.0      # moves the anchor when this far ...
     refine_spread: float = 10.0     # ... and those lines spread over this many degrees (along-rope error ~
                                     # lateral bias / sin(spread): 08/10 mur 5 at 4-7 degrees walked 50 px off)
-    search_thread: bool = True      # searches on their own thread (False: inline, released on the clock)
+    search_thread: bool = True      # searches on their own thread (False: inline, released on the clock ...
+    inline_search_s: float = 0.0    # ... this long after they started; 0: their measured duration)
+    cv_pool: bool = False           # False: no OpenCV call of the finder uses OpenCV's thread pool (blur by
+                                    # sepFilter2D, remaps and resizes in pieces it runs on the calling thread):
+                                    # its threads spin ~2-3 ms of CPU after each call they serve, and while the
+                                    # finder holds the pool the frame thread's own calls run on one thread.
+                                    # True: GaussianBlur and whole remaps (faster per sample on an idle box).
+                                    # OpenCV has no per-thread thread count (setNumThreads is process-wide).
 
 
 # ---------------------------------------------------------------------------------------------- response
 _DIL3 = np.ones((3, 3), np.uint8)
 
 
-def line_response(gray: np.ndarray, ksize: int = 7) -> np.ndarray:
+_GAUSS = cv2.getGaussianKernel(7, 0.8, cv2.CV_64F)        # GaussianBlur's own for sigma 0.8 on 8 bits
+_X8 = np.minimum(255, np.arange(256) * 8).astype(np.uint8)
+_CV_SERIAL_PX = 65535       # OpenCV runs a remap / resize of fewer output pixels than this on the calling thread
+
+
+def line_response(gray: np.ndarray, ksize: int = 7, pool: bool = False) -> np.ndarray:
     """Darkness of thin dark lines, uint8: blur 0.8, ksize elliptic closing minus the blur, x 8, dilated
-    3x3 (v1.1's response, as live_ropes.cv_response)."""
-    b = cv2.GaussianBlur(gray, (0, 0), 0.8)
+    3x3 (v1.1's response, as live_ropes.cv_response).  ``pool`` False: the blur by sepFilter2D, which does
+    not use OpenCV's thread pool (GaussianBlur does: +-1 grey level on 0.7 % of the pixels)."""
+    if pool:
+        b = cv2.GaussianBlur(gray, (0, 0), 0.8)
+    else:
+        b = cv2.sepFilter2D(gray, -1, _GAUSS, _GAUSS, borderType=cv2.BORDER_REFLECT_101)
     closed = cv2.morphologyEx(b, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksize, ksize)))
-    r = cv2.multiply(cv2.subtract(closed, b), 8)
-    return cv2.dilate(r, _DIL3)
+    return cv2.dilate(cv2.LUT(cv2.subtract(closed, b), _X8), _DIL3)   # x 8 saturated, as cv2.multiply
+
+
+def _remap(src: np.ndarray, mp: np.ndarray, pool: bool) -> np.ndarray:
+    """Nearest-pixel remap (0 outside); without ``pool`` in pieces OpenCV runs on this thread."""
+    rows = max(1, _CV_SERIAL_PX // max(1, mp.shape[1]))
+    if pool or mp.shape[0] <= rows:
+        return cv2.remap(src, mp, None, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    return np.concatenate([cv2.remap(src, mp[r:r + rows], None, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT,
+                                     borderValue=0) for r in range(0, mp.shape[0], rows)])
+
+
+def _area(img: np.ndarray, ds: int, pool: bool = False) -> np.ndarray:
+    """``img`` (cropped to a multiple of ds) at 1/ds, INTER_AREA (block means); without ``pool`` in row bands
+    OpenCV runs on this thread (exact: whole blocks)."""
+    h, w = img.shape[0] // ds, img.shape[1] // ds
+    img = img[:h * ds, :w * ds]
+    rows = max(1, _CV_SERIAL_PX // max(1, w))
+    if pool or h <= rows:
+        return cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)
+    return np.concatenate([cv2.resize(img[r * ds:(r + rows) * ds], (w, min(rows, h - r)),
+                                      interpolation=cv2.INTER_AREA) for r in range(0, h, rows)])
+
+
+def _merge_boxes(boxes: List[List[int]], m: int) -> List[List[int]]:
+    """Integer boxes [x0, x1, y0, y1) merged while one box (with its margin m) costs no more than two."""
+    def cost(b):
+        return (b[1] - b[0] + 2 * m) * (b[3] - b[2] + 2 * m)
+    out = [list(b) for b in boxes]
+    merged = True
+    while merged and len(out) > 1:
+        merged = False
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                a, b = out[i], out[j]
+                u = [min(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3])]
+                if cost(u) <= cost(a) + cost(b):
+                    out[i] = u
+                    del out[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return out
+
+
+def respond_boxes(gray: np.ndarray, canvas: np.ndarray, boxes, ksize: int, m: int, pool: bool = False) -> float:
+    """The line response written into ``canvas`` inside each box (float x0, x1, y0, y1: every pixel a
+    nearest-pixel ray point may read), each made from the box plus m px of context (exact: the response
+    reaches 10 px); -> the share of the frame computed."""
+    H, W = gray.shape[:2]
+    ib = []
+    for x0, x1, y0, y1 in boxes:
+        bx0, bx1 = max(0, int(math.floor(x0)) - 1), min(W, int(math.ceil(x1)) + 2)
+        by0, by1 = max(0, int(math.floor(y0)) - 1), min(H, int(math.ceil(y1)) + 2)
+        if bx1 > bx0 and by1 > by0:
+            ib.append([bx0, bx1, by0, by1])
+    area = 0
+    for bx0, bx1, by0, by1 in _merge_boxes(ib, m):
+        cx0, cx1, cy0, cy1 = max(0, bx0 - m), min(W, bx1 + m), max(0, by0 - m), min(H, by1 + m)
+        r = line_response(gray[cy0:cy1, cx0:cx1], ksize, pool)
+        canvas[by0:by1, bx0:bx1] = r[by0 - cy0:by1 - cy0, bx0 - cx0:bx1 - cx0]
+        area += (cx1 - cx0) * (cy1 - cy0)
+    return area / float(W * H)
 
 
 def _gray_of(frame: np.ndarray) -> np.ndarray:
@@ -263,8 +374,12 @@ class CvPolar:
     The rays span +-span degrees around the direction from the anchor to the frame's centre: no
     orientation is assumed."""
 
-    def __init__(self, ax: float, ay: float, w: int, h: int, span: float, dtheta: float, rstep: int = 2):
+    CHUNK_PX = 256
+
+    def __init__(self, ax: float, ay: float, w: int, h: int, span: float, dtheta: float, rstep: int = 2,
+                 pool: bool = False):
         self.ax, self.ay, self.rstep = float(ax), float(ay), int(rstep)
+        self.pool = pool
         centre = math.degrees(math.atan2(h / 2 - ay, w / 2 - ax))
         self.theta = np.arange(centre - span, centre + span + 1e-9, dtheta)
         self.dtheta = float(dtheta)
@@ -288,13 +403,21 @@ class CvPolar:
         ys = np.where(inside, my, np.nan)
         with np.errstate(all="ignore"), _quiet_nan():
             self.box = np.stack([np.nanmin(xs, 1), np.nanmax(xs, 1), np.nanmin(ys, 1), np.nanmax(ys, 1)], 1)
+            # the same per piece of CHUNK_PX along the rays: a window's line response is made in these boxes,
+            # not in the bounding box of the whole wedge (about half its area)
+            cols = self.chunk_cols = max(1, int(round(self.CHUNK_PX / self.rstep)))
+            self.cbox = np.stack([np.stack([np.nanmin(xs[:, j:j + cols], 1), np.nanmax(xs[:, j:j + cols], 1),
+                                            np.nanmin(ys[:, j:j + cols], 1), np.nanmax(ys[:, j:j + cols], 1)], 1)
+                                  for j in range(0, xs.shape[1], cols)], 1).astype(np.float32)
         self.den = self.inv = None
         self.den_k = None
         self.last_sigma = 1.0
+        self.last_trunc = np.zeros(0, bool)     # score(lim=...): rays whose best point is at their limit
 
     @property
     def nbytes(self) -> int:
-        return sum(a.nbytes for a in (self.map, self.insf, self.n, self.den, self.inv, self.box) if a is not None)
+        return sum(a.nbytes for a in (self.map, self.insf, self.n, self.den, self.inv, self.box, self.cbox)
+                   if a is not None)
 
     def _cache(self, bg_rays: int, min_len: float) -> None:
         if self.den_k == (bg_rays, min_len):
@@ -316,29 +439,76 @@ class CvPolar:
             return None
         return float(b[:, 0].min()), float(b[:, 1].max()), float(b[:, 2].min()), float(b[:, 3].max())
 
+    @staticmethod
+    def _runs(rows: np.ndarray):
+        """Contiguous runs of ``rows``: [(first ray, end ray, first position in rows, end position)]."""
+        br = np.flatnonzero(np.diff(rows) != 1)
+        p0, p1 = np.r_[0, br + 1], np.r_[br + 1, len(rows)]
+        return [(int(rows[a]), int(rows[b - 1]) + 1, int(a), int(b)) for a, b in zip(p0, p1)]
+
+    def col_of(self, r: float) -> int:
+        """The number of ray columns (from the first) that reach radius r px."""
+        return int(min(self.map.shape[1], max(1, math.ceil(r / self.rstep) - self.c0 + 1)))
+
+    def rows_lims(self, seeds: Sequence[Tuple[float, int, Optional[float]]]):
+        """rows_near for seeds (theta, r, reach px or None = the whole ray) -> (rows, per row the columns to
+        read) or (None, None)."""
+        if not seeds:
+            return None, None
+        n, full = len(self.theta), self.map.shape[1]
+        lim = np.zeros(n, np.int32)
+        th0 = float(self.theta[0])
+        for t, r, reach in seeds:
+            x = int(round((t - th0) / self.dtheta))
+            lo, hi = max(0, x - r), min(n, x + r + 1)
+            if hi > lo:
+                lim[lo:hi] = np.maximum(lim[lo:hi], full if reach is None else self.col_of(reach))
+        rows = np.flatnonzero(lim)
+        return (rows, lim[rows]) if len(rows) else (None, None)
+
+    def roi_pieces(self, rows: np.ndarray, lim: Optional[np.ndarray] = None,
+                   lim_from: Optional[np.ndarray] = None) -> List[Tuple[float, float, float, float]]:
+        """Boxes (x0, x1, y0, y1) holding the in-frame points of these rays: per contiguous run of rays, one
+        per CHUNK_PX along them; with ``lim`` (columns per row) only the pieces a run reads (its largest
+        limit), with ``lim_from`` only those beyond it."""
+        out = []
+        cols = self.chunk_cols
+        for lo, hi, a, b in self._runs(rows):
+            j1 = self.cbox.shape[1] if lim is None else -(-int(lim[a:b].max()) // cols)
+            j0 = 0 if lim_from is None else -(-int(lim_from[a:b].max()) // cols)
+            if j1 <= j0:
+                continue
+            bx = self.cbox[lo:hi, j0:j1]
+            with np.errstate(all="ignore"), _quiet_nan():
+                x0, x1 = np.nanmin(bx[:, :, 0], 0), np.nanmax(bx[:, :, 1], 0)
+                y0, y1 = np.nanmin(bx[:, :, 2], 0), np.nanmax(bx[:, :, 3], 0)
+            for j in np.flatnonzero(np.isfinite(x0)):
+                out.append((float(x0[j]), float(x1[j]), float(y0[j]), float(y1[j])))
+        return out
+
     def score(self, resp: np.ndarray, bg_rays: int, min_len: float, rows: Optional[np.ndarray] = None,
-              zmin: Optional[float] = None, sigma: Optional[float] = None):
+              zmin: Optional[float] = None, sigma: Optional[float] = None, lim: Optional[np.ndarray] = None):
         """-> (z, end_r, cover) over the rays ``rows`` (None = all); cover only where z >= zmin (else 0).
-        ``sigma`` given: the noise level to use (else estimated here, kept in ``last_sigma``)."""
+        ``sigma`` given: the noise level to use (else estimated here, kept in ``last_sigma``).  ``lim``
+        (columns per row): a run of rays is read up to its largest limit only; ``last_trunc`` then says
+        which rays' best point is at that limit (the rope may go on)."""
         self._cache(bg_rays, min_len)
+        full = self.map.shape[1]
         if rows is None:
-            blocks = [(0, len(self.theta))]
+            blocks = [(0, len(self.theta), full)]
         else:  # contiguous runs of the asked rays
-            br = np.flatnonzero(np.diff(rows) != 1)
-            starts = np.r_[rows[0], rows[br + 1]]
-            ends = np.r_[rows[br], rows[-1]] + 1
-            blocks = list(zip(starts.tolist(), ends.tolist()))
+            blocks = [(lo, hi, full if lim is None else int(lim[a:b].max())) for lo, hi, a, b in self._runs(rows)]
         ds, sub = [], []
-        for lo, hi in blocks:
-            p = cv2.remap(resp, self.map[lo:hi], None, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT,
-                          borderValue=0).astype(np.float32)
-            insf = self.insf[lo:hi]
+        for lo, hi, c1 in blocks:
+            p = _remap(resp, self.map[lo:hi, :c1], self.pool).astype(np.float32)
+            insf = self.insf[lo:hi, :c1]
             p *= insf
-            d = p - cv2.blur(p, (1, bg_rays), borderType=cv2.BORDER_REFLECT) / self.den[lo:hi]
+            d = p - cv2.blur(p, (1, bg_rays), borderType=cv2.BORDER_REFLECT) / self.den[lo:hi, :c1]
             d *= insf
             ds.append(d)
             if sigma is None:
                 sub.append(d[::3, ::5][insf[::3, ::5] > 0])
+        trunc = []
         if sigma is None:
             vals = np.concatenate(sub) if sub else np.zeros(0, np.float32)
             if vals.size:
@@ -348,9 +518,9 @@ class CvPolar:
                 sigma = 1.0
         self.last_sigma = sigma
         zs, rs, cvs = [], [], []
-        for (lo, hi), d in zip(blocks, ds):
+        for (lo, hi, c1), d in zip(blocks, ds):
             z = np.cumsum(d, axis=1)
-            z *= self.inv[lo:hi]
+            z *= self.inv[lo:hi, :c1]
             best = np.argmax(z, axis=1)
             ar = np.arange(len(best))
             zb = z[ar, best] / sigma
@@ -358,11 +528,13 @@ class CvPolar:
             cand = ar if zmin is None else np.flatnonzero(zb >= zmin)
             if len(cand):
                 col = np.arange(d.shape[1])
-                m = (d[cand] > 0) & (self.insf[lo:hi][cand] > 0) & (col[None, :] <= best[cand, None])
+                m = (d[cand] > 0) & (self.insf[lo:hi, :c1][cand] > 0) & (col[None, :] <= best[cand, None])
                 cover[cand] = m.sum(axis=1) / np.maximum(self.n[lo:hi][cand, best[cand]].astype(np.float32), 1.0)
             zs.append(zb)
             cvs.append(cover)
             rs.append((best + self.c0).astype(np.float32) * self.rstep)
+            trunc.append(np.full(len(best), c1 < full) & (best >= c1 - 3))
+        self.last_trunc = np.concatenate(trunc)
         return np.concatenate(zs), np.concatenate(rs), np.concatenate(cvs)
 
     def point(self, theta_deg: float, r: float) -> Tuple[float, float]:
@@ -402,7 +574,8 @@ def ray_peaks(z: np.ndarray, cover: np.ndarray, zmin: float, cov_min: float, nms
 
 
 # ---------------------------------------------------------------------------------------------- anchors
-def _zscore_thresholds(stack: np.ndarray, z: float, floor: float, max_frames: int):
+def _zscore_thresholds(stack: np.ndarray, z: float, floor: float, max_frames: int,
+                       pace: Callable[[], None] = lambda: None):
     """Per pixel, the response level a frame must reach to stand out of its history: median + z x MAD
     noise (>= floor x 8), as uint8 thresholds and a mask of pixels that never can (threshold > 255).
     The median / MAD come from at most ``max_frames`` frames spread over the stack, in row blocks."""
@@ -415,6 +588,7 @@ def _zscore_thresholds(stack: np.ndarray, z: float, floor: float, max_frames: in
         med = np.median(blk, axis=0).astype(np.float32)
         mad = np.median(np.abs(blk.astype(np.int16) - med.astype(np.int16)), axis=0).astype(np.float32)
         thr[y0:y0 + 96] = med + z * np.maximum(1.4826 * mad, floor * 8.0)
+        pace()
     thr = np.ceil(thr)
     never = (thr > 255).astype(np.uint8) * 255
     return np.minimum(thr, 255).astype(np.uint8), cv2.bitwise_not(never)
@@ -576,7 +750,8 @@ def _refine_anchor(an: dict, segs_all, stack, assign_px: float, tol: float, fit:
         P = P[ok]
         if not len(P):
             break
-        dist = np.abs((P[:, None, 0] - Cl[None, :, 0]) * -Dl[None, :, 1] + (P[:, None, 1] - Cl[None, :, 1]) * Dl[None, :, 0])
+        dist = np.abs((P[:, None, 0] - Cl[None, :, 0]) * -Dl[None, :, 1] +
+                      (P[:, None, 1] - Cl[None, :, 1]) * Dl[None, :, 0])
         cnt = (dist <= tol).sum(axis=1)
         b = int(np.argmax(cnt))
         if cnt[b] < max(6, 0.15 * n):
@@ -602,18 +777,24 @@ def _refine_anchor(an: dict, segs_all, stack, assign_px: float, tol: float, fit:
 
 
 def search_anchors(stack: np.ndarray, frame_size: Tuple[int, int], p: RopeParams,
-                   seed: int = 0) -> List[dict]:
+                   seed: int = 0, pace: Optional[Callable[[], None]] = None,
+                   known: Sequence[dict] = ()) -> List[dict]:
     """Anchors from a stack of line responses at 1/p.learn_ds size (time order), in full-frame px.
+    ``pace``: called between pieces of work (a search thread may sleep there).  ``known``: anchors (x, y, dir,
+    full-frame px) whose candidates are not validated (``known`` True, not kept: a settled search looks for
+    new ones only).
 
     -> every candidate: {x, y, seen, swing, kept, lines, ...}; ``kept`` = a rope of it swings."""
+    pace = pace or (lambda: None)
     s = 1.0 / p.learn_ds
     K, h, w = stack.shape
     W, H = frame_size
-    thr, can = _zscore_thresholds(stack, p.z, p.noise_floor, p.median_frames)
+    thr, can = _zscore_thresholds(stack, p.z, p.noise_floor, p.median_frames, pace)
     segs_all = []
     for r in stack:
         binary = cv2.bitwise_and(cv2.compare(r, thr, cv2.CMP_GE), can)
         segs_all.append(_segments(binary, p.votes * s, p.hough_len * s, p.max_gap * s, p.hough_theta))
+        pace()
     pad_s, assign_s = p.pad * s, p.assign_px * s
     coarse = _coarse_anchors(segs_all, w, h, pad_s, 1.0 / (p.acc_cell * s), assign_s, p.max_anchors, p.anchor_min)
     rng = np.random.default_rng(seed)
@@ -629,9 +810,16 @@ def search_anchors(stack: np.ndarray, frame_size: Tuple[int, int], p: RopeParams
     nms = max(1, int(round(p.nms / p.val_dtheta)))
     vstep = max(1, K // 75)
     for an in refined:
-        pol = CvPolar(an["x"], an["y"], w, h, p.span, p.val_dtheta, 1)
+        fx, fy = (an["x"] + 0.5) / s - 0.5, (an["y"] + 0.5) / s - 0.5
+        if any(o[0] <= p.same_px and o[1] <= p.same_along_px
+               for o in (_offsets(fx - a["x"], fy - a["y"], a.get("dir") or an.get("dir") or [0.0, 1.0])
+                         for a in known)):
+            an.update(known=True, kept=False, seen=1.0, swing=0.0)
+            continue
+        pol = CvPolar(an["x"], an["y"], w, h, p.span, p.val_dtheta, 1, p.cv_pool)
         best_th, best_i, zs, seen, n = [], [], [], 0, 0
         for r in stack[::vstep]:
+            pace()
             n += 1
             z, _, cover = pol.score(r, bg_rays, p.min_len * s, None, p.zmin)
             pk = ray_peaks(z, cover, p.zmin, p.coverage, nms)
@@ -663,34 +851,52 @@ class _Search:
     sample clock once its measured duration has gone by (replay: as the app would see it)."""
 
     def __init__(self, stack: np.ndarray, size: Tuple[int, int], p: RopeParams, t0: float, threaded: bool,
-                 seed: int):
+                 seed: int, duty: float = 1.0, known: Sequence[dict] = ()):
         self.t0 = t0
         self.result: Optional[List[dict]] = None
         self.error: Optional[BaseException] = None
         self.duration = 0.0
+        self.cpu_s = 0.0
+        self.release_s = p.inline_search_s
         self._done = threading.Event()
         self._args = (stack, size, p, seed)
+        self._known = [dict(x=a["x"], y=a["y"], dir=a.get("dir")) for a in known]
+        self._duty = duty if threaded else 1.0
+        self._last = 0.0
+        self._th = None
         if threaded:
             self._th = threading.Thread(target=self._run, name="RopeSearch", daemon=True)
             self._th.start()
         else:
-            self._th = None
             self._run()
 
     def _run(self) -> None:
         t = time.perf_counter()
+        # its CPU: the process's when inline (replays: nothing else runs), else this thread's (OpenCV's pool
+        # not counted: a lower bound)
+        cpu = time.thread_time if self._th is not None else time.process_time
+        c = cpu()
+        self._last = time.perf_counter()
         try:
-            self.result = search_anchors(*self._args)
+            self.result = search_anchors(*self._args, pace=self._pace if self._duty < 1.0 else None,
+                                         known=self._known)
         except BaseException as exc:  # noqa: BLE001 - handed to the worker, which fails with it
             self.error = exc
         self.duration = time.perf_counter() - t
+        self.cpu_s = cpu() - c
         self._args = None
         self._done.set()
+
+    def _pace(self) -> None:
+        """Sleep so that the search works at most ``duty`` of the time (the CPU it leaves to the frames)."""
+        now = time.perf_counter()
+        time.sleep(min(0.1, (now - self._last) * (1.0 / max(self._duty, 0.05) - 1.0)))
+        self._last = time.perf_counter()
 
     def ready(self, now: float) -> bool:
         if self._th is not None:
             return self._done.is_set()
-        return now >= self.t0 + self.duration
+        return now >= self.t0 + (self.release_s or self.duration)
 
     def join(self, timeout: Optional[float] = None) -> None:
         if self._th is not None:
@@ -811,7 +1017,7 @@ class PlateForeground:
         self.plate: Optional[np.ndarray] = None
         self.ds = 4
         self.frame_size: Optional[Tuple[int, int]] = None
-        self.cur: Optional[np.ndarray] = None      # this sample's frame at 1/ds (float32)
+        self.cur: Optional[np.ndarray] = None      # this sample's frame (full size; read at 1/ds around each end)
         self.gain = 1.0
         self.white = 255.0
         self.fits = False
@@ -850,9 +1056,11 @@ class PlateForeground:
                 return "empty-wall picture at another exposure"
         return None
 
-    def prepare(self, gray: np.ndarray, small: Optional[np.ndarray] = None) -> bool:
-        """This sample's frame at the plate's size and its brightness ratio to the plate (the median of the
-        last 10 decides whether the plate still describes this camera).  False: no usable plate."""
+    def prepare(self, gray: np.ndarray, small: Optional[np.ndarray] = None, gain: bool = True) -> bool:
+        """This sample's frame (kept: the shares read it at 1/ds around each end only) and, with ``gain``,
+        its brightness ratio to the plate from the whole frame at 1/ds (``small``, made here if not given; the
+        median of the last 10 ratios decides whether the plate still describes this camera); without, the
+        last ratio stands.  False: no usable plate."""
         H, W = gray.shape[:2]
         self.gains = self.gains[-10:]
         st = self.status((W, H))
@@ -860,13 +1068,16 @@ class PlateForeground:
             self.cur = None
             self.fits = False
             return False
+        if not gain and self.gains:
+            self.cur = gray if self.fits else None
+            return self.fits
         ds, p = self.ds, self.p
         h, w = H // ds, W // ds
         if small is None or small.shape != (h, w):
-            small = cv2.resize(gray[:h * ds, :w * ds], (w, h), interpolation=cv2.INTER_AREA)
-        self.cur = small.astype(np.float32)
+            small = _area(gray, ds, p.cv_pool)
+        self.cur = gray
         B = self.plate[:h, :w]
-        c, b = self.cur[::3, ::3], B[::3, ::3]
+        c, b = small[::3, ::3].astype(np.float32), B[::3, ::3]
         ok = (b >= 3.0) & (b < p.clip_dn) & (c < p.clip_dn)
         gain = 1.0
         if ok.mean() >= 0.05:
@@ -886,6 +1097,15 @@ class PlateForeground:
             self.cur = None
         return self.fits
 
+    def _cells(self, X: np.ndarray, Y: np.ndarray) -> np.ndarray:
+        """The frame at 1/ds (INTER_AREA: the block means, as the whole frame's resize) at cells (X, Y),
+        from their bounding box only."""
+        ds = self.ds
+        x0, x1, y0, y1 = int(X.min()), int(X.max()) + 1, int(Y.min()), int(Y.max()) + 1
+        crop = self.cur[y0 * ds:y1 * ds, x0 * ds:x1 * ds]
+        small = cv2.resize(crop, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA) if ds > 1 else crop
+        return small[Y - y0, X - x0].astype(np.float32)
+
     def share(self, ex: float, ey: float, theta: float) -> float:
         """Share of foreground cells in the disc (radius fg_radius) centred fg_ahead px past (ex, ey)."""
         if self.cur is None:
@@ -894,10 +1114,11 @@ class PlateForeground:
         t = math.radians(theta)
         cx = (ex + p.fg_ahead * math.cos(t) + 0.5) / ds - 0.5
         cy = (ey + p.fg_ahead * math.sin(t) + 0.5) / ds - 0.5
-        h, w = self.cur.shape
+        H, W = self.cur.shape[:2]
+        h, w = H // ds, W // ds
         X = np.clip(np.rint(cx + self._disc[0]).astype(np.int32), 0, w - 1)
         Y = np.clip(np.rint(cy + self._disc[1]).astype(np.int32), 0, h - 1)
-        c = self.cur[Y, X]
+        c = self._cells(X, Y)
         b = self.plate[Y, X]
         fg = np.where(b >= p.clip_dn, c <= self.white - p.below_white, np.abs(c - self.gain * b) >= p.fg_level)
         return float(fg.mean())
@@ -905,9 +1126,12 @@ class PlateForeground:
     def saturated(self, x: float, y: float) -> bool:
         if self.cur is None:
             return False
-        h, w = self.cur.shape
-        i, j = int(y) // self.ds, int(x) // self.ds
-        return 0 <= i < h and 0 <= j < w and self.cur[i, j] >= self.p.sat_level
+        ds = self.ds
+        H, W = self.cur.shape[:2]
+        i, j = int(y) // ds, int(x) // ds
+        if not (0 <= i < H // ds and 0 <= j < W // ds):
+            return False
+        return float(self._cells(np.array([j]), np.array([i]))[0]) >= self.p.sat_level
 
 
 class StreamWall:
@@ -947,12 +1171,17 @@ class StreamWall:
     def nbytes(self) -> int:
         return (0 if self.buf is None else self.buf.nbytes) + (0 if self.wall is None else 2 * self.wall.nbytes)
 
+    def due(self, t: float) -> bool:
+        """A frame is to be added at ``t``."""
+        p = self.p
+        return t - self.last_add >= (p.wall_fast_s if self.added_fast < p.wall_fast else p.wall_slow_s)
+
     def add(self, small: np.ndarray, t: float, keep: Sequence[Tuple[float, float]] = ()) -> None:
         """Offer this sample's frame at 1/wall_ds (uint8); ``keep``: points (full px) around which the wall
         stays as it is."""
         p = self.p
         fast = self.added_fast < p.wall_fast
-        if t - self.last_add < (p.wall_fast_s if fast else p.wall_slow_s):
+        if not self.due(t):
             return
         if self.buf is None or self.buf.shape[1:] != small.shape:
             self.reset()
@@ -981,11 +1210,17 @@ class StreamWall:
         self.added_fast += int(fast)
         self.last_add = t
 
-    def tick(self, t: float) -> bool:
-        """Advance the median by one band; True when a new wall was published."""
+    def tick(self, t: float, period: Optional[float] = None) -> bool:
+        """Advance the median by one band; True when a new wall was published.  A new median every
+        ``period`` s (default wall_refresh_s) while the fast frames come in, every wall_slow_refresh_s after
+        (a new frame every wall_slow_s), and only when frames came in since the last."""
         p = self.p
         if self._job is None:
-            if self.n >= p.wall_min and (self.wall is None or t - self.last_refresh >= p.wall_refresh_s):
+            per = p.wall_refresh_s if period is None else period
+            if self.added_fast >= p.wall_fast:
+                per = max(per, p.wall_slow_refresh_s)
+            if self.n >= p.wall_min and (self.wall is None or (t - self.last_refresh >= per and
+                                                               self.last_add > self.last_refresh)):
                 h = self.buf.shape[1]
                 self._job = {"r": 0, "out": np.empty(self.buf.shape[1:], np.float32), "n": self.n, "h": h}
                 self.last_refresh = t
@@ -1027,6 +1262,10 @@ class RopeFinder:
         self._next_id = 0
         self._anchor_key = 0
         self.inline_search_s = 0.0          # time this step spent in an inline search (not the sample's cost)
+        # process CPU seconds by stage (meaningful when the finder runs alone: replays): since the start, and
+        # this step's; the searches' own CPU is counted when they are adopted
+        self.cpu: Dict[str, float] = {}
+        self.cpu_sample: Dict[str, float] = {}
         self.bg_rays = max(3, int(round(2 * p.bg / p.dtheta)) | 1)
         self.nms = max(1, int(round(p.nms / p.dtheta)))
         self.bg_c = max(3, int(round(2 * p.bg / p.coarse)) | 1)
@@ -1049,7 +1288,9 @@ class RopeFinder:
         self.stack_new = 0
         self.search: Optional[_Search] = None
         self.searches = 0
+        self.quiet_searches = 0
         self.last_candidates: List[dict] = []
+        self.last_suspects: List[tuple] = []
         self.progress = 0.0
         self.last_stack_t = -1e9
         self.stats = {}
@@ -1066,7 +1307,7 @@ class RopeFinder:
         self.polars: List[CvPolar] = []
         self.coarse_pol: List[CvPolar] = []
         self.last_theta: List[List[float]] = []
-        self.seed_age: List[List[Tuple[float, int]]] = []
+        self.seed_age: List[List[Tuple[float, int, Optional[float]]]] = []   # (theta, samples missed, end r)
         self.sig: List[Optional[float]] = []
         self.group: List[int] = []
         self.gcent: List[np.ndarray] = []
@@ -1075,6 +1316,7 @@ class RopeFinder:
         self.loaded = Loaded(self.p.fg_min, self.p.loaded_window, self.p.loaded_share)
         self.force_disc = True
         self.si = 0
+        self.rescores = 0
         self.canvas: Optional[np.ndarray] = None
         self.roi_share: List[float] = []
         if self.anchors:
@@ -1104,9 +1346,10 @@ class RopeFinder:
         """Ray maps, groups and per-anchor follow state for self.anchors (tracks of groups kept by key)."""
         p, (W, H) = self.p, self.size
         A = self.anchors
-        self.polars = [a.get("_pol") or CvPolar(a["x"], a["y"], W, H, p.span, p.dtheta, p.rstep) for a in A]
-        self.coarse_pol = [a.get("_cpol") or CvPolar(a["x"], a["y"], W, H, p.span, p.coarse, p.coarse_rstep)
-                           for a in A]
+        self.polars = [a.get("_pol") or CvPolar(a["x"], a["y"], W, H, p.span, p.dtheta, p.rstep, p.cv_pool)
+                       for a in A]
+        self.coarse_pol = [a.get("_cpol") or CvPolar(a["x"], a["y"], W, H, p.span, p.coarse, p.coarse_rstep,
+                                                     p.cv_pool) for a in A]
         for a, pol, cp in zip(A, self.polars, self.coarse_pol):
             a["_pol"], a["_cpol"] = pol, cp
         n = len(A)
@@ -1135,13 +1378,29 @@ class RopeFinder:
         for a, g in zip(A, self.group):
             a["group"] = g
 
-    def _adopt(self, cands: List[dict], t: float, frame_number) -> None:
+    def _adopt(self, cands: List[dict], t: float, frame_number) -> Tuple[bool, bool]:
         """Kept candidates of a search: a known anchor found again (within same_px across its ropes and
         same_along_px along them) moves there when the new lines spread wider (more swing seen: the along-rope
-        position gets better); else a new anchor, followed unpublished for confirm_samples."""
+        position gets better); else a new anchor, followed unpublished for confirm_samples.
+        -> (changed: a new anchor or one moved >= settle_move_px; suspect: a candidate away from the anchors,
+        seen on min_seen of the stack, not kept)."""
         p = self.p
-        changed = False
+        changed = rebuild = False
         log = self.stats.setdefault("anchor_log", [])
+        # a candidate away from every anchor, not kept (yet): a rope that starts to swing?
+        suspect = False
+        self.last_suspects = []
+        for c in cands:
+            if c.get("kept"):
+                continue
+            u = c.get("dir") or [0.0, 1.0]
+            offs = [_offsets(c["x"] - a["x"], c["y"] - a["y"], a.get("dir") or u) for a in self.anchors]
+            if c.get("seen", 0.0) >= p.min_seen and not any(o[0] <= p.same_px and o[1] <= p.same_along_px
+                                                            for o in offs):
+                suspect = True
+                self.last_suspects.append((round(float(c["x"])), round(float(c["y"])),
+                                           round(float(c.get("seen", 0)), 2), round(float(c.get("swing", 0)), 1),
+                                           c.get("lines")))
         for c in sorted((c for c in cands if c.get("kept")), key=lambda c: -c.get("lines", 0)):
             u = c.get("dir") or [0.0, 1.0]
             match, best = None, None
@@ -1154,13 +1413,14 @@ class RopeFinder:
                      "swing": round(float(c.get("swing", 0)), 1), "spread": round(float(c.get("spread", 0)), 1)}
             if match is not None:
                 if c.get("spread", 0.0) >= match.get("spread", 0.0) + p.better_spread:
-                    log.append(dict(entry, event="moved", key=match["key"],
-                                    by=round(math.hypot(c["x"] - match["x"], c["y"] - match["y"]), 1)))
+                    by = math.hypot(c["x"] - match["x"], c["y"] - match["y"])
+                    log.append(dict(entry, event="moved", key=match["key"], by=round(by, 1)))
+                    changed |= by >= p.settle_move_px
                     match.update(x=float(c["x"]), y=float(c["y"]), dir=u, spread=float(c.get("spread", 0.0)),
                                  lines=c.get("lines"), swing=c.get("swing"))
                     match.pop("_pol", None)
                     match.pop("_cpol", None)
-                    changed = True
+                    rebuild = True
                 continue
             if len(self.anchors) >= p.max_anchors:
                 continue
@@ -1171,15 +1431,16 @@ class RopeFinder:
                                  "swing": c.get("swing"), "lines": c.get("lines"), "found_t": t,
                                  "found_frame": frame_number, "found_sample": self.samples})
             log.append(dict(entry, event="new", key=self._anchor_key))
-            changed = True
-        if changed:
+            changed = rebuild = True
+        if rebuild:
             self._build_anchors()
+        return changed, suspect
 
     def _stack_add(self, resp: np.ndarray, t: float) -> None:
         p = self.p
         H, W = resp.shape
         ds = p.learn_ds
-        small = cv2.resize(resp, (W // ds, H // ds), interpolation=cv2.INTER_AREA)
+        small = _area(resp, ds, p.cv_pool)
         if self.stack is None or self.stack.shape[1:] != small.shape:
             self.stack = np.zeros((p.learn_frames,) + small.shape, np.uint8)
             self.stack_n = self.stack_head = self.stack_new = 0
@@ -1205,15 +1466,35 @@ class RopeFinder:
             if s.error is not None:
                 raise s.error
             self.searches += 1
+            self.cpu["search"] = self.cpu.get("search", 0.0) + s.cpu_s
+            self.cpu_sample["search"] = self.cpu_sample.get("search", 0.0) + s.cpu_s
             self.last_candidates = s.result or []
             self.stats["search_s"] = self.stats.get("search_s", []) + [round(s.duration, 3)]
-            self._adopt(self.last_candidates, t, frame_number)
+            changed, suspect = self._adopt(self.last_candidates, t, frame_number)
+            self.quiet_searches = 0 if changed or suspect else self.quiet_searches + 1
+            self.stats.setdefault("search_log", []).append(
+                {"t": round(t, 1), "frame": frame_number, "s": round(s.duration, 2), "cands": len(self.last_candidates),
+                 "kept": sum(1 for c in self.last_candidates if c.get("kept")), "changed": changed,
+                 "suspect": suspect, "settled": self._settled(t), "suspects": self.last_suspects})
+        every = p.search_every_settled if self._settled(t) else p.search_every
         if self.search is None and self.stack_n >= p.learn_min and \
-                (self.stack_new >= p.search_every or (self.searches == 0 and self.stack_new >= p.learn_min)):
+                (self.stack_new >= every or (self.searches == 0 and self.stack_new >= p.learn_min)):
             self.stack_new = 0
-            self.search = _Search(self._stack_ordered(), self.size, p, t, p.search_thread, seed=self.searches)
+            c = time.process_time()
+            st = self._stack_ordered()
+            self._acc("search_copy", c)
+            settled = self._settled(t)
+            # settled: the known anchors' candidates are not validated (no move then: the lines refine them)
+            self.search = _Search(st, self.size, p, t, p.search_thread, seed=self.searches,
+                                  duty=p.search_duty if settled else 1.0, known=self.anchors if settled else ())
             if not p.search_thread:
                 self.inline_search_s += self.search.duration     # live it runs beside the sampling
+
+    def _settled(self, t: float) -> bool:
+        """Searches may be rare: anchors confirmed, the last searches quiet, every anchor's ropes seen lately."""
+        p = self.p
+        return bool(self.anchors) and self.quiet_searches >= p.settle_searches and \
+            all(a["confirm"] <= 0 and t - a.get("seen_t", a.get("found_t", t)) <= p.lost_s for a in self.anchors)
 
     def _learn_progress(self) -> float:
         """0..1 for the status: the stack filling, then the best candidate's seen / swing."""
@@ -1239,12 +1520,18 @@ class RopeFinder:
                 self.forget_anchors()
             self.size = (W, H)
         self.samples += 1
+        self.cpu_sample = {}
         following = bool(self.anchors)
+        c = time.process_time()
         fgx, wall_note = self._wall(gray, t, W, H)
+        c = self._acc("wall", c)
         if not following:
             # learning: one sample in learn_every into the stack
             if (self.samples - 1) % max(1, p.learn_every) == 0:
-                self._stack_add(line_response(gray, p.ksize), t)
+                r = line_response(gray, p.ksize, p.cv_pool)
+                c = self._acc("learn_resp", c)
+                self._stack_add(r, t)
+                c = self._acc("stack", c)
             self._learning_tick(t, frame_number)
             ends: List[RopeEnd] = []
         else:
@@ -1275,21 +1562,25 @@ class RopeFinder:
         """This sample's wall: Calibrate's plate when usable (``wall`` auto / plate), else the one learned from
         the stream (auto / stream).  -> (its PlateForeground or None, status note or None)."""
         p = self.p
+        # the whole frame at 1/wall_ds only for a brightness ratio (one sample in wall_gain_every) or a frame
+        # into the stream's wall; the shares read the frame around each end only
+        gain = (self.samples - 1) % max(1, p.wall_gain_every) == 0
+        use_stream = p.wall != "plate"
         small = None
-        if p.wall != "plate" or self.fg.plate is not None:
-            ds = p.wall_ds
-            h, w = H // ds, W // ds
-            small = cv2.resize(gray[:h * ds, :w * ds], (w, h), interpolation=cv2.INTER_AREA)
+        if (gain and (self.fg.plate is not None or use_stream)) or (use_stream and self.stream.due(t)):
+            small = _area(gray, p.wall_ds, p.cv_pool)
         if self.fg.plate is not None:
-            self.fg.prepare(gray, small if self.fg.ds == p.wall_ds else None)
+            self.fg.prepare(gray, small if self.fg.ds == p.wall_ds else None, gain)
         plate_why = self.fg.status((W, H))
         stream_why = None
-        if p.wall != "plate":
-            self.stream.add(small, t, self._keep)
-            if self.stream.tick(t):
+        if use_stream:
+            if small is not None:
+                self.stream.add(small, t, self._keep)
+            in_use = p.wall == "stream" or plate_why is not None
+            if self.stream.tick(t, p.wall_refresh_s if in_use else p.wall_spare_refresh_s):
                 self.fg_stream.set_plate(self.stream.wall, p.wall_ds, (W, H), keep_history=True)
             if self.stream.ready:
-                self.fg_stream.prepare(gray, small)
+                self.fg_stream.prepare(gray, small, gain)
                 stream_why = self.fg_stream.status((W, H))
         if p.wall != "stream" and plate_why is None:
             self.wall_src = "plate"
@@ -1310,6 +1601,14 @@ class RopeFinder:
         self._next_id += 1
         return self._next_id
 
+    def _acc(self, key: str, c0: float) -> float:
+        """Count the process CPU since ``c0`` to ``key``; -> now."""
+        c1 = time.process_time()
+        d = c1 - c0
+        self.cpu[key] = self.cpu.get(key, 0.0) + d
+        self.cpu_sample[key] = self.cpu_sample.get(key, 0.0) + d
+        return c1
+
     def _follow(self, gray: np.ndarray, t: float, frame_number, fgx: Optional[PlateForeground]) -> List[RopeEnd]:
         """Research stages 6-9 on the followed anchors (live_ropes' cv path); loaded against ``fgx`` (None: no
         usable wall, never loaded)."""
@@ -1317,44 +1616,42 @@ class RopeFinder:
         plate_ok = fgx is not None
         A = self.anchors
         W, H = self.size
+        c_t = time.process_time()
         disc = self.si % p.full_every == 0 or self.force_disc
         self.force_disc = False
         self.si += 1
         plan = None
         if not disc and self.canvas is not None:
-            # between discovery samples only the followed ropes' windows are read: the line response in
-            # their bounding box only (16 px of context: blur 3 + closing 6 + dilation 1); the rest is stale
+            # between discovery samples only the followed ropes' windows are read, each up to reach_px past
+            # its rope's last end: the line response in pieces of them only (16 px of context: blur 3 +
+            # closing 6 + dilation 1); the rest is stale
             plan, boxes = [], []
             for k, pol in enumerate(self.polars):
-                rws = pol.rows_near([(th, self.win_rows) for th in self.last_theta[k]])
-                plan.append(rws)
+                rws, lim = pol.rows_lims([(th, self.win_rows, None if e is None or p.reach_px <= 0 else e + p.reach_px)
+                                          for th, _, e in self.seed_age[k]])
+                plan.append((rws, lim))
                 if rws is not None:
                     pol._cache(self.bg_rays, p.min_len)
-                    b = pol.roi(rws)
-                    if b is not None:
-                        boxes.append(b)
+                    boxes += pol.roi_pieces(rws, lim)
             if boxes:
-                m = p.roi_margin
-                x0 = max(0, int(min(b[0] for b in boxes)) - m)
-                x1 = min(W, int(max(b[1] for b in boxes)) + m + 1)
-                y0 = max(0, int(min(b[2] for b in boxes)) - m)
-                y1 = min(H, int(max(b[3] for b in boxes)) + m + 1)
-                self.canvas[y0:y1, x0:x1] = line_response(gray[y0:y1, x0:x1], p.ksize)
-                self.roi_share.append((x1 - x0) * (y1 - y0) / float(W * H))
+                self.roi_share.append(respond_boxes(gray, self.canvas, boxes, p.ksize, p.roi_margin, p.cv_pool))
             resp = self.canvas
+            c_t = self._acc("resp_roi", c_t)
         else:
-            resp = self.canvas = line_response(gray, p.ksize)
+            resp = self.canvas = line_response(gray, p.ksize, p.cv_pool)
             self.roi_share.append(1.0)
+            c_t = self._acc("resp_full", c_t)
             if t - self.last_stack_t >= p.follow_learn_s and len(A) < p.max_anchors:
                 self._stack_add(resp, t)     # learning goes on: a dancer who first moves later
+                c_t = self._acc("stack", c_t)
         ngroups = len(self.gcent)
         cands: List[List[dict]] = [[] for _ in range(ngroups)]
         for k, pol in enumerate(self.polars):
             a = A[k]
             zthr = max(p.zmin, p.zrel * a["zref"])
-            rows = None
+            rows = lim = None
             if plan is not None:
-                rows = plan[k]
+                rows, lim = plan[k]
                 if rows is None:
                     self.last_theta[k] = []
                     continue
@@ -1375,32 +1672,46 @@ class RopeFinder:
                     self.last_theta[k] = []
                     continue
             z, end_r, cover = pol.score(resp, self.bg_rays, p.min_len, rows, zthr,
-                                        self.sig[k] if rows is not None else None)
+                                        self.sig[k] if rows is not None else None, lim)
+            peaks = ray_peaks(z, cover, zthr, p.coverage, self.nms)
+            if lim is not None and any(pol.last_trunc[j] for j in peaks):
+                # a rope reaches its window's end: the rest of these rays now, and read them whole
+                self.rescores += 1
+                c_t = self._acc("scan", c_t)
+                share = respond_boxes(gray, self.canvas, pol.roi_pieces(rows, None, lim), p.ksize, p.roi_margin,
+                                      p.cv_pool)
+                if self.roi_share:
+                    self.roi_share[-1] += share
+                c_t = self._acc("resp_roi", c_t)
+                z, end_r, cover = pol.score(resp, self.bg_rays, p.min_len, rows, zthr, self.sig[k])
+                peaks = ray_peaks(z, cover, zthr, p.coverage, self.nms)
             th_all = pol.theta[rows]
             found = []
             gc = self.gcent[self.group[k]]
-            for j in ray_peaks(z, cover, zthr, p.coverage, self.nms):
+            for j in peaks:
                 th = float(th_all[j])
                 ex, ey = pol.point(th, float(end_r[j]))
                 gth = math.degrees(math.atan2(ey - gc[1], ex - gc[0]))
                 gth = th + ((gth - th + 180.0) % 360.0 - 180.0)  # no wrap at +-180
                 cands[self.group[k]].append({"k": k, "theta": th, "z": float(z[j]), "cover": float(cover[j]),
                                              "end_r": float(end_r[j]), "ex": ex, "ey": ey, "gth": gth})
-                found.append(th)
+                found.append((th, float(end_r[j])))
+                a["seen_t"] = t
                 if a["confirm"] > 0:
                     a["zs"].append(float(z[j]))
             # a rope missed at this sample keeps its window for keep_lost samples (a dim frame, a hand on it)
-            ages = dict(self.seed_age[k])
-            nxt = [(th, 0) for th in found]
+            ages = {th: (age, e) for th, age, e in self.seed_age[k]}
+            nxt = [(th, 0, e) for th, e in found]
             for th in self.last_theta[k]:
-                gone = all(abs(th - q) > p.window / 2 for q in found)
-                if ages.get(th, 0) == 0 and gone:
+                gone = all(abs(th - q) > p.window / 2 for q, _ in found)
+                age, e = ages.get(th, (0, None))
+                if age == 0 and gone:
                     self.force_disc = True  # a followed rope missed (a camera stall, a fast swing): look everywhere
-                age = ages.get(th, 0) + 1
-                if age <= p.keep_lost and gone:
-                    nxt.append((th, age))
+                if age + 1 <= p.keep_lost and gone:
+                    nxt.append((th, age + 1, e))
             self.seed_age[k] = nxt
-            self.last_theta[k] = [th for th, _ in nxt]
+            self.last_theta[k] = [th for th, _, _ in nxt]
+        c_t = self._acc("scan", c_t)
         # anchors in confirmation: zref from their own ropes at full size
         for a in A:
             if a["confirm"] > 0:
@@ -1443,8 +1754,10 @@ class RopeFinder:
             mine.sort(key=lambda m: (m[0]["gth"], m[2]))
             alive.update(self.tracks[g].tr)
             if fit_now:
+                c_t = self._acc("ends", c_t)
                 for c in kept:
                     self._fit_rope(resp, c)
+                c_t = self._acc("lines", c_t)
             for c, tid, hid in mine:
                 # no usable wall: no word on this sample (the wall's first samples then decide at once)
                 loaded = self.loaded(tid, None if hid or not plate_ok else c["fg"]) and plate_ok
@@ -1454,8 +1767,10 @@ class RopeFinder:
                                    loaded=bool(loaded), hidden=bool(hid), fg=float(c["fg"]), z=float(c["z"]),
                                    anchor=int(c["k"]), group=int(g)))
         self.loaded.forget(alive)
+        c_t = self._acc("ends", c_t)
         if p.refine_every > 0 and self.si % p.refine_every == 0:
             self._refine_from_lines(t, frame_number)
+            self._acc("lines", c_t)
         return out
 
     def _fit_rope(self, resp: np.ndarray, c: dict) -> None:
