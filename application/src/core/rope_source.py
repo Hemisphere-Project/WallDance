@@ -401,13 +401,13 @@ class CvPolar:
         self.n = np.cumsum(inside, axis=1, dtype=np.uint16)
         xs = np.where(inside, mx, np.nan)
         ys = np.where(inside, my, np.nan)
-        with np.errstate(all="ignore"), _quiet_nan():
-            self.box = np.stack([np.nanmin(xs, 1), np.nanmax(xs, 1), np.nanmin(ys, 1), np.nanmax(ys, 1)], 1)
+        with np.errstate(all="ignore"):
+            self.box = np.stack([_lo(xs, 1), _hi(xs, 1), _lo(ys, 1), _hi(ys, 1)], 1)
             # the same per piece of CHUNK_PX along the rays: a window's line response is made in these boxes,
             # not in the bounding box of the whole wedge (about half its area)
             cols = self.chunk_cols = max(1, int(round(self.CHUNK_PX / self.rstep)))
-            self.cbox = np.stack([np.stack([np.nanmin(xs[:, j:j + cols], 1), np.nanmax(xs[:, j:j + cols], 1),
-                                            np.nanmin(ys[:, j:j + cols], 1), np.nanmax(ys[:, j:j + cols], 1)], 1)
+            self.cbox = np.stack([np.stack([_lo(xs[:, j:j + cols], 1), _hi(xs[:, j:j + cols], 1),
+                                            _lo(ys[:, j:j + cols], 1), _hi(ys[:, j:j + cols], 1)], 1)
                                   for j in range(0, xs.shape[1], cols)], 1).astype(np.float32)
         self.den = self.inv = None
         self.den_k = None
@@ -479,9 +479,9 @@ class CvPolar:
             if j1 <= j0:
                 continue
             bx = self.cbox[lo:hi, j0:j1]
-            with np.errstate(all="ignore"), _quiet_nan():
-                x0, x1 = np.nanmin(bx[:, :, 0], 0), np.nanmax(bx[:, :, 1], 0)
-                y0, y1 = np.nanmin(bx[:, :, 2], 0), np.nanmax(bx[:, :, 3], 0)
+            with np.errstate(all="ignore"):
+                x0, x1 = _lo(bx[:, :, 0], 0), _hi(bx[:, :, 1], 0)
+                y0, y1 = _lo(bx[:, :, 2], 0), _hi(bx[:, :, 3], 0)
             for j in np.flatnonzero(np.isfinite(x0)):
                 out.append((float(x0[j]), float(x1[j]), float(y0[j]), float(y1[j])))
         return out
@@ -552,17 +552,16 @@ class CvPolar:
         return sel if len(sel) else None
 
 
-class _quiet_nan:
-    """Silence numpy's « All-NaN slice » warning (rays with no in-frame point)."""
+def _lo(a: np.ndarray, axis: int) -> np.ndarray:
+    """``np.nanmin`` without its « All-NaN slice » warning (NaN there: rays with no in-frame point).  Not
+    ``warnings.catch_warnings``: it rewrites the process-wide filter list, and this runs on the rope thread and
+    its search thread at once."""
+    return np.fmin.reduce(a, axis=axis)
 
-    def __enter__(self):
-        import warnings
-        self._w = warnings.catch_warnings()
-        self._w.__enter__()
-        warnings.simplefilter("ignore", RuntimeWarning)
 
-    def __exit__(self, *exc):
-        self._w.__exit__(*exc)
+def _hi(a: np.ndarray, axis: int) -> np.ndarray:
+    """``np.nanmax``, likewise."""
+    return np.fmax.reduce(a, axis=axis)
 
 
 def ray_peaks(z: np.ndarray, cover: np.ndarray, zmin: float, cov_min: float, nms: int) -> List[int]:
