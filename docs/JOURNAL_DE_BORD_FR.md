@@ -25,9 +25,9 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
-## Séance des 14 et 15 décembre 2026 — les cordes comme second détecteur <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+## Séance des 14 et 15 décembre 2026 — les cordes comme second détecteur <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 
-En bref : chaque danseur est suspendu à sa corde, et le bas de la corde montre où il est. WallDance suit maintenant les cordes à côté du détecteur ; dans les duos, il retrouve plus souvent le danseur qu'il perdait. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+En bref : chaque danseur est suspendu à sa corde, et le bas de la corde montre où il est. WallDance suit maintenant les cordes à côté du détecteur ; dans les duos, il retrouve plus souvent le danseur qu'il perdait. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 
 ### Où on en était
 
@@ -42,32 +42,32 @@ En bref : chaque danseur est suspendu à sa corde, et le bas de la corde montre 
 
 ### Ce qu'on a fait
 
-- **La case `Ropes`**, dans `3 Live`, sous `Markers`. WallDance apprend seul où les cordes sont accrochées, à leur balancement, pendant les 20 à 70 premières secondes de danse. Aucun geste du régisseur. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **La case `Ropes`**, dans `3 Live`, sous `Markers`. WallDance apprend seul où les cordes sont accrochées, à leur balancement, pendant les 20 à 70 premières secondes de danse. Aucun geste du régisseur. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - WallDance suit ensuite le bas de chaque corde, environ dix fois par seconde. Sans corde visible, il n'apprend rien et ne change rien.
 - **Jamais à la place du détecteur.** Quand WallDance voit moins de danseurs que `Max dancers`, il envoie un point en double. Si le bas d'une corde montre un danseur que le détecteur ne voit pas, ce point y va : chacun des deux danseurs a son point.
 - **Les numéros suivent les cordes** : deux danseurs suspendus à deux cordes, que WallDance échange, retrouvent chacun le leur.
 - **L'image de fond** : celle du calibrage à vide s'il y en a une ; sinon, les cordes font la leur à partir des images de la caméra.
-- **Cochée par défaut**, à la demande de Thomas le 14 décembre. Le projet garde la case : un projet sauvegardé avec la case décochée la garde décochée. `Mirror` et `Rotate` font réapprendre les cordes. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
-- **Case décochée** : exactement les points de la version du 12/12. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Cochée par défaut**, à la demande de Thomas le 14 décembre. Le projet garde la case : un projet sauvegardé avec la case décochée la garde décochée. `Mirror` et `Rotate` font réapprendre les cordes. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Case décochée** : exactement les points de la version du 12/12. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - Le guide, la fiche et la page des messages décrivent la case et sa ligne `ropes: …`.
 
 ### Ce que ça apporte
 
-Rejoué sur la machine d'analyse avec le vrai logiciel, sur les prises du 8 octobre et la prise 6 du 8 décembre : <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+Rejoué sur la machine d'analyse avec le vrai logiciel, sur les prises du 8 octobre et la prise 6 du 8 décembre : <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 
-- **Les deux danseurs couverts** : 76 % du temps au lieu de 64 sur le duo qui se balance, 79 % au lieu de 76 sur « mur 3 », 81 % au lieu de 80 sur « mur 4 ». Les autres prises : à un point près. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
-- **Prise 6 du 8 décembre** : deux positions séparées 67 % du temps, au lieu de 27. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Les deux danseurs couverts** : 76 % du temps au lieu de 64 sur le duo qui se balance, 79 % au lieu de 76 sur « mur 3 », 81 % au lieu de 80 sur « mur 4 ». Les autres prises : à un point près. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Prise 6 du 8 décembre** : deux positions séparées 67 % du temps, au lieu de 27. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - **La part des points posés sur un danseur** : inchangée.
-- **Les changements de nom**, toutes prises : 93 au lieu de 100. Moins sur « mur 3 » (35 au lieu de 54) et sur « mur 4 » (1 au lieu de 6). <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
-- **Plus de changements de nom sur trois prises.** Une danseuse seule sur le mur : le point en double se pose sur le bas de sa corde, 40 à 60 px plus loin. La mesure lui compte alors un changement de nom, alors que les deux points restent sur elle. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Les changements de nom**, toutes prises : 93 au lieu de 100. Moins sur « mur 3 » (35 au lieu de 54) et sur « mur 4 » (1 au lieu de 6). <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Plus de changements de nom sur trois prises.** Une danseuse seule sur le mur : le point en double se pose sur le bas de sa corde, 40 à 60 px plus loin. La mesure lui compte alors un changement de nom, alors que les deux points restent sur elle. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - Sur le duo qui se balance, la danseuse retrouvée par la corde reçoit un nom. Elle le perd quand WallDance la retrouve lui-même sous l'autre numéro.
 
 ### Limites et ce qui reste
 
-- **Il faut des cordes qui se balancent** : deux danseurs suspendus immobiles ne leur apprennent rien (« mur2 5 »). <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
-- **Pendant les 20 à 70 premières secondes de danse**, les cordes s'apprennent : elles n'aident pas encore. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Il faut des cordes qui se balancent** : deux danseurs suspendus immobiles ne leur apprennent rien (« mur2 5 »). <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Pendant les 20 à 70 premières secondes de danse**, les cordes s'apprennent : elles n'aident pas encore. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - **Une danseuse seule** peut recevoir son second point près du bas de sa corde, et non sur elle.
-- **Le coût**, sur la machine d'analyse (4 cœurs, 2012) : 3 ms de plus par image, 43,5 ms au lieu de 40,5 en médiane. Le temps sous lequel passent 95 % des images augmente de 7 ms. <!-- src: hub log 2026-12-15 ; commit walldance: ropes: the rope co-detector in the app -->
+- **Le coût**, sur la machine d'analyse (4 cœurs, 2012) : 3 ms de plus par image, 43,5 ms au lieu de 40,5 en médiane. Le temps sous lequel passent 95 % des images augmente de 7 ms. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
 - À vérifier sur le portable du spectacle, à côté de TouchDesigner, pendant la séance avec Nico.
 
 ## Séance du 11 décembre 2026 — les prises du 8 décembre, la sauvegarde seule, les réglages du 12/12 <!-- src: hub log 2026-12-11 ; hub log 2026-12-08 ; commit walldance: the project saves itself after a change, and after a Calibrate ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
