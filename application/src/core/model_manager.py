@@ -12,7 +12,13 @@ from enum import Enum
 from typing import Callable, NamedTuple, Optional, Tuple, Union
 
 import cv2
-from ultralytics import YOLO
+try:
+    from ultralytics import YOLO
+except ImportError as _no_ultralytics:   # A1: the CPU-only suite imports this module without the GPU stack;
+    _NO_ULTRALYTICS = str(_no_ultralytics)  # a load there still fails, and says why
+
+    def YOLO(*_args, **_kwargs):
+        raise ImportError(f"ultralytics is not installed ({_NO_ULTRALYTICS}): no model can load")
 
 from core.config import CV2_NUM_THREADS, MODELS_DIR
 from core.engine_build import DYN_TAG, dyn_engine_name, dyn_sidecar_name, read_sidecar
