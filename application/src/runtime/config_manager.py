@@ -248,6 +248,9 @@ class ConfigManager:
         # D33: a detection key the file lacks gets the code default (the D27
         # settings), not the previous project's in-memory value.
         config = self._fill_defaults(flat, os.path.basename(config_filepath))
+        # A5 (#t-026 ③): the project against the validated recipe, said once at load (read-only)
+        print(f"[Recipe] {os.path.basename(config_filepath)}: "
+              f"{config_schema.recipe_line(config_schema.recipe_deviations(config))}")
 
         # 5. Extract model info before applying config
         model_name = config["model"]

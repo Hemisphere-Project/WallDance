@@ -63,6 +63,8 @@ from core.config import (
     SHOW_KEYPOINTS,
     SHOW_SKELETON,
     FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, ROPE_SOURCE, TRACKER_REACH_MIN_PX,
+    TRACKER_SWAP_CORRECTORS, MOTION_CROSSVAL_CONFIDENT_MIN_KPTS, MOTION_CROSSVAL_CONFIDENT_MIN_CONF,
+    MOTION_CROSSVAL_FRAMEDIFF_MIN_RATIO,
     PLATE_CAPTURE_FRAMES,
     SHOW_BALL,
     SHOW_TRAILS,
@@ -804,6 +806,8 @@ class WallDanceApp:
         # Sensitivity macro (UX_PLAN U5): one operator dial; 50 = calibrated seed.
         self.sensitivity: float = 50.0
         self._sensitivity_conf_seed: float = YOLO_CONFIDENCE
+        # A5 (#t-026 ①): the calibration's « Dial B helps here » verdict, held so a Save keeps it
+        self._dial_b_relevant: bool = True
         self._sensitivity_var_anchor: float = self.processor.get_motion_var_threshold()
         # Rig sheet (MRK-0): lens/aperture/focus/illuminator/distances -- what
         # the camera cannot report; saved per project, copied into every .meta.
@@ -1492,6 +1496,13 @@ class WallDanceApp:
             # a known-N Apply does not silently drop them (CONT-1 / BUG-4).
             "tracker_intermittent_confirm": self.tracker.intermittent_confirm,
             "tracker_ghost_skeleton_age": self.tracker.ghost_skeleton_age,
+            # A5 (#t-026 ①): the five keys the load applies and the save used to drop (audit 2026-11
+            # config-surface F4) -- written by the known-N / auto-tune Apply, lost at the next Save.
+            "tracker_swap_correctors": self.tracker.swap_correctors,
+            "crossval_skel_min_kpts": self.settings.crossval_skel_min_kpts,
+            "crossval_skel_min_conf": self.settings.crossval_skel_min_conf,
+            "crossval_motion_min_ratio": self.settings.crossval_motion_min_ratio,
+            "dial_b_relevant": self._dial_b_relevant,
             # Dancer ids (identity slots, CONT-6) -- shared keys.
             "identity_slots_enabled": self.settings.identity_slots_enabled,
             "max_dancers": self.settings.max_dancers,
@@ -1813,17 +1824,22 @@ class WallDanceApp:
             self.tracker.intermittent_confirm = bool(config["tracker_intermittent_confirm"])
         if "tracker_ghost_skeleton_age" in config:   # frozen-gate age (known-N, CONT-1)
             self.tracker.ghost_skeleton_age = int(config["tracker_ghost_skeleton_age"])
-        if "tracker_swap_correctors" in config:
-            self.tracker.swap_correctors = bool(config["tracker_swap_correctors"])
+        # A5 (#t-026 ①): saved since A5, so a full project load without the key takes the code default --
+        # never the previous project's value, which the next Save would now write into this project.
+        if "tracker_swap_correctors" in config or full_config:
+            self.tracker.swap_correctors = bool(config.get("tracker_swap_correctors", TRACKER_SWAP_CORRECTORS))
         # Per-scene crossval gates (θ_s / θ_m — the known-N tier, G4). Applied in
         # replay (replay.py:209-211) but dropped live; wire them so a known-N-tuned
         # project takes effect at show time. Absent = the ProcessingSettings default.
-        if "crossval_skel_min_kpts" in config:
-            self.settings.crossval_skel_min_kpts = int(config["crossval_skel_min_kpts"])
-        if "crossval_skel_min_conf" in config:
-            self.settings.crossval_skel_min_conf = float(config["crossval_skel_min_conf"])
-        if "crossval_motion_min_ratio" in config:
-            self.settings.crossval_motion_min_ratio = float(config["crossval_motion_min_ratio"])
+        if "crossval_skel_min_kpts" in config or full_config:
+            self.settings.crossval_skel_min_kpts = int(config.get("crossval_skel_min_kpts",
+                                                                  MOTION_CROSSVAL_CONFIDENT_MIN_KPTS))
+        if "crossval_skel_min_conf" in config or full_config:
+            self.settings.crossval_skel_min_conf = float(config.get("crossval_skel_min_conf",
+                                                                    MOTION_CROSSVAL_CONFIDENT_MIN_CONF))
+        if "crossval_motion_min_ratio" in config or full_config:
+            self.settings.crossval_motion_min_ratio = float(config.get("crossval_motion_min_ratio",
+                                                                       MOTION_CROSSVAL_FRAMEDIFF_MIN_RATIO))
         if "motion_sensitivity" in config:
             self.processor.set_motion_sensitivity(config["motion_sensitivity"])
             self._sync("slider","motion_sensitivity", config["motion_sensitivity"])
@@ -1900,7 +1916,10 @@ class WallDanceApp:
         # writes `dial_b_relevant` (drop-rate at the tuned config still leaves
         # gaps gap-bridging could address). Absent = visible (no regression);
         # False hides it on the live surface (raw slider stays in Advanced).
-        self.bus.publish(api.DialBVisible(bool(config.get("dial_b_relevant", True))))
+        # A5 (#t-026 ①): held and saved; a lighting-profile bundle without the key leaves it as it is.
+        if "dial_b_relevant" in config or full_config:
+            self._dial_b_relevant = bool(config.get("dial_b_relevant", True))
+        self.bus.publish(api.DialBVisible(self._dial_b_relevant))
 
         # OSC
         if "osc_enabled" in config:
@@ -2877,6 +2896,15 @@ class WallDanceApp:
             warn_free_gb=OPS_DISK_WARN_FREE_GB,
             fail_free_gb=OPS_DISK_FAIL_FREE_GB))
         results.extend(self._readiness_setup_rows())   # H3 (#t-026 ④): enhancement, ROI, plate exposure
+        try:                                           # A5 (#t-026 ③): the project against the validated recipe
+            from core.ops_monitor import check_recipe
+            live = self._get_saveable_config()
+            devs = config_schema.recipe_deviations(live)
+            results.append(check_recipe(deviations=devs, line=config_schema.recipe_line(devs),
+                                        project=str(self.configs._current_project or "")))
+        except Exception as e:  # noqa: BLE001 - one row never breaks the report
+            from core.ops_monitor import CheckResult
+            results.append(CheckResult("recipe", "skip", f"not checked ({type(e).__name__}: {e})"))
         self._reference_readiness(results)             # H4 (#t-063): the plate against the camera; provenance
         from core.ops_monitor import CheckResult, check_wall_light   # X2 (#t-054): the empty wall's light
         try:
