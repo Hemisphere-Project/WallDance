@@ -1213,7 +1213,8 @@ class Toast(Event):
 
 @dataclass(frozen=True)
 class Alert(Event):
-    """Ops alert (health monitor); the desktop adapter renders it as a toast."""
+    """Ops alert (health monitor); the desktop adapter renders it as a toast, and keeps it in the alerts strip
+    until its ``AlertCleared`` (E2, #t-040 ②: every kind)."""
     kind: str
     message: str
     data: Dict[str, Any] = field(default_factory=dict)

@@ -1480,11 +1480,11 @@ def build_health_line(gui: Any):
 
 
 def build_alerts_strip(gui: Any):
-    """One-line alerts strip (OPERATOR_V2 §2.3c) — warnings surface here:
-    GPU temp, TRT fallback, OSC down, config-vs-scene mismatch, height-stale.
+    """One-line alerts strip (OPERATOR_V2 §2.3c) — warnings surface here.
 
-    The Track-C feeders that push these are gated (not batch 1); the strip + the
-    gui.push_alert/clear_alert API exist now so those fixes have a home."""
+    E2 (#t-040 ②): every ops alert kind (ui/adapter.py, api.Alert) stays here until its
+    api.AlertCleared -- the condition ended, a quiet report interval for the error kinds,
+    Dismiss for a failed swipe."""
     with dpg.group(horizontal=True):
         dpg.add_text("Alerts:", tag="alerts_label", color=TEXT_DIM)   # H2: also the GUI's text-metrics ruler
         dpg.add_text("(none)", tag="alerts_text", color=TEXT_HINT)

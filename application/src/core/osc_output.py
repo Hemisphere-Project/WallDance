@@ -35,6 +35,7 @@ class OSCSender:
         self._errors_since_report = 0
         self._last_report: Optional[float] = None
         self._pending_alert: Optional[str] = None
+        self._last_error_t: Optional[float] = None   # E2: the last send failure (monotonic), until cleared
         
         if self.enabled:
             try:
@@ -60,6 +61,7 @@ class OSCSender:
         self.send_errors += 1
         self._errors_since_report += 1
         now = time.monotonic()
+        self._last_error_t = now
         if (self._last_report is not None
                 and now - self._last_report < self.alert_interval_s):
             return
@@ -75,6 +77,18 @@ class OSCSender:
         """The pending (rate-limited) send-failure alert, once; else None."""
         msg, self._pending_alert = self._pending_alert, None
         return msg
+
+    def take_cleared(self, now: Optional[float] = None) -> bool:
+        """E2 (#t-040 ②): True once when sends failed and a whole alert interval has since gone by without a
+        failure -- the « OSC send failing » strip entry goes.  Else False."""
+        t = self._last_error_t
+        if t is None:
+            return False
+        now = time.monotonic() if now is None else now
+        if now - t < self.alert_interval_s:
+            return False
+        self._last_error_t = None
+        return True
     
     def send_dancer(self, track, frame_width, frame_height,
                     prefix="/walldance/dancer"):

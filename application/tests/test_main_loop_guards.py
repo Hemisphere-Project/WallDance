@@ -401,3 +401,55 @@ def test_osc_send_failure_becomes_ops_alert():
     assert len(alerts) == 1 and alerts[0].kind == "osc_send"
     assert alerts[0].data["target"] == "255.255.255.255:9000"
     assert alerts[0].data["errors"] == osc.send_errors == 6
+
+
+# ---------------------------------------------------------------------------
+# E2 (#t-040 ②): an error's strip entry goes after a whole quiet report interval
+# ---------------------------------------------------------------------------
+
+def test_frame_error_entry_clears_after_a_quiet_report_interval(monkeypatch):
+    import runtime.main_loop as ml
+    clock = [1000.0]
+    monkeypatch.setattr(ml.time, "monotonic", lambda: clock[0])
+    proc = _Processor(RuntimeError("boom"))
+    app = _run_app(proc)
+    loop = MainLoop(app)
+    loop._tick_process(_frame_tick())
+    assert [a.kind for a in app.bus.of(api.Alert)] == ["frame_error"]
+    proc.exc = None
+    loop._tick_process(_frame_tick())                        # a good frame alone does not clear it
+    clock[0] += OPS_TICK_ERROR_ALERT_INTERVAL_S - 1.0
+    loop._clear_quiet_failures()
+    assert app.bus.of(api.AlertCleared) == []
+    proc.exc = RuntimeError("again")                         # another failure inside the interval
+    loop._tick_process(_frame_tick())
+    clock[0] += OPS_TICK_ERROR_ALERT_INTERVAL_S - 1.0
+    loop._clear_quiet_failures()
+    assert app.bus.of(api.AlertCleared) == []                # counted from the last failure
+    clock[0] += 1.0
+    loop._clear_quiet_failures()
+    loop._clear_quiet_failures()
+    assert [e.kind for e in app.bus.of(api.AlertCleared)] == ["frame_error"]     # once
+
+
+def test_osc_send_entry_clears_once_sends_stop_failing(monkeypatch):
+    import core.osc_output as oo
+    clock = [500.0]
+    monkeypatch.setattr(oo.time, "monotonic", lambda: clock[0])
+    osc = OSCSender("255.255.255.255", 9000)
+    osc.enabled = True
+    osc.client = _FailingClient()
+    proc = _Processor()
+    proc.osc = osc
+    app = _run_app(proc)
+    loop = MainLoop(app)
+    osc.send_latency_ms(0.0)
+    loop._poll_osc_alert()
+    assert [a.kind for a in app.bus.of(api.Alert)] == ["osc_send"]
+    clock[0] += osc.alert_interval_s - 0.5
+    loop._poll_osc_alert()
+    assert app.bus.of(api.AlertCleared) == []
+    clock[0] += 0.5
+    loop._poll_osc_alert()
+    loop._poll_osc_alert()
+    assert [e.kind for e in app.bus.of(api.AlertCleared)] == ["osc_send"]
