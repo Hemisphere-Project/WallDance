@@ -17,7 +17,10 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
+try:
+    from ultralytics import YOLO          # a type hint here (annotations are lazy); the loads are core/model_manager.py's
+except ImportError:                      # A1: the CPU-only suite imports the pipeline without the GPU stack
+    YOLO = None
 
 from core.auto_height import in_size_band
 

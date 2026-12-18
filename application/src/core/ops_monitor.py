@@ -128,6 +128,16 @@ class ReadinessReport:
         return f"Go-Live check: {line}", STATUS_COLORS.get(state, STATUS_COLORS["fail"])
 
 
+def check_recipe(*, deviations, line: str, project: str = "") -> CheckResult:
+    """A5 (#t-026 ③): the project against the validated recipe (config_schema.recipe_deviations).  A
+    deviation is a warning, never a failure: a project may run another recipe on purpose, the row only makes
+    it visible before the show (audit 2026-11 config-surface F1: nothing compared them)."""
+    if not deviations:
+        return CheckResult("recipe", "ok", line)
+    who = f"{project}: " if project else ""
+    return CheckResult("recipe", "warn", f"{who}{len(deviations)} off the validated recipe - {line}")
+
+
 def check_camera(*, is_open: bool, reconnecting: bool, source: str, fps: float,
                  min_fps: float, ids_frames: int = 0,
                  ids_dropped: int = 0, link: Optional[dict] = None) -> CheckResult:
