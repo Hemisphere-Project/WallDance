@@ -11,7 +11,9 @@ Two problems this solves (audit 2026-10 ARCH-3 / ARCH-6):
   BrokenPipe/OSError on the main loop (the ``[Budget]`` line every 5 s). The
   tee keeps writing the file and silently drops a dead console.
 
-Also enables ``faulthandler`` into the log, so a native crash leaves a stack.
+Also enables ``faulthandler`` into the log, so a native crash leaves a stack, and
+exposes the log's file descriptor (``log_fileno``): the tee has none, so anything
+that writes from C -- the loop watchdog's stack dump (A3) -- needs the file itself.
 Old logs are pruned to the newest ``keep``.
 """
 from __future__ import annotations
@@ -25,6 +27,7 @@ from pathlib import Path
 from typing import Optional
 
 _current: Optional[Path] = None
+_fileno: Optional[int] = None
 
 
 def _stamp() -> str:
@@ -89,7 +92,7 @@ class _Tee(io.TextIOBase):
 
 def install(log_dir: Path, keep: int = 40, header: str = "") -> Path:
     """Start teeing; returns the log path. Idempotent per process."""
-    global _current
+    global _current, _fileno
     if _current is not None:
         return _current
     log_dir = Path(log_dir)
@@ -105,6 +108,10 @@ def install(log_dir: Path, keep: int = 40, header: str = "") -> Path:
     except Exception:
         pass
     _current = path
+    try:
+        _fileno = fh.fileno()
+    except Exception:
+        _fileno = None
     if header:
         print(header)
     _prune(log_dir, keep, path)
@@ -113,6 +120,15 @@ def install(log_dir: Path, keep: int = 40, header: str = "") -> Path:
 
 def current_log_path() -> Optional[Path]:
     return _current
+
+
+def log_fileno() -> Optional[int]:
+    """The log file's descriptor (None before ``install``), for writers that bypass ``sys.stderr``.
+
+    ``sys.stderr`` is the tee, an ``io.TextIOBase`` with no ``fileno()``: ``faulthandler`` cannot write to it
+    (``UnsupportedOperation: fileno``, audit 2026-11 config-ops#5).  The file is opened for append and line
+    buffered, so a C write lands at its end, after every complete line the tee wrote; it is never closed."""
+    return _fileno
 
 
 def _prune(log_dir: Path, keep: int, current: Path) -> None:
