@@ -25,7 +25,7 @@ Who is on the wall comes from the sheet (§11), never from WallDance: a count de
 grades a missed dancer as absent. The scorer (B2) and baseline T1 (B7) read the sheet.
 Not published (mkdocs.yml allow-list): a working document for one visit, like TOURNAGE_2026-10-06_FR.md.
 Conventions as docs/FICHE_TECHNICIEN_FR.md: a code span = a string exactly as the app shows it, backed on the same
-line by « src: <path>:<line> «snippet» » (paths relative to application/src, cited at cordee-r2 7773440);
+line by « src: <path>:<line> «snippet» » (paths relative to application/src, cited at cordee-r2 3dab955);
 docs/REDACTION_FR.md's terms. « h » above = one body height; the French text says « hauteur de corps ».
 Disk: ~1 GB per recorded minute (TOURNAGE_2026-10-06_FR.md §0); the evening is ~100 min of recordings.
 -->
