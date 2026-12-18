@@ -10,8 +10,9 @@ input is injected) so the logic is unit-testable without a rig:
   (fps drop, no detection, camera down, GPU temp) with sustain windows and
   per-kind cooldowns. Clock is passed in, so tests advance a float.
 - LoopWatchdog: a daemon thread observing a heartbeat the main loop updates;
-  reports hangs (with a faulthandler stack dump) but takes no recovery
-  actions itself. Long legitimate blocks (model loads, project switches)
+  reports hangs (with a faulthandler stack dump, armed as a C timer so it
+  reaches the log under the tee and through a GIL-holding hang) but takes
+  no recovery actions itself. Long legitimate blocks (model loads, project switches)
   are suppressed via push_busy()/pop_busy().
 """
 import faulthandler
@@ -1075,25 +1076,45 @@ class HealthMonitor:
 # Loop watchdog
 # --------------------------------------------------------------------------
 
+STACK_TIMER_ARM_S = 1.0   # A3: the stack timer is re-armed at most once a second (one arming costs ~0.7 ms)
+
+
 class LoopWatchdog:
     """Daemon thread that reports main-loop hangs; takes no recovery actions.
 
     The main loop calls beat() every iteration. Long legitimate blocks
     (model load, TRT build, project switch) are bracketed with
     push_busy()/pop_busy() - a re-entrant counter - so they never read as
-    hangs. On a real hang the default handler prints an [Alert] line and
-    dumps all thread stacks via faulthandler (the stuck stack is the
-    diagnosis), once per episode, with a "resumed" line on recovery.
+    hangs. On a real hang the default handler prints an [Alert] line, once
+    per episode, with a "resumed" line on recovery.
+
+    A3 (#t-024, audit 2026-11 config-ops#5): the thread stacks - the
+    diagnosis - are written by ``faulthandler.dump_traceback_later``, a C
+    thread that needs neither the GIL nor ``sys.stderr``.  The tee that
+    replaces ``sys.stderr`` has no ``fileno()``, so the old dump into it
+    wrote nothing; and a main loop stuck in a C call that holds the GIL
+    never lets this Python thread run until it is over.  beat() re-arms the
+    timer at most once a second, at ``hang_s``, on ``dump_fd()`` (the app
+    log's descriptor) or else a real stderr; push_busy() and stop() cancel
+    it.  The hang decision counts from the last arming, so the timer has
+    fired when the [Alert] line is printed: the line points at that dump
+    instead of writing a second one.  With no timer (no
+    descriptor, arming failed, not re-armed since a busy block) the handler
+    dumps the stacks itself, to the same descriptor.
     """
 
     def __init__(self, *, hang_s: float = OPS_WATCHDOG_HANG_S,
                  poll_s: float = OPS_WATCHDOG_POLL_S,
                  on_hang: Optional[Callable[[float], None]] = None,
-                 on_resume: Optional[Callable[[float], None]] = None):
+                 on_resume: Optional[Callable[[float], None]] = None,
+                 dump_fd: Optional[Callable[[], Optional[int]]] = None,
+                 arm_s: float = STACK_TIMER_ARM_S):
         self.hang_s = hang_s
         self.poll_s = poll_s
+        self.arm_s = arm_s
         self.on_hang = on_hang or self._default_on_hang
         self.on_resume = on_resume or self._default_on_resume
+        self._dump_fd = dump_fd
         self._last_beat = time.monotonic()
         self._busy_depth = 0
         self._busy_lock = threading.Lock()
@@ -1101,13 +1122,69 @@ class LoopWatchdog:
         self._hang_started: Optional[float] = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._armed_at: Optional[float] = None    # when the stack timer was last armed; None = not armed
+        self._timer_failed = False
 
-    @staticmethod
-    def _default_on_hang(age: float) -> None:
+    # -- where the stacks go ------------------------------------------------
+    def _dump_target(self) -> Optional[int]:
+        """A descriptor C can write: ``dump_fd()`` (the app log), else the first stderr that has one."""
+        if self._dump_fd is not None:
+            try:
+                fd = self._dump_fd()
+            except Exception:
+                fd = None
+            if fd is not None:
+                return fd
+        for stream in (sys.stderr, sys.__stderr__):
+            try:
+                return stream.fileno()
+            except Exception:
+                continue
+        return None
+
+    def _arm(self, now: float) -> None:
+        with self._busy_lock:
+            if self._thread is None or self._busy_depth > 0 or self._timer_failed:
+                return
+            fd = self._dump_target()
+            if fd is None:
+                return
+            try:
+                faulthandler.dump_traceback_later(self.hang_s, repeat=False, file=fd, exit=False)
+            except Exception as e:  # noqa: BLE001 - the watchdog must never stop the loop
+                self._timer_failed = True
+                print(f"[Watchdog] stack timer unavailable ({type(e).__name__}: {e}); "
+                      "a hang dumps its stacks from the watchdog thread")
+                return
+            self._armed_at = now
+
+    def _disarm(self) -> None:
+        """Cancel the stack timer. Called with ``_busy_lock`` held."""
+        if self._armed_at is not None:
+            self._armed_at = None
+            try:
+                faulthandler.cancel_dump_traceback_later()
+            except Exception:
+                pass
+
+    def _timer_fired(self, now: float) -> bool:
+        armed_at = self._armed_at
+        return armed_at is not None and now - armed_at >= self.hang_s
+
+    # -- handlers -----------------------------------------------------------
+    def _default_on_hang(self, age: float) -> None:
+        if self._timer_fired(time.monotonic()):
+            print(f"[Alert] Main loop hang: no heartbeat for {age:.1f}s "
+                  "- thread stacks in the « Timeout » dump next to this line")
+            return
         print(f"[Alert] Main loop hang: no heartbeat for {age:.1f}s "
               "- thread stacks follow")
+        fd = self._dump_target()
+        if fd is None:
+            return
         try:
-            faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+            sys.stdout.flush()
+            faulthandler.dump_traceback(file=fd, all_threads=True)
         except Exception:
             pass
 
@@ -1115,18 +1192,24 @@ class LoopWatchdog:
     def _default_on_resume(duration: float) -> None:
         print(f"[Alert] Main loop resumed after {duration:.1f}s")
 
+    # -- the main loop's side -------------------------------------------------
     def beat(self) -> None:
-        self._last_beat = time.monotonic()
+        now = time.monotonic()
+        self._last_beat = now
+        if (self._thread is not None and not self._timer_failed
+                and (self._armed_at is None or now - self._armed_at >= self.arm_s)):
+            self._arm(now)
 
     def push_busy(self, reason: str = "") -> None:
         with self._busy_lock:
             self._busy_depth += 1
+            self._disarm()            # a TRT build or a project switch is not a hang: no dump
 
     def pop_busy(self) -> None:
         with self._busy_lock:
             self._busy_depth = max(0, self._busy_depth - 1)
             if self._busy_depth == 0:
-                self._last_beat = time.monotonic()
+                self._last_beat = time.monotonic()    # the next beat() re-arms the timer
 
     @staticmethod
     def evaluate(last_beat: float, now: float, hang_s: float, busy_depth: int,
@@ -1141,13 +1224,16 @@ class LoopWatchdog:
     def _run(self) -> None:
         while not self._stop.wait(self.poll_s):
             now = time.monotonic()
-            age = self.evaluate(self._last_beat, now, self.hang_s,
-                                self._busy_depth, self._reported)
-            if age is not None:
+            last_beat = self._last_beat
+            armed_at = self._armed_at
+            # Counted from the last arming (at most arm_s before the last beat), so the C timer, armed at hang_s,
+            # has written the stacks by the time the line says so; the line itself reports the heartbeat's age.
+            since = armed_at if armed_at is not None and armed_at <= last_beat else last_beat
+            if self.evaluate(since, now, self.hang_s, self._busy_depth, self._reported) is not None:
                 self._reported = True
-                self._hang_started = self._last_beat
+                self._hang_started = last_beat
                 try:
-                    self.on_hang(age)
+                    self.on_hang(now - last_beat)
                 except Exception:
                     pass
             elif self._reported and now - self._last_beat < self.hang_s:
@@ -1169,10 +1255,14 @@ class LoopWatchdog:
         self._thread.start()
 
     def stop(self) -> None:
+        """Stop the thread and cancel the stack timer: after this, a slow step (a recording finalised at
+        shutdown) writes no « Timeout » dump.  The main loop calls it first thing in its shutdown (A3)."""
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-            self._thread = None
+        thread, self._thread = self._thread, None     # beat() arms nothing from here on
+        with self._busy_lock:
+            self._disarm()
+        if thread is not None:
+            thread.join(timeout=2.0)
 
 
 # --------------------------------------------------------------------------

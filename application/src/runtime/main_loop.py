@@ -441,6 +441,9 @@ class MainLoop:
             if app.camera.cap is not None:
                 app.camera.cap.release()
 
+        # A3 (#t-024): the watchdog first -- its stack timer cancelled before any slow step (the live plate
+        # saved with wait=True, a recording finalised), so a long teardown never writes a « Timeout » dump.
+        step("watchdog stop", app._watchdog.stop)
         # Final drain: commands queued during the last frame (notably Quit,
         # which flushes/closes the tracker logger) must still execute --
         # gui.stop() ends the dpg loop before the next tick would drain them.
@@ -453,7 +456,6 @@ class MainLoop:
         step("tracker log flush", lambda: app.tracker.logger.close())
         # A2 ②: a quit keeps the live plate of its last seconds, not of the last minute-save
         step("live plate save", lambda: getattr(app, "_save_live_plate", lambda wait: None)(wait=True))
-        step("watchdog stop", app._watchdog.stop)
         step("rope source close",                                              # #t-092: its thread
              lambda: getattr(app.processor, "close_rope_source", lambda: None)())
         step("web monitor stop", stop_web_monitor)
