@@ -2,8 +2,8 @@
 
 > **Superseded — kept for its history (banner of 2026-12-18).** This page describes the June 2026 app: the
 > ① → ⑥ phase rail, « Aim », « smooth L » and the Profile step no longer exist. To run a show today, read the
-> technician's documents, in French: [the sheet](FICHE_TECHNICIEN_FR.md) and [the guide](GUIDE_OPERATEUR_FR.md),
-> also published at <https://walldance.hmsphr.com/>. Decisions it relied on: [DECISIONS.md](DECISIONS.md)
+> technician's documents, in French: [the sheet](../FICHE_TECHNICIEN_FR.md) and [the guide](../GUIDE_OPERATEUR_FR.md),
+> also published at <https://walldance.hmsphr.com/>. Decisions it relied on: [DECISIONS.md](../DECISIONS.md)
 > (D29 the rail, D30 smooth L).
 
 **Date:** 2026-06-22 · **Status:** ⚪ Superseded (see the banner above).
@@ -16,8 +16,8 @@ right; each phase has **one primary action** and a plain-language status line.
 
 **Golden rule:** set up once, calibrate once (explicit, logged), then go live and
 **only nudge a dial or two**. There is no continuous auto-tuning — live, you have
-other things to handle. (Companion: [ROADMAP.md](ROADMAP.md) is the plan and
-[archives/OPERATOR_V2.md](archives/OPERATOR_V2.md) the design history; this is the field
+other things to handle. (Companion: [ROADMAP.md](../ROADMAP.md) is the plan and
+[archives/OPERATOR_V2.md](OPERATOR_V2.md) the design history; this is the field
 checklist.)
 
 ---
@@ -87,7 +87,7 @@ needed:
   minimal latency. Raise for a calmer box at the cost of a little lag.
 **System:** full YOLO + tracking + **OSC output** (`/walldance/dancer/*` +
 `/walldance/count`); live health alerts (FPS drop, no detection, camera down, GPU
-temp, over-cap). See [OSC_CONTRACT.md](OSC_CONTRACT.md) for the message contract.
+temp, over-cap). See [OSC_CONTRACT.md](../OSC_CONTRACT.md) for the message contract.
 **Notes:** RUN is what turns on YOLO + OSC; STANDBY is preview + enhancement only.
 
 ---

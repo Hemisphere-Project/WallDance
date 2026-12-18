@@ -12,17 +12,18 @@ Everything else is reference, operator procedure, or archived design.
 **Machine names.** **mgr-ran** is the box with the code, the takes, the TensorRT engines and the RTX 3090,
 where the bench sessions run; **dev37** is the always-on VM that runs the hub's loop, with neither GPU nor takes.
 Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say mgr-ran now; the dated journals
-(the October audit, PLAN_25M, the review, the brainstorm, the multipass review) keep the name they were written with.
+(the October audit, PLAN_25M, the review, the brainstorm, the multipass review, all now in `archives/`) keep the name
+they were written with.
 
 > **2026-11-18 — audit and Plan Cordée:** **[AUDIT_2026-11.md](AUDIT_2026-11.md)** (evidence in
-> [audit-2026-11/](audit-2026-11/README.md)) and the plan built from it, **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)**,
+> [archives/audit-2026-11/](archives/audit-2026-11/README.md)) and the plan built from it, **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)**,
 > ratified by Thomas on 2026-11-18 (rev 2's order on 2026-11-25): it orders the next work, and its §4 is the status board.
 >
 > **2026-10-06 — ROADMAP v2 is live:** **[ROADMAP.md](ROADMAP.md)** (priority: a continuous two-point stream at the
-> 25 m hangar setup with the current IR, then scaling, then id consistency / skeleton). The measured critical review is
-> **[ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md)**, this week's plan **[PLAN_25M_2026-10.md](PLAN_25M_2026-10.md)**, the
-> audit **[AUDIT_2026-10.md](AUDIT_2026-10.md)** (stream reports in [audit-2026-10/](audit-2026-10/)). The June roadmap and
-> the v2 draft are archived (code-comment anchors resolve there, ROADMAP.md Appendix A).
+> 25 m hangar setup with the current IR, then scaling, then id consistency / skeleton). October's working documents —
+> the measured review, the week's plan PLAN_25M, the October audit and its stream reports, the field notes — are in
+> `archives/` since the November audit (table below), like the June roadmap and the v2 draft (code-comment anchors
+> resolve there by name, ROADMAP.md Appendix A).
 
 ---
 
@@ -31,12 +32,11 @@ Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say 
 | If you want to… | Read |
 |------------------|------|
 | Know what's next / the plan | **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)** (ratified 2026-11-18, rev 2 2026-11-25; status board in §4), then **[ROADMAP.md](ROADMAP.md)** (v2) for the items it does not mention |
-| Know what the code does today | **[audit-2026-11/maps/](audit-2026-11/maps/)** — one page per subsystem, written from the code |
+| Know what the code does today | **[archives/audit-2026-11/maps/](archives/audit-2026-11/maps/)** — one page per subsystem, written from the code on 2026-11-18 |
 | Run a real show | **[FICHE_TECHNICIEN_FR.md](FICHE_TECHNICIEN_FR.md)** (the sheet) and **[GUIDE_OPERATEUR_FR.md](GUIDE_OPERATEUR_FR.md)** (the guide), in French — also at <https://walldance.hmsphr.com/> |
 | Find a decision (D1–D34, the 2026-11-18 answers) | **[DECISIONS.md](DECISIONS.md)** — the register: each decision, its answer, where it was asked |
 | Understand the OSC output | **[OSC_CONTRACT.md](OSC_CONTRACT.md)** — wire-level `/walldance/*` contract |
 | Work on the prod laptop remotely | **[REMOTE_OPS.md](REMOTE_OPS.md)** — `wdremote`, DEV slot, release delivery |
-| See what the measurements say | **[ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md)** — slots, belt, lag, perf, production gap |
 
 ---
 
@@ -57,15 +57,8 @@ publishes only the pages it names. Their writing rules: [REDACTION_FR.md](REDACT
 | Doc | Role | Status |
 |-----|------|--------|
 | [ROADMAP.md](ROADMAP.md) | **The roadmap v2** — north star, NOW (25 m demo) / NEXT (scaling) / LATER, decisions, legacy anchors | 🟢 Live (2026-10-06) |
-| [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) | This week's plan: offline work on mgr-ran + the laptop-window playbook, the demo KPI | 🟢 Live (2026-10-06) |
-| [ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md) | Measured critical review of what shipped 2026-10-06 (replays, sweeps, belt, perf, release path) | 🟢 Live (2026-10-06) |
 | [REMOTE_OPS.md](REMOTE_OPS.md) | Working on the prod laptop over the tailnet: `wdremote`, in-app API, DEV slot, delivery | 🟢 Live (2026-10-06) |
-| [TOURNAGE_2026-10-06_FR.md](TOURNAGE_2026-10-06_FR.md) · [TERRAIN_2026-10-07_FR.md](TERRAIN_2026-10-07_FR.md) · [TERRAIN_DEMO_FR.md](TERRAIN_DEMO_FR.md) (RIG → EMPTY WALL → LIVE, D29) | Operator session notes (FR) | 🟢 Live |
-| [TODO.md](TODO.md) | Build / hardware checklist (phase inventory + procurement) | 🟢 Live |
-| [TRACKING_ROBUSTNESS.md](TRACKING_ROBUSTNESS.md) | IR-marker direction (June: ankles + wrists); the field chose a waist belt — see ROADMAP §5/§7 | 📘 Reference, direction changed |
 | [OSC_CONTRACT.md](OSC_CONTRACT.md) | Canonical `/walldance/*` output contract (box-clamp, L-driven stream, latency) | 🟢 Live |
-| [NEW_SHOW.md](NEW_SHOW.md) | The June operator playbook (① → ⑥ rail); superseded by the sheet and the guide | ⚪ Superseded |
-| [CHECK_TEST.md](CHECK_TEST.md) | Pre-show + recorded-case test procedure | 🟢 Live |
 | [MARKERS_PHASE0A.md](MARKERS_PHASE0A.md) | IR-marker Phase 0a analysis runbook: `marker_eval.py` on the laptop over 4G, metrics M1–M7, synthetic checks (MRK-1/2) | 🟢 Live (2026-10-06) |
 
 ## Reference
@@ -75,16 +68,25 @@ publishes only the pages it names. Their writing rules: [REDACTION_FR.md](REDACT
 | [CORPUS_ANALYSIS.md](CORPUS_ANALYSIS.md) | Measured scene physics + the re-founded regression corpus (12 manifests) | 📘 Reference |
 | [TUNING.md](TUNING.md) | The replay / tune / scoring toolchain (Phases A–F) | 📘 Reference |
 | [OPTICS.md](OPTICS.md) | Camera + lens working envelopes (distance / dancer-px) | 📘 Reference |
-| [AUTOTUNE_DESIGN.md](AUTOTUNE_DESIGN.md) | Knob-determinability analysis (design rationale; its §5 gaps have all since shipped — see ROADMAP §3.2) | 📘 Reference, largely historical |
-| [GUI_STACK_AUDIT.md](GUI_STACK_AUDIT.md) | Stay-Python / keep-DearPyGui decision (no PySide6) | 📘 Decision record |
 
 ## Historical / archived (`archives/`)
 
-Superseded design + investigation docs. Kept because code comments anchor to their labels and for
-provenance. **Do not plan new work from these.**
+Superseded design + investigation docs, and the dated session notes and journals. Kept because code comments
+anchor to their labels and for provenance; a document keeps its name when it moves here, so a comment citing
+« PLAN_25M §C.16 » still finds it. **Do not plan new work from these.**
 
 | Doc | Was | Superseded by |
 |-----|-----|---------------|
+| [archives/AUDIT_2026-10.md](archives/AUDIT_2026-10.md) · [archives/audit-2026-10/](archives/audit-2026-10/) | The October audit (2026-10-05) and its stream reports | AUDIT_2026-11.md |
+| [archives/audit-2026-11/](archives/audit-2026-11/README.md) | The November audit's evidence: the subsystem maps, the dimension reports, the measurements | AUDIT_2026-11.md (the summary) and PLAN_CORDEE_2026-11.md |
+| [archives/ROADMAP_v2_REVIEW.md](archives/ROADMAP_v2_REVIEW.md) | Measured critical review of what shipped 2026-10-06 (replays, sweeps, belt, perf, release path) | AUDIT_2026-11.md; its release path → REMOTE_OPS §9 |
+| [archives/PLAN_25M_2026-10.md](archives/PLAN_25M_2026-10.md) | The October week's plan: offline work on mgr-ran, the laptop-window playbook, the demo KPI | PLAN_CORDEE_2026-11.md |
+| [archives/BRAINSTORM_APPROACHES_2026-10.md](archives/BRAINSTORM_APPROACHES_2026-10.md) · [archives/MULTIPASS_REVIEW_2026-10.md](archives/MULTIPASS_REVIEW_2026-10.md) | October's brainstorm of approaches · the multipass review | ROADMAP / PLAN_CORDEE_2026-11.md |
+| [archives/TOURNAGE_2026-10-06_FR.md](archives/TOURNAGE_2026-10-06_FR.md) · [archives/TOURNAGE_2026-10-07_FR.md](archives/TOURNAGE_2026-10-07_FR.md) · [archives/TERRAIN_2026-10-07_FR.md](archives/TERRAIN_2026-10-07_FR.md) · [archives/TERRAIN_DEMO_FR.md](archives/TERRAIN_DEMO_FR.md) | October's operator session notes (FR): the shooting protocols, the on-site settings, the demo note (RIG → EMPTY WALL → LIVE, D29) | FICHE_TECHNICIEN_FR.md and GUIDE_OPERATEUR_FR.md |
+| [archives/NEW_SHOW.md](archives/NEW_SHOW.md) · [archives/CHECK_TEST.md](archives/CHECK_TEST.md) | The June operator playbook (① → ⑥ rail) · the pre-show and recorded-case test procedure | FICHE_TECHNICIEN_FR.md, GUIDE_OPERATEUR_FR.md, CHECKLIST_1212_FR.md |
+| [archives/TODO.md](archives/TODO.md) | Build / hardware checklist (phase inventory + procurement) | ROADMAP (DOC-9) |
+| [archives/TRACKING_ROBUSTNESS.md](archives/TRACKING_ROBUSTNESS.md) | IR-marker direction (June: ankles + wrists) | the waist belt, ROADMAP §5/§7 |
+| [archives/AUTOTUNE_DESIGN.md](archives/AUTOTUNE_DESIGN.md) · [archives/GUI_STACK_AUDIT.md](archives/GUI_STACK_AUDIT.md) | Knob-determinability analysis (its §5 gaps all shipped) · the stay-Python / keep-DearPyGui decision (no PySide6) | ROADMAP §3.2 · — (the decision stands) |
 | [archives/ROADMAP_2026-06.md](archives/ROADMAP_2026-06.md) · [archives/ROADMAP_v2_DRAFT_2026-10-05.md](archives/ROADMAP_v2_DRAFT_2026-10-05.md) | The June roadmap (verbatim; code-comment anchors) · the v2 draft before the measured review | ROADMAP.md v2 |
 | [archives/ENGINEERING_RECORD.md](archives/ENGINEERING_RECORD.md) | Full shipped-detection record (P0–P4, corpus phases, bugs #1–14, tracker lessons, env findings) | the index in archives/ROADMAP_2026-06.md §6 |
 | [archives/OPERATOR_V2.md](archives/OPERATOR_V2.md) | The operator/calibration/output forward plan (Tracks O/X/C/S/G/D/P) | folded into ROADMAP §3 |

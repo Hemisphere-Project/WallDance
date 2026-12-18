@@ -11,7 +11,7 @@ RTX 5080.
 |---|---|
 | The technician running a show | The sheet [docs/FICHE_TECHNICIEN_FR.md](docs/FICHE_TECHNICIEN_FR.md) and the guide [docs/GUIDE_OPERATEUR_FR.md](docs/GUIDE_OPERATEUR_FR.md), in French — also at <https://walldance.hmsphr.com/> |
 | Writing the TouchDesigner patch | [docs/OSC_CONTRACT.md](docs/OSC_CONTRACT.md) — the `/walldance/*` addresses, ids, hold and coasting |
-| Working on the code | [docs/README.md](docs/README.md), the docs index; [docs/audit-2026-11/maps/](docs/audit-2026-11/maps/) — one page per subsystem, written from the code (`application/src/`: `core/`, `runtime/`, `ui/`, `camera/`, `services/`) |
+| Working on the code | [docs/README.md](docs/README.md), the docs index; [docs/archives/audit-2026-11/maps/](docs/archives/audit-2026-11/maps/) — one page per subsystem, written from the code (`application/src/`: `core/`, `runtime/`, `ui/`, `camera/`, `services/`) |
 | Looking for what comes next | [docs/PLAN_CORDEE_2026-11.md](docs/PLAN_CORDEE_2026-11.md) — the plan; its §4 is the status board |
 | Working on the show laptop remotely | [docs/REMOTE_OPS.md](docs/REMOTE_OPS.md) — `wdremote`, the DEV slot, delivery, release and rollback (§9) |
 | Asking why something is the way it is | [docs/DECISIONS.md](docs/DECISIONS.md) — every numbered decision and where it was taken |

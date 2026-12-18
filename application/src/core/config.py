@@ -1232,7 +1232,7 @@ TRACK_WARMUP_INTERMITTENT_ENABLED = True   # The intermittent path is a
                                   # value; the corpus manifests pin OFF.
 
 # --- D33 (2026-10-08): detection defaults of a new project ---------------------
-# The validated D27 settings (docs/PLAN_25M_2026-10.md C.13): yolo_first,
+# The validated D27 settings (docs/archives/PLAN_25M_2026-10.md C.13): yolo_first,
 # confidence 0.15 with the sensitivity dial anchored on it (dial 50 = 0.15),
 # intermittent confirm ON, on TensorRT; since 28/11 yolo11l-pose at 1536 (D33 had
 # yolo11x-pose at 1280: see YOLO_MODEL / YOLO_IMGSZ).  The one source for

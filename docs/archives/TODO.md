@@ -1,10 +1,10 @@
 # WallDance Production TODO
 
-> Granular build / hardware checklist. For strategy, the forward plan, and the shipped-detection record see **[ROADMAP.md](ROADMAP.md)** (the single roadmap; doc index in [README.md](README.md)).
+> Granular build / hardware checklist. For strategy, the forward plan, and the shipped-detection record see **[ROADMAP.md](../ROADMAP.md)** (the single roadmap; doc index in [README.md](../README.md)).
 
-Last reviewed 2026-06-10; **the forward software plan is superseded by [ROADMAP.md](ROADMAP.md) §3** — treat this file as the hardware / procurement + phase-inventory checklist. Phases 1–6 shipped (inventory below). Since this review the software backlog advanced well past it: calibration + signal fixes, the GPU/CPU **path collapse to GPU-only** (Track P, 2026-06-24 — superseded the old "unification": the CPU path is now *deleted*), and **known-N calibration** (K1 search + K3 dark-probe + phase-④ GUI, 2026-06-25) are all done in ROADMAP §3.2. The live items still owned here: the **on-rig labelled corpus**, the **Phase 7 ops cluster**, and hardware.
+Last reviewed 2026-06-10; **the forward software plan is superseded by [ROADMAP.md](../ROADMAP.md) §3** — treat this file as the hardware / procurement + phase-inventory checklist. Phases 1–6 shipped (inventory below). Since this review the software backlog advanced well past it: calibration + signal fixes, the GPU/CPU **path collapse to GPU-only** (Track P, 2026-06-24 — superseded the old "unification": the CPU path is now *deleted*), and **known-N calibration** (K1 search + K3 dark-probe + phase-④ GUI, 2026-06-25) are all done in ROADMAP §3.2. The live items still owned here: the **on-rig labelled corpus**, the **Phase 7 ops cluster**, and hardware.
 
-> **Operator UX track (U0–U5) shipped** — expert mode, lighting profiles (Show/Rehearsal), the CALIBRATE (scene) + DANCERS (subject) two-pass calibration, and the one-dial sensitivity macro. Full design in **[archives/UX_PLAN.md](archives/UX_PLAN.md)**; numeric calibration rules are provisional pending an annotated-footage re-fit.
+> **Operator UX track (U0–U5) shipped** — expert mode, lighting profiles (Show/Rehearsal), the CALIBRATE (scene) + DANCERS (subject) two-pass calibration, and the one-dial sensitivity macro. Full design in **[archives/UX_PLAN.md](UX_PLAN.md)**; numeric calibration rules are provisional pending an annotated-footage re-fit.
 
 ---
 
@@ -25,18 +25,18 @@ Core application is built and in production use — inventory, not active work (
 
 **Goal:** Reliable long-run unattended operation. *The main open operational cluster — **elevated to step ⑤ of the ROADMAP §4.1 sequence** (2026-06-10 review: a USB3 stall at minute 40 is worse than any ghost). Detail lives here.*
 
-- ✅ Pre-Go-Live **"show readiness" check** (2026-06-11) — `[Readiness]` console block + toast on STANDBY→RUN: camera FPS, TRT active vs fallback, OSC connected-UDP probe, calibration age + active profile, recording disk space, GPU temp. Best-effort, never blocks RUN ([ops_monitor.py](../application/src/ops_monitor.py) + `_run_readiness_check` in app.py; also closes part of Phase 8)
+- ✅ Pre-Go-Live **"show readiness" check** (2026-06-11) — `[Readiness]` console block + toast on STANDBY→RUN: camera FPS, TRT active vs fallback, OSC connected-UDP probe, calibration age + active profile, recording disk space, GPU temp. Best-effort, never blocks RUN ([ops_monitor.py](../../application/src/ops_monitor.py) + `_run_readiness_check` in app.py; also closes part of Phase 8)
 - 🟡 Runtime diagnostics: budget breakdowns every 5s, spike logging, IDS counters
 - ✅ Auto-reconnect camera on disconnect (2026-06-11) — the recovery gap is closed: a capture/acquisition error while the camera is still marked open (e.g. the IDS acquisition thread dying after 100 consecutive errors) used to idle the loop forever; it now funnels into `_mark_camera_unavailable` + the existing retry/backoff machinery. *Rig USB-pull validation pending*
 - ✅ Watchdog + alert user (2026-06-11) — `LoopWatchdog` daemon reports main-loop hangs (faulthandler stack dump, busy-suppressed during model/TRT loads); prolonged camera-down escalates to a re-ringing `[Alert]` toast after `OPS_CAMERA_DOWN_ALERT_S`. Recovery actions stay in the main loop; the watchdog only observes
 - ✅ FPS drop / no-detection / GPU temp alerts (2026-06-11) — `HealthMonitor` 1 Hz tick: rolling-baseline FPS drop, zero-tracked-in-RUN, GPU temp, each with sustain windows + cooldowns; alerts go to console `[Alert]` + toast + `OPS_ALERT` JSONL event. `OPS_*` constants in config.py
-- ✅ Long-run stability test (4+ hours) — harness shipped ([tests/soak.py](../application/tests/soak.py): chunked looped playback, progress.jsonl, stall sentinel, RSS/CUDA-slope SUMMARY.md verdict). **4 h run PASS 2026-06-13** from a cool machine (`tmp_analysis/soak_20260612_234512`: 276k frames / 138 chunks / 28 playback loops, 0 stalls, RSS slope +1.4 MB/h, CUDA 0.0, fps mean 19.13 min 18.33 — flat, no sag); adjudicates the 06-12 30-min chunk's fps-trend FAIL as thermal, not a leak/regression
+- ✅ Long-run stability test (4+ hours) — harness shipped ([tests/soak.py](../../application/tests/soak.py): chunked looped playback, progress.jsonl, stall sentinel, RSS/CUDA-slope SUMMARY.md verdict). **4 h run PASS 2026-06-13** from a cool machine (`tmp_analysis/soak_20260612_234512`: 276k frames / 138 chunks / 28 playback loops, 0 stalls, RSS slope +1.4 MB/h, CUDA 0.0, fps mean 19.13 min 18.33 — flat, no sag); adjudicates the 06-12 30-min chunk's fps-trend FAIL as thermal, not a leak/regression
 
 ---
 
 ## Phase 8 — Logging & Diagnostics
 
-**Goal:** Post-show diagnostics and debugging data. *Builds on the existing JSONL session logging; feeds [ROADMAP.md](ROADMAP.md) P4 regression fixtures.*
+**Goal:** Post-show diagnostics and debugging data. *Builds on the existing JSONL session logging; feeds [ROADMAP.md](../ROADMAP.md) P4 regression fixtures.*
 
 - 🟡 Console diagnostics (budget breakdowns, spike logging, stall heartbeats)
 - ⬜ Per-show timestamped log folder
@@ -56,7 +56,7 @@ Core application is built and in production use — inventory, not active work (
 
 **Processing:**
 - ✅ Manual **scene-mask editor** (2026-06-11, ROADMAP §4.2 Phase 2 ④) — paint-style cell editor on the preview; operator overlays survive Calib1 re-runs
-- ~~Target 1920+ imgsz optimization~~ — dropped 2026-06-12: the Phase 2b benchmark measured imgsz oversizing *worsening* quality past the dancer-size knee (and inverting on dark scenes); 1920 stays the top preset, the ROI is the lever for more net px (see [OPTICS.md](OPTICS.md))
+- ~~Target 1920+ imgsz optimization~~ — dropped 2026-06-12: the Phase 2b benchmark measured imgsz oversizing *worsening* quality past the dancer-size knee (and inverting on dark scenes); 1920 stays the top preset, the ROI is the lever for more net px (see [OPTICS.md](../OPTICS.md))
 - ⬜ Tiling for 4K inference
 - ⬜ Rotate video playback support (90°) for testing
 
@@ -74,9 +74,9 @@ Core application is built and in production use — inventory, not active work (
 ## Recently completed (were open here, verified done in code)
 
 - ✅ **Startup project picker** — no silent auto-load; last project highlighted, Enter to launch; rename/delete (`config_store.rename_project`/`delete_project`). Was Phase 9 / ROADMAP §7B.
-- ✅ **Operator UX (U0–U5)** — expert mode, lighting profiles, CALIBRATE/DANCERS two-pass calibration, sensitivity macro. See [archives/UX_PLAN.md](archives/UX_PLAN.md).
+- ✅ **Operator UX (U0–U5)** — expert mode, lighting profiles, CALIBRATE/DANCERS two-pass calibration, sensitivity macro. See [archives/UX_PLAN.md](UX_PLAN.md).
 - ✅ **Static background subtraction** — `BackgroundSubtractor` + `BG_SUBTRACT_ENABLED` (off by default; now expert-only). Was Phase 9 "Remove static background."
-- ✅ **Interactive ROI editing** — now via double-click on the preview + corner drag. The ROI half of Phase 9 "ROI / scene mask editing"; the *scene-mask* half is now automatic via [ROADMAP.md](ROADMAP.md) P1.4 (a manual editor remains, listed under Processing above).
+- ✅ **Interactive ROI editing** — now via double-click on the preview + corner drag. The ROI half of Phase 9 "ROI / scene mask editing"; the *scene-mask* half is now automatic via [ROADMAP.md](../ROADMAP.md) P1.4 (a manual editor remains, listed under Processing above).
 
 ---
 

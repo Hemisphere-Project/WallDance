@@ -5,9 +5,9 @@ cited in code, a plan or a commit resolves here. This page only gathers: each ro
 was asked and answered, and that source keeps the reasoning. A decision that changes is a new line under
 « Later answers », never an edit to the old one.
 
-The **D** numbers were asked in the October audit ([AUDIT_2026-10.md](AUDIT_2026-10.md) §6, D1–D17), the
-measured review ([ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md) §7, D18–D24) and the 25 m plan
-([PLAN_25M_2026-10.md](PLAN_25M_2026-10.md), D26–D34 but D33); [ROADMAP.md](ROADMAP.md) §8 keeps their answers, and
+The **D** numbers were asked in the October audit ([AUDIT_2026-10.md](archives/AUDIT_2026-10.md) §6, D1–D17), the
+measured review ([ROADMAP_v2_REVIEW.md](archives/ROADMAP_v2_REVIEW.md) §7, D18–D24) and the 25 m plan
+([PLAN_25M_2026-10.md](archives/PLAN_25M_2026-10.md), D26–D34 but D33); [ROADMAP.md](ROADMAP.md) §8 keeps their answers, and
 is where D25 and D33 were recorded. They are not the Plan Cordée's step ids: `D1`–`D3` in
 [PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md) Phase D are steps (the estimator), written `CRD-D1`… there.
 

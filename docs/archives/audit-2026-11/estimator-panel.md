@@ -1,6 +1,6 @@
 # Estimator paradigm — two cases and a judge
 
-*Question: is everything between YOLO's output and the OSC point built on the right paradigm? One agent argued to keep and evolve the layered estimator, one argued to re-found it, a third checked both against the code and ruled. The judge did not have the owner's 2026-11-18 answers on the choreography (more than two dancers, contact, vertical entries, long stillness); see [AUDIT_2026-11.md](../AUDIT_2026-11.md) §3 for how they shift the recommendation.*
+*Question: is everything between YOLO's output and the OSC point built on the right paradigm? One agent argued to keep and evolve the layered estimator, one argued to re-found it, a third checked both against the code and ruled. The judge did not have the owner's 2026-11-18 answers on the choreography (more than two dancers, contact, vertical entries, long stillness); see [AUDIT_2026-11.md](../../AUDIT_2026-11.md) §3 for how they shift the recommendation.*
 
 ## Judge
 

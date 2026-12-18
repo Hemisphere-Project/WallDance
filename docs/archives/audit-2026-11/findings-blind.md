@@ -2,7 +2,7 @@
 
 *First pass of the 2026-11-18 audit: ten readers, one per subsystem, code only. Each finding is a LEAD. 61 of them were re-checked against the code afterwards; the verdict is printed under the finding and the full check is in [defects-verified.md](defects-verified.md). A finding with no verdict line was not re-checked.*
 
-Ids are `<subsystem>#<n>`; the plan ([PLAN_CORDEE_2026-11.md](../PLAN_CORDEE_2026-11.md)) cites them.
+Ids are `<subsystem>#<n>`; the plan ([PLAN_CORDEE_2026-11.md](../../PLAN_CORDEE_2026-11.md)) cites them.
 
 ## runtime-core
 

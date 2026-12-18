@@ -1,6 +1,6 @@
 # IR markers: Phase 0a analysis runbook (MRK-1 / MRK-2)
 
-**Date:** 2026-10-06 · **Status:** 🟢 tooling built and tested on mgr-ran, not yet on the laptop · **Spec:** [audit-2026-10/02-ir-markers.md](audit-2026-10/02-ir-markers.md) §6 (protocol, M1–M9) and §7 (harness).
+**Date:** 2026-10-06 · **Status:** 🟢 tooling built and tested on mgr-ran, not yet on the laptop · **Spec:** [audit-2026-10/02-ir-markers.md](archives/audit-2026-10/02-ir-markers.md) §6 (protocol, M1–M9) and §7 (harness).
 
 The marker takes are recorded on the prod laptop, which is often reachable only over 4G. So **the analysis runs on the laptop** and only small JSON summaries and contact sheets come back. The same commands also run locally on mgr-ran after a `wdremote pull`.
 
