@@ -137,6 +137,7 @@ from runtime.seamless_switch import SeamlessSwitch
 from runtime.swipe_background import APPLY_HELD_BACK, WAY_BACK_TODO, BackgroundSwipe
 from ui.adapter import DpgUiAdapter
 from ui.roi_mask_editor import RoiMaskEditor
+from services import app_log
 from services.web_monitor import WebMonitor
 from services.support_line import SupportLine
 from core.sensitivity_macro import macro_to_settings, bridge_macro_to_settings
@@ -937,7 +938,8 @@ class WallDanceApp:
 
         # Ops cluster (TODO Phase 7): health alerts + main-loop watchdog
         self._health = HealthMonitor(gpu_stats_fn=get_gpu_stats)
-        self._watchdog = LoopWatchdog()
+        # A3 (#t-024): the hang's thread stacks go to the log file itself (the tee has no descriptor)
+        self._watchdog = LoopWatchdog(dump_fd=app_log.log_fileno)
         # H3 (#t-026 ④): readiness runs by itself at start and after Calibrate, never over a toast on screen
         self.bus.subscribe(self._readiness_note_toast)
 
