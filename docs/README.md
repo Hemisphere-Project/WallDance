@@ -28,6 +28,7 @@ Everything else is reference, operator procedure, or archived design.
 | Know what's next / the plan | **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)** (proposed 2026-11-18; status board in §4), then **[ROADMAP.md](ROADMAP.md)** (v2) for the items it does not mention |
 | Know what the code does today | **[audit-2026-11/maps/](audit-2026-11/maps/)** — one page per subsystem, written from the code |
 | Run a real show | **[NEW_SHOW.md](NEW_SHOW.md)** — operator field playbook (the ①→⑥ phase rail) |
+| Find a decision (D1–D34, the 2026-11-18 answers) | **[DECISIONS.md](DECISIONS.md)** — the register: each decision, its answer, where it was asked |
 | Understand the OSC output | **[OSC_CONTRACT.md](OSC_CONTRACT.md)** — wire-level `/walldance/*` contract |
 | Work on the prod laptop remotely | **[REMOTE_OPS.md](REMOTE_OPS.md)** — `wdremote`, DEV slot, release delivery |
 | See what the measurements say | **[ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md)** — slots, belt, lag, perf, production gap |
