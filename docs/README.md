@@ -27,7 +27,7 @@ Everything else is reference, operator procedure, or archived design.
 |------------------|------|
 | Know what's next / the plan | **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)** (proposed 2026-11-18; status board in §4), then **[ROADMAP.md](ROADMAP.md)** (v2) for the items it does not mention |
 | Know what the code does today | **[audit-2026-11/maps/](audit-2026-11/maps/)** — one page per subsystem, written from the code |
-| Run a real show | **[NEW_SHOW.md](NEW_SHOW.md)** — operator field playbook (the ①→⑥ phase rail) |
+| Run a real show | **[FICHE_TECHNICIEN_FR.md](FICHE_TECHNICIEN_FR.md)** (the sheet) and **[GUIDE_OPERATEUR_FR.md](GUIDE_OPERATEUR_FR.md)** (the guide), in French — also at <https://walldance.hmsphr.com/> |
 | Find a decision (D1–D34, the 2026-11-18 answers) | **[DECISIONS.md](DECISIONS.md)** — the register: each decision, its answer, where it was asked |
 | Understand the OSC output | **[OSC_CONTRACT.md](OSC_CONTRACT.md)** — wire-level `/walldance/*` contract |
 | Work on the prod laptop remotely | **[REMOTE_OPS.md](REMOTE_OPS.md)** — `wdremote`, DEV slot, release delivery |
@@ -47,7 +47,7 @@ Everything else is reference, operator procedure, or archived design.
 | [TODO.md](TODO.md) | Build / hardware checklist (phase inventory + procurement) | 🟢 Live |
 | [TRACKING_ROBUSTNESS.md](TRACKING_ROBUSTNESS.md) | IR-marker direction (June: ankles + wrists); the field chose a waist belt — see ROADMAP §5/§7 | 📘 Reference, direction changed |
 | [OSC_CONTRACT.md](OSC_CONTRACT.md) | Canonical `/walldance/*` output contract (box-clamp, L-driven stream, latency) | 🟢 Live |
-| [NEW_SHOW.md](NEW_SHOW.md) | Operator field playbook from the spine | 🟢 Live |
+| [NEW_SHOW.md](NEW_SHOW.md) | The June operator playbook (① → ⑥ rail); superseded by the sheet and the guide | ⚪ Superseded |
 | [CHECK_TEST.md](CHECK_TEST.md) | Pre-show + recorded-case test procedure | 🟢 Live |
 | [MARKERS_PHASE0A.md](MARKERS_PHASE0A.md) | IR-marker Phase 0a analysis runbook: `marker_eval.py` on the laptop over 4G, metrics M1–M7, synthetic checks (MRK-1/2) | 🟢 Live (2026-10-06) |
 

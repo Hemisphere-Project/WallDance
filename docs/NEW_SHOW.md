@@ -1,6 +1,12 @@
 # WallDance — running a new show
 
-**Date:** 2026-06-22 · **Status:** 🟢 Live operator playbook (matches the shipped phase rail).
+> **Superseded — kept for its history (banner of 2026-12-18).** This page describes the June 2026 app: the
+> ① → ⑥ phase rail, « Aim », « smooth L » and the Profile step no longer exist. To run a show today, read the
+> technician's documents, in French: [the sheet](FICHE_TECHNICIEN_FR.md) and [the guide](GUIDE_OPERATEUR_FR.md),
+> also published at <https://walldance.hmsphr.com/>. Decisions it relied on: [DECISIONS.md](DECISIONS.md)
+> (D29 the rail, D30 smooth L).
+
+**Date:** 2026-06-22 · **Status:** ⚪ Superseded (see the banner above).
 
 Operator procedure for taking WallDance from a cold rig to live OSC output. The
 UI **is** this procedure: the phase rail (① → ⑥) is the checklist. Work left to
