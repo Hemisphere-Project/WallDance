@@ -1,6 +1,7 @@
 # Remote ops — working on the prod laptop from a dev box
 
-**Date:** 2026-10-06 · **Status:** 🟢 tooling built on branch `remote-ops` (mgr-ran), not yet on the laptop.
+**Date:** 2026-10-06 · **Status:** 🟢 in use on the laptop since 2026-10-08: LIVE through the launcher on `release`, DEV through
+`wdremote deploy` (§7). What it runs, and how to take it back: §9.
 **Why:** the show laptop is reached over the Hemisphere tailnet. Sometimes the link is fast, but at rehearsal
 venues it is slow 4G tethering, where syncing GBs of FFV1 recordings is impractical. Two ways of working:
 
@@ -364,3 +365,75 @@ and release a version that contains them.
 **First-time Windows checks** (cannot be tested on mgr-ran): cmd.exe quoting of `run`/`replay`, sftp
 `/C:/…` paths, junction creation, the interactive task actually showing the GUI, the launcher's new
 two-button dialog, and IDS node reads into `.meta` on the real camera.
+
+## 9. Release and rollback
+
+What the laptop runs is whatever `release` points at, once the operator accepts the launcher's update prompt
+(§7). Only Thomas moves `release`; dev boxes never push it.
+
+**Gates, before `release` moves.**
+
+- The gates in ROADMAP §2, smallest first: unit suite → golden trio → TEST-1 → TEST-2 → the scenario sweep on
+  the laptop → the demo KPI. Tracker core, calibration engine and OSC contract changes need Thomas's go.
+- The candidate ran on the DEV slot first (ROADMAP_v2_REVIEW §5, 1–4): `deploy <sha>`, `--slot dev pytest -x`,
+  the TRT replays with `--trt --score`, a GUI smoke on the laptop's desktop (`slot run --slot dev`), and
+  TouchDesigner's patch reads what it sends.
+- Since 2026-12-11, `release` takes only a build that has run a night on site (Thomas's pick): the backup is a
+  build that already worked, and the newer build goes there after the show.
+- `release-check <sha> --tests` read: fast-forward or not, reinstall triggers, launcher, OSC contract and
+  tracking-core changes.
+- Just before the push: `bundle` (LIVE's git) and `pull --tier P0`; for a release that changes packages, a
+  copy of the laptop's venv as well (`robocopy application\.venv …`).
+
+**The pin rule (D3).** `application/requirements-prod.txt` is the laptop's verified venv, written by
+`wdremote freeze-lock` (from `inventory --freeze`); the installers' pinned mode runs `uv pip sync` on it. Commit
+a new pin file together with the installer change, never one without the other: the launcher reinstalls when
+`install.bat` or `pyproject.toml` changed, and an `install.bat` change alone triggers an *unpinned* reinstall.
+
+**The push.** One push carries the code and the pin (D32; ROADMAP §2's « two pushes » predates it):
+
+```bash
+python extra/wdremote.py release-check <sha> --tests
+git push origin <sha>:refs/heads/release        # Thomas; a fast-forward of release, never backwards
+```
+
+The launcher offers it at LIVE's next start (`slot run --slot live --via-launcher` to start it now). The
+operator answers the prompt: nothing moves on LIVE without that yes.
+
+**Taking LIVE back.** Moving `release` backwards does nothing on a laptop that already took the bad build: its
+checkout is then *ahead* of `release`, and the launcher skips the update (`launcher/git_manager.py`
+`UpdateStatus.AHEAD`, « Local version is ahead of the server - skipping update »). The way back goes forward,
+as a new commit whose tree is the good build's:
+
+```bash
+git fetch origin && git switch --detach origin/release
+git read-tree -u --reset <good-sha>              # the tree of the build that worked
+git commit -m "release: back to <good-sha> (<why>)"
+python extra/wdremote.py release-check HEAD --tests
+git push origin HEAD:refs/heads/release          # Thomas
+```
+
+- The laptop takes it like any update: internet at the venue and the operator's yes.
+- Tried in a clone on dev37 only (2026-12-18, `5ddcb2d` → `63f4989`: the commit's tree is `63f4989`'s and it
+  fast-forwards `release`). The launcher's side, untried: try it once on a spare launcher checkout before a show
+  relies on it.
+- The launcher keeps the replaced HEAD as `refs/walldance/pre-update-<stamp>`, but nothing in it reads those
+  refs, and the laptop may have no git CLI: they are a remote session's material, not the technician's.
+- The venv is not snapshotted: a release that also changed packages is not undone by code alone. Restoring the
+  good build's installer and pins with it triggers the reinstall; check `release-check`'s reinstall line, and
+  keep the venv copy taken before the push.
+- Faster during a show, no push: the DEV slot. `deploy <good-sha>` and start the GUI from DEV
+  (`slot run --slot dev -- …`); DEV shares LIVE's models and projects (§7). The 8/12 evening ran there.
+
+**Release log.** One row per move of `release`, newest last; LIVE and DEV as the hub last recorded them, so
+check `slot status` before trusting a row.
+
+| Date | `release` | What | LIVE | DEV slot |
+|---|---|---|---|---|
+| 2026-10-07 | `46a0262` | first publication, the single D32 push: `remote-ops` and the D3 pin (installers' pinned mode), a fast-forward of `main` `a49d0f2` | not yet on `release` | — |
+| 2026-10-08 | `c30b6e9` by 12:54, then `63f4989` at ~14:45 | the 08/10 work, pushed through the day | first switch to `release`: `c30b6e9`, self-update at 12:54; takes `63f4989` at its next start, on the operator's yes | `63f4989` |
+| 2026-12-11, 13:21–13:27 | `5ddcb2d` | a fast-forward of 220 commits: the 8/12 build that ran on site on 8/12 | not recorded: takes it at its next start, on the operator's yes | `5ddcb2d` (8/12, 15:33), then the 11/12 show build; the way back from it is `deploy 5ddcb2d` |
+
+**Unreleased.** Everything on `cordee-r2` past `release` (45 commits on 2026-12-18):
+`git log --oneline origin/release..origin/cordee-r2`. Since 2026-12-15, `release` holds at `5ddcb2d` until the
+laptop has been checked running beside TouchDesigner.
