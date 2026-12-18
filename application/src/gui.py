@@ -1030,6 +1030,11 @@ class WallDanceGUI:
             shown = bool(text) and (bool(use) or state == "no_engine")
             dpg.configure_item("roi_fit_use_btn", show=shown, label=label, enabled=bool(use and text))
 
+    def _on_setup(self):
+        """H1: « SETUP, 4 STEPS » -> the setup window (GUI-local; opening it has no runtime effect)."""
+        if 'on_setup' in self.callbacks:
+            self.callbacks['on_setup']()
+
     def _on_calibrate_all(self):
         """ALL button → open the guided Calibrate All wizard (GUI-local)."""
         if 'on_calibrate_all' in self.callbacks:

@@ -239,6 +239,7 @@ class DpgUiAdapter:
             "on_person_height_change": lambda v: submit(api.SetPersonHeight(int(v))),
             "on_calibrate": lambda: submit(api.StartCalibration()),
             "on_calibrate_all": lambda: self.wizard and self.wizard.open(),
+            "on_setup": lambda: self.wizard and self.wizard.open_setup(),                  # H1
             "on_calib2": lambda: submit(api.StartDancersRun()),
             "on_dancer_step": lambda: submit(api.StartDancerStep()),                       # X4
             "on_fit_use": lambda: submit(api.UseFittedInput()),                            # #t-070 F2a

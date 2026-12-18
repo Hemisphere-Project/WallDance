@@ -114,3 +114,30 @@ def test_the_adapter_routes_the_card_and_the_rows_to_an_open_setup_window():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parent.parent / "src" / "ui" / "adapter.py").read_text(encoding="utf-8")
     assert '"on_dancer_card"' in src and '"on_readiness"' in src
+
+
+def test_the_calibrate_panel_has_the_setup_button_and_it_opens_the_window():
+    import gui_builder
+    from gui import WallDanceGUI
+    from test_gui_x4_dancer_step import _Gui
+    dpg.create_context()
+    try:
+        theme = dpg.add_theme()
+        with dpg.texture_registry():
+            tex = dpg.add_dynamic_texture(4, 4, [0.0] * 64)
+        opened = []
+        g = _Gui(theme, tex, {})
+        g._on_setup = lambda *a: WallDanceGUI._on_setup(SimpleNamespace(callbacks={"on_setup": lambda: opened.append(1)}))
+        gui_builder.build_ui(g)
+        assert dpg.get_item_configuration("setup_wizard_btn")["label"] == "SETUP, 4 STEPS"
+        panel = dpg.get_item_parent("setup_wizard_btn")
+        while panel and dpg.get_item_alias(panel) != "phase_panel_wall":
+            panel = dpg.get_item_parent(panel)
+        assert panel, "the button sits in the 2 Calibrate panel"
+        dpg.get_item_configuration("setup_wizard_btn")["callback"]()
+        assert opened == [1]
+    finally:
+        dpg.destroy_context()
+    src = (__import__("pathlib").Path(__file__).resolve().parent.parent / "src" / "ui" / "adapter.py").read_text(
+        encoding="utf-8")
+    assert '"on_setup": lambda: self.wizard and self.wizard.open_setup()' in src

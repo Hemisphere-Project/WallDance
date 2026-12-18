@@ -1057,6 +1057,25 @@ def build_dancer_step(gui: Any):
                      "in expert mode (Advanced > Detection, Enhancement).")
     dpg.add_text("Then: one dancer on the wall, upright, moving slowly side to side, 10 s.", color=TEXT_DIM,
                  wrap=scaled(_PHASE_WRAP))
+    build_setup_entry(gui)
+
+
+SETUP_LABEL = "SETUP, 4 STEPS"
+
+
+def build_setup_entry(gui: Any):
+    """H1 (hub walldance#t-057): the four setup steps in one window -- the frame, the empty wall, a dancer, the
+    card -- the same Calibrate and dancer step as the buttons above, in order, ending on Save."""
+    dpg.add_spacer(height=scaled(8))
+    btn = dpg.add_button(label=SETUP_LABEL, tag="setup_wizard_btn", width=scaled(160), height=scaled(30),
+                         callback=getattr(gui, "_on_setup", None))
+    dpg.bind_item_theme(btn, gui._btn_standby_theme)
+    with dpg.tooltip(btn):
+        dpg.add_text("The whole setup in one window, step by step:\n"
+                     "1 the frame: draw the wall, how many dancers\n"
+                     "2 the empty wall: Calibrate\n"
+                     "3 a dancer: A DANCER, 10 s\n"
+                     "4 the card: at most four lines, then Save.")
 
 
 def build_dancer_tools(gui: Any):
