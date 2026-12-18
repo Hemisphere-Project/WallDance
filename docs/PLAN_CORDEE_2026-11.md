@@ -515,7 +515,7 @@ Updated in the commit that changes a step's state. `todo` · `doing` · `done` �
 | B2 | Scorer for the emitted stream | bench ⚙ | – | 1.5d | todo | |
 | B3 | Regime scenarios in the suite | bench ⚙ | – | 1d | todo | |
 | B4 | Fair baseline T0 | bench GPU | A7, B2 | 1d | todo | |
-| B5 | Shoot note | bench ⚙ | – | 2h | todo | |
+| B5 | Shoot note | bench ⚙ | – | 2h | done 18/12 | `docs/TOURNAGE_CORDEE_FR.md`: one recording per regime, an empty wall per lighting, the dark reading in a project of its own, a sheet that says who is on the wall; the dusk recording needs daylight on the wall |
 | B6 | Shoot the Cordée takes | field | B5, L2 | 4h | todo | |
 | B7 | Baseline T1 | bench GPU | B4, B6, L1 | 1d | todo | |
 | G1 | Read T0 | decide | B3, B4, D1 | – | todo | |
