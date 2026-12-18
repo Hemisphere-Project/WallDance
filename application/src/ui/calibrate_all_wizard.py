@@ -21,6 +21,11 @@ from ui.wizard_state import WizardState
 TAG = "calibrate_all_modal"
 _BODY = "calall_body"
 _PROGRESS = "calall_progress"
+_DANCERS_INPUT = "setup_dancers_input"     # H1 step 1
+SETUP_LABEL = "Setup"
+_STEP_NAMES = {1: "The frame", 2: "The empty wall", 3: "A dancer", 4: "The card"}
+_ROW_COLOURS = {"fail": (255, 80, 80), "warn": WARN_ORANGE, "skip": WARN_ORANGE, "ok": BRIGHT_GREEN}
+_ROW_WORDS = {"fail": "FAIL", "warn": "WARN", "skip": "NOT CHECKED", "ok": "OK"}
 
 
 class CalibrateAllWizard:
@@ -53,6 +58,29 @@ class CalibrateAllWizard:
             pos=self._gui._center_modal(TAG, w, h),
             no_resize=True,
             no_move=True,
+            no_close=True,
+            no_collapse=True,
+        ):
+            dpg.add_group(tag=_BODY)
+        self._render()
+
+    def open_setup(self) -> None:
+        """H1: the four setup steps. Not modal: step 1 draws the wall on the picture behind the window. It starts
+        from what the project holds (its dancer count, a wall already drawn)."""
+        cfg = getattr(self._gui, "config", None) or {}
+        n = cfg.get("max_dancers")
+        self._run(self.state.open_setup, int(n) if n else None, bool(cfg.get("roi_enabled")))
+        w, h = scaled(580), scaled(460)
+        if dpg.does_item_exist(TAG):
+            dpg.delete_item(TAG)
+        with dpg.window(
+            label=SETUP_LABEL,
+            modal=False,
+            tag=TAG,
+            width=w,
+            height=h,
+            pos=self._gui._center_modal(TAG, w, h),
+            no_resize=True,
             no_close=True,
             no_collapse=True,
         ):
@@ -94,6 +122,20 @@ class CalibrateAllWizard:
         if self.state.on_project_saved() and dpg.does_item_exist(TAG):
             self._render()
 
+    def on_dancer_card(self, line: str, details: str = "", check: str = "") -> bool:
+        """H1 step 3: the dancer step's card shows inside the setup window, not as its own dialog."""
+        consumed = self.state.on_dancer_card(line, details, check)
+        if consumed:
+            self._render()
+        return consumed
+
+    def on_readiness(self, rows) -> bool:
+        """H1 step 4: the readiness rows the card asked for."""
+        consumed = self.state.on_readiness(list(rows or []))
+        if consumed:
+            self._render()
+        return consumed
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
@@ -124,7 +166,21 @@ class CalibrateAllWizard:
             ws.DANCERS_ENDED: self._build_dancers_ended,
             ws.POOL_REVIEW: self._build_pool_review,
             ws.APPLIED: self._build_applied,
+            ws.FRAME: self._build_frame,
+            ws.WALL_READY: self._build_wall_ready,
+            ws.WALL_RUNNING: self._build_wall_running,
+            ws.WALL_ENDED: self._build_wall_ended,
+            ws.WALL_REPORT: self._build_wall_report,
+            ws.DANCER_READY: self._build_dancer_ready,
+            ws.DANCER_RUNNING: self._build_dancer_running,
+            ws.DANCER_ENDED: self._build_dancer_ended,
+            ws.DANCER_CARD: self._build_dancer_card,
+            ws.CARD: self._build_card,
         }.get(step)
+        if self.state.setup_step:
+            n = self.state.setup_step
+            self._text(f"Step {n} of {ws.SETUP_STEPS} · {_STEP_NAMES[n]}", TEXT_DIM)
+            self._spacer(4)
         if build is not None:
             build()
 
@@ -296,3 +352,137 @@ class CalibrateAllWizard:
                        lambda: self._act(self.state.save_project), 150),
                       ("Close",                    # #t-080: « Keep this session only » is gone
                        lambda: self._act(self.state.keep_session), 90))
+
+    # --- H1 · the four setup steps ---------------------------------------
+
+    def _on_dancers(self, _sender=None, value=None) -> None:
+        self._run(self.state.set_dancers, value)
+
+    def _on_wall_drawn(self) -> None:
+        self.state.on_roi_drawn()
+        self._render()
+
+    def _on_frame_next(self) -> None:
+        if dpg.does_item_exist(_DANCERS_INPUT):
+            v = dpg.get_value(_DANCERS_INPUT)
+            if self.state.dancers != v:
+                self._run(self.state.set_dancers, v)
+        self._act(self.state.frame_next)
+
+    def _build_frame(self) -> None:
+        self._text("Draw the wall on the picture: the zone the dancers work in. "
+                   "The camera keeps that crop.", TEXT_MUTED)
+        self._spacer(6)
+        dpg.add_slider_int(tag=_DANCERS_INPUT, label="Dancers", parent=_BODY,
+                           default_value=int(self.state.dancers or 1), min_value=1, max_value=8,
+                           width=scaled(200), callback=self._on_dancers)
+        self._spacer(6)
+        if self.state.roi_set:
+            self._text("The wall is drawn.", BRIGHT_GREEN)
+            self._spacer(12)
+            self._buttons(("Next: the empty wall", self._on_frame_next, 180),
+                          ("Close", self._close, 90))
+            return
+        self._text("Not drawn yet: draw it on the picture, then press « The wall is drawn ».", WARN_ORANGE)
+        self._spacer(12)
+        self._buttons(("The wall is drawn", self._on_wall_drawn, 160),
+                      ("Close", self._close, 90))
+
+    def _build_wall_ready(self) -> None:
+        self._text("Nobody on the wall, the lights as for the show. Then press « The wall is empty »: the app "
+                   "checks it is empty, sets the exposure and takes the plate.", TEXT_MUTED)
+        self._spacer(12)
+        self._buttons(("The wall is empty", lambda: self._act(self.state.start_wall), 160),
+                      ("Back", lambda: self._act(self.state.back), 80),
+                      ("Close", self._close, 90))
+
+    def _build_wall_running(self) -> None:
+        self._text("Calibrating on the empty wall...")
+        self._spacer(6)
+        dpg.add_text(self.state.progress_text or "Starting...",
+                     tag=_PROGRESS, color=(160, 200, 255), parent=_BODY)
+        self._spacer(8)
+        self._text("Keep the wall clear.", TEXT_MUTED)
+        self._spacer(12)
+        self._buttons(("Cancel run", lambda: self._act(self.state.cancel_wall_run), 120))
+
+    def _build_wall_ended(self) -> None:
+        self._text("The empty-wall run ended without a result (cancelled, refused, or the source stalled): "
+                   "read the message at the bottom.", WARN_ORANGE)
+        self._spacer(12)
+        self._buttons(("Try again", lambda: self._act(self.state.start_wall), 110),
+                      ("Back", lambda: self._act(self.state.back), 80),
+                      ("Close", self._close, 90))
+
+    def _build_wall_report(self) -> None:
+        self._text("The empty wall - measured and applied:")
+        self._spacer(6)
+        self._text(self.state.scene_summary or "", TEXT_MUTED)
+        if self.state.saved:
+            self._spacer(6)
+            self._text("Saved to project.", BRIGHT_GREEN)
+        self._spacer(12)
+        self._buttons(("Next: a dancer", lambda: self._act(self.state.wall_next), 150),
+                      ("Again", lambda: self._act(self.state.start_wall), 90),
+                      ("Close", self._close, 90))
+
+    def _build_dancer_ready(self) -> None:
+        self._text("One dancer on the wall, hanging for 10 s. Then press « A DANCER, 10 s »: the app measures "
+                   "her size, chooses the enhancement on her and checks the belt glare.", TEXT_MUTED)
+        if self.state.dancer_kept is False:
+            self._spacer(6)
+            self._text("Put back. Run it again, or go on without it.", WARN_ORANGE)
+        self._spacer(12)
+        self._buttons(("A DANCER, 10 s", lambda: self._act(self.state.start_dancer), 150),
+                      ("Go on without", lambda: self._act(self.state.skip_dancer), 130),
+                      ("Back", lambda: self._act(self.state.back), 80))
+
+    def _build_dancer_running(self) -> None:
+        self._text("The dancer step is running...")
+        self._spacer(6)
+        dpg.add_text(self.state.progress_text or "Starting...",
+                     tag=_PROGRESS, color=(160, 200, 255), parent=_BODY)
+        self._spacer(12)
+        self._buttons(("Cancel run", lambda: self._act(self.state.cancel_dancer_run), 120))
+
+    def _build_dancer_ended(self) -> None:
+        self._text("The dancer step ended without a card (cancelled, refused, or the source stalled): "
+                   "read the message at the bottom.", WARN_ORANGE)
+        self._spacer(12)
+        self._buttons(("Try again", lambda: self._act(self.state.start_dancer), 110),
+                      ("Go on without", lambda: self._act(self.state.skip_dancer), 130),
+                      ("Close", self._close, 90))
+
+    def _build_dancer_card(self) -> None:
+        self._text(self.state.dancer_line or "")
+        if self.state.dancer_details:
+            self._spacer(4)
+            self._text(self.state.dancer_details, TEXT_MUTED)
+        if self.state.dancer_check:
+            self._spacer(4)
+            self._text(self.state.dancer_check, WARN_ORANGE)
+        self._spacer(12)
+        self._buttons(("Keep and save", lambda: self._act(self.state.decide_dancer, True), 140),
+                      ("Cancel - put back", lambda: self._act(self.state.decide_dancer, False), 160))
+
+    def _build_card(self) -> None:
+        if self.state.card_requested:
+            self._text("Checking...", TEXT_MUTED)
+        else:
+            colour = self.state.card_colour
+            self._text({"green": "Ready.", "orange": "Ready, with something to watch.",
+                        "red": "Not ready: fix the red line first."}.get(colour, ""),
+                       {"green": BRIGHT_GREEN, "orange": WARN_ORANGE, "red": (255, 80, 80)}.get(colour, TEXT_NORMAL))
+            self._spacer(6)
+            for r in self.state.card_rows:
+                st = str(r.get("status", ""))
+                detail = f" - {r['detail']}" if r.get("detail") else ""
+                self._text(f"{_ROW_WORDS.get(st, st.upper())}  {r.get('name', '')}{detail}",
+                           _ROW_COLOURS.get(st, TEXT_NORMAL))
+        if self.state.saved:
+            self._spacer(6)
+            self._text("Saved to project.", BRIGHT_GREEN)
+        self._spacer(12)
+        self._buttons(("Save", lambda: self._act(self.state.save_setup), 100),
+                      ("Back", lambda: self._act(self.state.back), 80),
+                      ("Close", self._close, 90))

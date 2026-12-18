@@ -407,7 +407,9 @@ class DpgUiAdapter:
             api.HeightProposalCleared: lambda e: self.gui.clear_height_proposal(),       # #t-082
             api.Toast: lambda e: self.gui.show_toast(
                 e.message, duration=e.duration, color=tuple(e.color)),
-            api.ReadinessResult: lambda e: self.gui.show_readiness_rows(e.rows),
+            api.ReadinessResult: lambda e: (
+                self.gui.show_readiness_rows(e.rows),
+                (getattr(self.wizard, "on_readiness", None) or (lambda rows: False))(e.rows)),   # H1 card
             api.DryRunResult: lambda e: self.gui.show_dryrun_result(
                 e.summary, e.error),
             api.CalibSweepResult: lambda e: self.gui.show_calib_sweep_result(
@@ -441,8 +443,11 @@ class DpgUiAdapter:
                 None if self.wizard.on_pool_changed(e.rows, e.proposal)
                 else self.gui.show_calib2_dialog(e.rows, e.proposal)),
             api.Calib2ProposalUpdated: lambda e: self.gui.update_calib2_proposal(e.proposal),
-            api.DancerStepCard: lambda e: self.gui.show_dancer_step_card(e.line, e.details,    # X4
-                                                                         **({"check": e.check} if e.check else {})),
+            api.DancerStepCard: lambda e: (                     # X4; H1: inside the setup window when it is open
+                None if (getattr(self.wizard, "on_dancer_card", None) or (lambda *a: False))(
+                    e.line, e.details, e.check)
+                else self.gui.show_dancer_step_card(e.line, e.details,
+                                                    **({"check": e.check} if e.check else {}))),
             api.DancerBand: lambda e: self.gui.show_dancer_band(e.state, e.text),              # #t-050 ②
             api.FittedInput: lambda e: self.gui.show_fitted_input(e.state, e.text, e.use),     # #t-070 F2a
             api.AimCalibStateChanged: lambda e: self.gui.update_aim_calib_state(e.text),
