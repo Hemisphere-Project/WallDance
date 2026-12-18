@@ -527,7 +527,7 @@ Updated in the commit that changes a step's state. `todo` · `doing` · `done` �
 | C5 | Relight | bench ⚙ | G1 | 1.5d | todo | |
 | C6 | After a stall | bench ⚙ | G1 | 3h | todo | |
 | C7 | Regime gate T2 | bench GPU | C1–C6 | 0.5d | todo | |
-| D1 | Estimator design note | bench ⚙ | – | 0.5d | todo | |
+| D1 | Estimator design note | bench ⚙ | – | 0.5d | done 18/12 | `docs/CORDEE_ESTIMATOR.md`: N declared targets in seconds and body-heights, five measurement types in one assignment, entries at declared lines and re-acquisition on foreground, exits only when seen, the contact group, 26 parameters |
 | D0 | Dead code out | bench GPU | A7, G1 | 1d | todo | |
 | D2 | Offline estimator | bench ⚙ | G1, B3 | 6d | todo | |
 | D3 | Shadow against shipped | bench GPU | D2, B4 | 1d | todo | |
