@@ -333,6 +333,16 @@ python extra/wdremote.py launcher status|build --ref <ref>|install
   flags reinstall triggers (`install.bat`, `pyproject.toml`), launcher source, OSC contract and tracking-core
   changes. Thomas then runs the printed `git push origin <sha>:refs/heads/release`. The launcher
   fast-forwards LIVE at its next start, or immediately with `slot run --slot live --via-launcher`.
+  With `--tests` it runs the unit suite at the candidate with the dev box's `application/.venv`; a failed
+  (or unrunnable) suite exits 1 and prints no push command.
+- **The CPU-only gate.** The unit suite runs on any machine, with no GPU stack: torch, ultralytics, TensorRT,
+  IDS and DearPyGui tests skip themselves. This is CI's own install (`.github/requirements-ci.txt`), from
+  the repo root, with `uv`; green means the suite collects and passes without torch:
+
+  ```bash
+  uv run --no-project --python 3.12 --with-requirements .github/requirements-ci.txt \
+    python -m pytest application/tests -q -rs -p no:cacheprovider
+  ```
 
 ## 8. Online-window playbook
 
