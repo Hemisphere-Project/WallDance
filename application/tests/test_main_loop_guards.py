@@ -369,7 +369,7 @@ def test_shutdown_steps_are_isolated(capsys):
         ui=SimpleNamespace(destroy=lambda: order.append("ui")),
     )
     MainLoop(app)._shutdown()
-    assert order == ["drain", "tracker_log", "watchdog", "recorder", "ui"]
+    assert order == ["watchdog", "drain", "tracker_log", "recorder", "ui"]   # A3: the watchdog first
     assert "[Shutdown] watchdog stop failed" in capsys.readouterr().out
 
 
