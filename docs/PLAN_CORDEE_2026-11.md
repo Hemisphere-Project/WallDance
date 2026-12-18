@@ -511,9 +511,9 @@ Updated in the commit that changes a step's state. `todo` · `doing` · `done` �
 | R1 | mgr-ran as a rig host (lands in 37Dev) | external | – | – | proposed to 37dev | |
 | R2 | WallDance's gates on the rig | bench GPU | A1, R1 | 1d | todo | |
 | R3 | Arm the loop | decide | R2 | – | todo | |
-| B1 | Time-faithful takes | bench ⚙ | – | 1d | todo | |
+| B1 | Time-faithful takes | bench ⚙ | – | 1d | done 18/12 | `core/frame_times.py`: each take's `.frames.csv` (index, host time, camera id and time); `replay.py` and `flow_check.py` run on it when present; a 1.7 s gap in a sidecar reproduces a stall offline (`test_b1_frame_clock.py`) |
 | B2 | Scorer for the emitted stream | bench ⚙ | – | 1.5d | todo | |
-| B3 | Regime scenarios in the suite | bench ⚙ | – | 1d | todo | |
+| B3 | Regime scenarios in the suite | bench ⚙ | – | 1d | done 18/12 | `tests/regime_harness.py` + `tests/test_b3_regime_*.py`: 20 tests, five regimes, CPU ~2 min; today differs from the audit on the crossing (0.1 s, not 1.4 s), two boxes (kept at 0.15 h) and dusk (the plate goes blind, not stale) |
 | B4 | Fair baseline T0 | bench GPU | A7, B2 | 1d | todo | |
 | B5 | Shoot note | bench ⚙ | – | 2h | todo | |
 | B6 | Shoot the Cordée takes | field | B5, L2 | 4h | todo | |
@@ -551,7 +551,7 @@ Rev 2 (release in the last column):
 |---|---|---|---|---|---|---|---|
 | M1 | 08/10 truth and scorer in the repo | bench ⚙ | – | 1d | #t-031 ④ | done 26/11 | 1 |
 | M2 | A live session can be scored | bench ⚙ | – | 0.5d | #t-023 ④ | done 26/11 | 1 |
-| M3 | Playback on a frame clock | bench ⚙ | – | in B1 | #t-030 ④ | todo | – |
+| M3 | Playback on a frame clock | bench ⚙ | – | in B1 | #t-030 ④ | done 18/12 | the app's playback installs the recorder's `playback_clock` (the take's `.frames.csv`, `index / fps` without) on the output stage, never backwards; a take's silence goes through the stall clock as the replay's; gate `test_m3_playback_clock.py`: two playbacks at 4× and 1× read the same clock |
 | P1 | Rectangular input | bench GPU | – | 1.5d | #t-047 | landed 26/11 (§5) | 1 |
 | P2 | Engines and timing | laptop | P1 | window | #t-048 | done 26/11 (§5) | 1 |
 | P3 | Model by the ratchet | bench GPU | P1, F3 | 0.5d | #t-049 | measured 26/11, choice open (§5) | 1 |
