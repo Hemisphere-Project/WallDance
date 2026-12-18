@@ -513,7 +513,7 @@ Updated in the commit that changes a step's state. `todo` · `doing` · `done` �
 | R3 | Arm the loop | decide | R2 | – | todo | |
 | B1 | Time-faithful takes | bench ⚙ | – | 1d | todo | |
 | B2 | Scorer for the emitted stream | bench ⚙ | – | 1.5d | todo | |
-| B3 | Regime scenarios in the suite | bench ⚙ | – | 1d | todo | |
+| B3 | Regime scenarios in the suite | bench ⚙ | – | 1d | done 18/12 | `tests/regime_harness.py` + `tests/test_b3_regime_*.py`: 20 tests, five regimes, CPU ~2 min; today differs from the audit on the crossing (0.1 s, not 1.4 s), two boxes (kept at 0.15 h) and dusk (the plate goes blind, not stale) |
 | B4 | Fair baseline T0 | bench GPU | A7, B2 | 1d | todo | |
 | B5 | Shoot note | bench ⚙ | – | 2h | todo | |
 | B6 | Shoot the Cordée takes | field | B5, L2 | 4h | todo | |
