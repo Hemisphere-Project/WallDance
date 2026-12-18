@@ -1,12 +1,12 @@
 # Remote ops — working on the prod laptop from a dev box
 
-**Date:** 2026-10-06 · **Status:** 🟢 tooling built on branch `remote-ops` (dev37), not yet on the laptop.
+**Date:** 2026-10-06 · **Status:** 🟢 tooling built on branch `remote-ops` (mgr-ran), not yet on the laptop.
 **Why:** the show laptop is reached over the Hemisphere tailnet. Sometimes the link is fast, but at rehearsal
 venues it is slow 4G tethering, where syncing GBs of FFV1 recordings is impractical. Two ways of working:
 
 | Link | Way of working | Tools |
 |---|---|---|
-| **Fast** (≳ 50 Mbit/s) | **Mirror, then run locally**: pull configs, sessions, takes and the corpus to dev37; replay/tune here | `wdremote plan` → `wdremote pull` |
+| **Fast** (≳ 50 Mbit/s) | **Mirror, then run locally**: pull configs, sessions, takes and the corpus to mgr-ran; replay/tune here | `wdremote plan` → `wdremote pull` |
 | **Slow** (4G) | **Run on the laptop, read results**: replays/scripts/tests run there; only JSON, logs, contact sheets and small clips come back | `wdremote replay / py / run / pytest`, `clip --pull` |
 | **Live app** (any link) | **Drive the running app**: record, playback, readiness, calibration, dials; status/events/logs/snapshot | `wdremote status / events / record / cmd / logs / snapshot` |
 
@@ -25,7 +25,7 @@ venues it is slow 4G tethering, where syncing GBs of FFV1 recordings is impracti
    New-NetFirewallRule -Name wd-ssh-tailnet -DisplayName "SSH (tailnet only)" -Direction Inbound `
      -Protocol TCP -LocalPort 22 -RemoteAddress 100.64.0.0/10 -Action Allow
    ```
-3. **Key auth.** Put dev37's public key (`~/.ssh/mgr-26.pub`) into
+3. **Key auth.** Put mgr-ran's public key (`~/.ssh/mgr-26.pub`) into
    `C:\ProgramData\ssh\administrators_authorized_keys` if the Windows user is an admin, or
    `%USERPROFILE%\.ssh\authorized_keys` otherwise. Write it with `Add-Content` (ANSI), not
    `>`/`Out-File` (UTF-16, which sshd rejects), and lock the admin file down:
@@ -76,7 +76,7 @@ python extra/wdremote.py bundle                # git bundle --all of the laptop 
 - **Resumable:** an interrupted pull continues where it stopped (`sftp get -a`). `--bwlimit <Kbit/s>` caps it,
   for example while a show is running. `--max-gb` stops adding files beyond a budget.
 - Files are mirrored into this repo's `projects/` with their mtimes. A local **symlink** in the way blocks the
-  write unless you pass `--follow-symlinks`. dev37's `projects/3_TANGO_HANGAR-whitebg2 → residence1-solo` alias
+  write unless you pass `--follow-symlinks`. mgr-ran's `projects/3_TANGO_HANGAR-whitebg2 → residence1-solo` alias
   should be removed before pulling the real project.
 
 ## 4. Remote-run mode (slow link)
@@ -358,9 +358,9 @@ replay/check that matters → `pull --tier P0 --since <date>`. Prepare refs and 
 opens; nothing is built or decided while connected.
 
 **If LIVE has laptop-only edits** (step 2 shows a dirty tree): the new launcher refuses to update over them,
-which is safe. Commit them on the laptop (`run -- git commit -am "field edits"`), bundle, reconcile on dev37,
+which is safe. Commit them on the laptop (`run -- git commit -am "field edits"`), bundle, reconcile on mgr-ran,
 and release a version that contains them.
 
-**First-time Windows checks** (cannot be tested on dev37): cmd.exe quoting of `run`/`replay`, sftp
+**First-time Windows checks** (cannot be tested on mgr-ran): cmd.exe quoting of `run`/`replay`, sftp
 `/C:/…` paths, junction creation, the interactive task actually showing the GUI, the launcher's new
 two-button dialog, and IDS node reads into `.meta` on the real camera.

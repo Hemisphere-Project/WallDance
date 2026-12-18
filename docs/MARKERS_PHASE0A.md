@@ -1,8 +1,8 @@
 # IR markers: Phase 0a analysis runbook (MRK-1 / MRK-2)
 
-**Date:** 2026-10-06 · **Status:** 🟢 tooling built and tested on dev37, not yet on the laptop · **Spec:** [audit-2026-10/02-ir-markers.md](audit-2026-10/02-ir-markers.md) §6 (protocol, M1–M9) and §7 (harness).
+**Date:** 2026-10-06 · **Status:** 🟢 tooling built and tested on mgr-ran, not yet on the laptop · **Spec:** [audit-2026-10/02-ir-markers.md](audit-2026-10/02-ir-markers.md) §6 (protocol, M1–M9) and §7 (harness).
 
-The marker takes are recorded on the prod laptop, which is often reachable only over 4G. So **the analysis runs on the laptop** and only small JSON summaries and contact sheets come back. The same commands also run locally on dev37 after a `wdremote pull`.
+The marker takes are recorded on the prod laptop, which is often reachable only over 4G. So **the analysis runs on the laptop** and only small JSON summaries and contact sheets come back. The same commands also run locally on mgr-ran after a `wdremote pull`.
 
 | Piece | Where | What |
 |---|---|---|
@@ -56,7 +56,7 @@ $EVAL phase0a --project $P --trt --threshold auto --poses-dir $POSES          # 
 The result is `phase0a.json` with the aggregated go/no-go, plus one sub-dir per take. Missing slots are skipped. If the slot mapping differs from §6.2, use `--slots floor=1,static=2,holds=3,aerial=4,fast=5,occlusion=6,duo=7,ladder=8`. If the slot holds several takes, add `--take N` (default `-1` = newest).
 
 - **Output:** about 1–1.5 MB for 8 takes (summaries ~20 KB each, sheets 25–95 KB, two overview frames per take). Add `--sheet 0 --overview 0` for ~200 KB.
-- **Runtime:** dominated by FFV1 decode and YOLO. Measured on dev37 under load (shared GPU, load ~25):
+- **Runtime:** dominated by FFV1 decode and YOLO. Measured on mgr-ran under load (shared GPU, load ~25):
   - ~5 frames/s with the TRT pipeline;
   - ~11 frames/s when poses are reused.
 
@@ -90,7 +90,7 @@ $EVAL all   --project $P --slot 4 --glint-slot 1 --poses-dir $POSES --threshold 
 
 **If the laptop has no TRT engine** for the take's model/imgsz (`models/<model>_<imgsz>.engine`), drop `--trt`. The pipeline then uses the `.pt` weights (slower). **If a TRT detect cache exists** for the window (`tests/detect_cache.py build`), `--poses cache` replays it through the tracker with no YOLO and no video decode. Caches are about 0.6 MB per frame, so pose dumps (`--poses-dir`, about 1–2 MB per take) are the better store.
 
-## 2. Local equivalents (dev37)
+## 2. Local equivalents (mgr-ran)
 
 After `python extra/wdremote.py pull projects/$P` (see [REMOTE_OPS.md](REMOTE_OPS.md) §3):
 
@@ -103,7 +103,7 @@ cd application
 
 - Without `--out`, results go to `tmp_analysis/marker_eval_out/<mode>_<take>_s<start>/`. Under `wdremote`, they go to `$WD_REMOTE_OUT`.
 - A worktree needs `projects`, `models` and `application/.venv` symlinked to the main checkout.
-- Dry-run the remote path on dev37: `python3 extra/wdremote.py --local --host local --root $PWD py $WITH tmp_analysis/marker_eval.py -- info --project $P`.
+- Dry-run the remote path on mgr-ran: `python3 extra/wdremote.py --local --host local --root $PWD py $WITH tmp_analysis/marker_eval.py -- info --project $P`.
 
 ## 3. Reading the results
 
@@ -145,7 +145,7 @@ Definitions used (pseudo-ground truth = YOLO keypoints; the sheets are for opera
   - `pr_curve.png` (`sweep` only).
 - **The gate for MRK-5:** `assoc.M3_M4.proposed_gate_H` = 1.25 × p95 of the residual blob↔keypoint ÷ H.
 
-## 4. Pre-footage checks (MRK-2), reproduced on dev37
+## 4. Pre-footage checks (MRK-2), reproduced on mgr-ran
 
 **Synthetic study (§3.0), no video pass.** Markers are simulated at the YOLO keypoints of the audit's pose dumps:
 
@@ -187,4 +187,4 @@ mm.render_marker(gray, (x, y), diameter=d, level=2000, velocity=(vx, vy))   # sy
 - **The ground truth is YOLO's.** Keypoints are noisy (p90 0.37 H per frame on extremities), so M1/M6 are conservative, and the gate must come from the Phase-0a residuals. A hand-clicked set on takes 5–7 (§7.1) would calibrate the proxy; it is not built.
 - **M8 (Phase 2, replay with markers on vs off) and M9 (visual) are not automatic.** M4 is reported as a table; choosing the marker size needs the test-card take.
 - **Only the GPU/TRT detect-cache format is supported.** Pre-Track-P CPU caches are refused with a rebuild hint.
-- **Detector cost** on dev37 under load: empty frame ~0.4–0.6 ms, 8 streaks ~3.5 ms single-thread. On the laptop, `detector.cost_ms` measures the MRK-3 budget (p95 ≤ 2 ms).
+- **Detector cost** on mgr-ran under load: empty frame ~0.4–0.6 ms, 8 streaks ~3.5 ms single-thread. On the laptop, `detector.cost_ms` measures the MRK-3 budget (p95 ≤ 2 ms).

@@ -9,6 +9,11 @@ IR for live shows and emits their positions over OSC. Project root code lives in
 shipped history lives in **[archives/ENGINEERING_RECORD.md](archives/ENGINEERING_RECORD.md)**.
 Everything else is reference, operator procedure, or archived design.
 
+**Machine names.** **mgr-ran** is the box with the code, the takes, the TensorRT engines and the RTX 3090,
+where the bench sessions run; **dev37** is the always-on VM that runs the hub's loop, with neither GPU nor takes.
+Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say mgr-ran now; the dated journals
+(the October audit, PLAN_25M, the review, the brainstorm, the multipass review) keep the name they were written with.
+
 > **2026-11-18 — audit and Plan Cordée:** **[AUDIT_2026-11.md](AUDIT_2026-11.md)** (evidence in
 > [audit-2026-11/](audit-2026-11/README.md)) and the plan built from it, **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)**,
 > proposed to Thomas: it orders the next work, and its §4 is the status board.
@@ -40,7 +45,7 @@ Everything else is reference, operator procedure, or archived design.
 | Doc | Role | Status |
 |-----|------|--------|
 | [ROADMAP.md](ROADMAP.md) | **The roadmap v2** — north star, NOW (25 m demo) / NEXT (scaling) / LATER, decisions, legacy anchors | 🟢 Live (2026-10-06) |
-| [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) | This week's plan: offline work on dev37 + the laptop-window playbook, the demo KPI | 🟢 Live (2026-10-06) |
+| [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) | This week's plan: offline work on mgr-ran + the laptop-window playbook, the demo KPI | 🟢 Live (2026-10-06) |
 | [ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md) | Measured critical review of what shipped 2026-10-06 (replays, sweeps, belt, perf, release path) | 🟢 Live (2026-10-06) |
 | [REMOTE_OPS.md](REMOTE_OPS.md) | Working on the prod laptop over the tailnet: `wdremote`, in-app API, DEV slot, delivery | 🟢 Live (2026-10-06) |
 | [TOURNAGE_2026-10-06_FR.md](TOURNAGE_2026-10-06_FR.md) · [TERRAIN_2026-10-07_FR.md](TERRAIN_2026-10-07_FR.md) · [TERRAIN_DEMO_FR.md](TERRAIN_DEMO_FR.md) (RIG → EMPTY WALL → LIVE, D29) | Operator session notes (FR) | 🟢 Live |
