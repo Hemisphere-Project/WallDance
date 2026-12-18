@@ -9,7 +9,6 @@ YOLO only (no gray frame): the audit's « motion evidence OFF » tier.
 import numpy as np
 import pytest
 
-pytest.importorskip("torch")  # the pipeline pulls in torch/ultralytics
 from regime_harness import FPS, PH, TEMPLATE, make_proc, path, run  # noqa: E402
 
 H = PH

@@ -5,7 +5,6 @@ it (C3, N declared) flips the expectation in the same commit. Harness: ``regime_
 """
 import pytest
 
-pytest.importorskip("torch")  # the pipeline pulls in torch/ultralytics
 from regime_harness import PH, Scene, chain, make_proc, path, run, score, still, sway  # noqa: E402
 
 H = PH

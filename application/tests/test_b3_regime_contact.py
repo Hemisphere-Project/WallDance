@@ -7,7 +7,6 @@ no gray frame (association only); « images » = synthetic gray (motion model, f
 """
 import pytest
 
-pytest.importorskip("torch")  # the pipeline pulls in torch/ultralytics
 from regime_harness import FPS, PH, Scene, make_proc, path, run, score, union_det  # noqa: E402
 
 H = PH

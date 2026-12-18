@@ -16,7 +16,6 @@ import cv2
 import numpy as np
 import pytest
 
-pytest.importorskip("torch")  # the pipeline pulls in torch/ultralytics
 from regime_harness import PH, chain, make_det, make_proc, path, plate_from, score, step, sway  # noqa: E402
 
 H = PH

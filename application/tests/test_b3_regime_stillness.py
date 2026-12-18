@@ -8,7 +8,6 @@ One dancer: 3 s of empty wall, she walks in (3 s), hangs still 12 s, walks on. Y
 """
 import pytest
 
-pytest.importorskip("torch")  # the pipeline pulls in torch/ultralytics
 from regime_harness import PH, Scene, make_proc, path, plate_from, run, score  # noqa: E402
 
 H = PH
