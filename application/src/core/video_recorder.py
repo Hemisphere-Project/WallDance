@@ -22,6 +22,7 @@ import numpy as np
 
 from core.config_store import PROJECTS_DIR, sanitize_project_name
 from core.config import RECORDING_CODEC, RECORDING_QUALITY, RECORDING_SLOTS
+from core.frame_times import FrameStamp, FrameTimesWriter, frame_times_path
 from core.input_transform import IDENTITY, InputTransform
 from core.video_import import SLOT_VIDEO_EXTS   # what the slot listing accepts
 
@@ -83,6 +84,11 @@ class _RecordingJob:
     written (the old loop discarded the queue tail on stop: 30 frames lost on
     a corpus take). The ``.meta`` sidecar is written by the encoder thread
     after the writer is released, i.e. once the file is complete.
+
+    Each frame travels with its ``FrameStamp`` and the encoder writes one
+    ``.frames.csv`` row per frame it puts in the file (B1, ``core.frame_times``):
+    the take keeps its own clock, stalls included.  A row that cannot be written
+    deletes the sidecar: complete or absent.
     """
 
     def __init__(self, path: str, fourcc: str, fps: float,
@@ -94,7 +100,7 @@ class _RecordingJob:
         self.slot = slot
         self.meta_start = meta
         self.meta_stop: dict = {}
-        self.queue: "Queue[Optional[np.ndarray]]" = Queue(maxsize=300)
+        self.queue: "Queue[Optional[Tuple[np.ndarray, FrameStamp]]]" = Queue(maxsize=300)
         self.frames_queued = 0
         self.frames_dropped = 0
         self.frames_written = 0
@@ -102,6 +108,7 @@ class _RecordingJob:
         self.started_at = datetime.now().isoformat(timespec="milliseconds")
         self.stopped_at: Optional[str] = None
         self.error: Optional[str] = None
+        self.frame_times: Optional[str] = None     # the .frames.csv written, None if none
         self.done = threading.Event()
         self._camlog = None
         self._camlog_lock = threading.Lock()
@@ -111,9 +118,9 @@ class _RecordingJob:
     def start(self) -> None:
         self._thread.start()
 
-    def put(self, frame: np.ndarray) -> bool:
+    def put(self, frame: np.ndarray, stamp: FrameStamp) -> bool:
         try:
-            self.queue.put_nowait(frame.copy())
+            self.queue.put_nowait((frame.copy(), stamp))
             self.frames_queued += 1
             return True
         except Full:
@@ -141,6 +148,7 @@ class _RecordingJob:
 
     def _run(self) -> None:
         writer = None
+        times: Optional[FrameTimesWriter] = None
         t0 = time.monotonic()
         try:
             # Create the VideoWriter on THIS thread - required on Windows where some
@@ -156,20 +164,32 @@ class _RecordingJob:
             if self.fourcc == "MJPG":
                 writer.set(cv2.VIDEOWRITER_PROP_QUALITY, RECORDING_QUALITY)
             print(f"[RecorderThread] VideoWriter opened: {self.fourcc} -> {self.path}")
+            times = self._open_frame_times()
             while True:
-                frame = self.queue.get()
-                if frame is None:
+                item = self.queue.get()
+                if item is None:
                     break
+                frame, stamp = item
                 try:
                     writer.write(frame)
                     self.frames_written += 1
                 except Exception as e:
                     self.error = f"write failed: {e}"
                     print(f"[RecorderThread] Error writing frame: {e}")
+                    continue
+                if times is not None:
+                    times = self._write_frame_time(times, self.frames_written - 1, stamp)
         finally:
             elapsed = time.monotonic() - t0
             if writer is not None:
                 writer.release()
+            if times is not None:
+                try:
+                    times.close()
+                    self.frame_times = times.path
+                except Exception as e:
+                    print(f"[Recorder] frame times close failed: {e}")
+                    self._drop_frame_times(times)
             if elapsed > 0 and self.frames_written > 1:
                 self.actual_fps = self.frames_written / elapsed
             else:
@@ -182,6 +202,35 @@ class _RecordingJob:
             print(f"[RecorderThread] wrote {self.frames_written} frames "
                   f"({self.frames_dropped} dropped) at {self.actual_fps:.2f} fps -> {self.path}")
             self.done.set()
+
+    def _open_frame_times(self) -> Optional[FrameTimesWriter]:
+        try:
+            return FrameTimesWriter(frame_times_path(self.path))
+        except Exception as e:
+            print(f"[Recorder] frame times not recorded: {e}")
+            return None
+
+    def _write_frame_time(self, times: FrameTimesWriter, index: int,
+                          stamp: FrameStamp) -> Optional[FrameTimesWriter]:
+        """One sidecar row; on failure the sidecar goes (complete or absent) and None stops it."""
+        try:
+            times.write(index, stamp)
+            return times
+        except Exception as e:
+            print(f"[Recorder] frame times write failed, sidecar dropped: {e}")
+            self._drop_frame_times(times)
+            return None
+
+    @staticmethod
+    def _drop_frame_times(times: FrameTimesWriter) -> None:
+        try:
+            times.close()
+        except Exception:
+            pass
+        try:
+            os.remove(times.path)
+        except OSError:
+            pass
 
     def _write_meta(self) -> None:
         meta = {
@@ -201,6 +250,9 @@ class _RecordingJob:
             "frames_dropped": self.frames_dropped,
             "camlog": os.path.basename(self.path) + ".camlog.jsonl"
                       if os.path.exists(self.path + ".camlog.jsonl") else None,
+            # B1: per-frame times (index, t_s, frame_id, device_ts_ns), the replay clock
+            "frame_times": os.path.basename(self.frame_times)
+                           if self.frame_times and os.path.exists(self.frame_times) else None,
             "error": self.error,
         }
         for key, value in self.meta_start.items():
@@ -460,15 +512,21 @@ class VideoRecorder:
         print(f"Started recording to slot {slot}: {filepath}")
         return True
 
-    def write_frame(self, frame: np.ndarray):
-        """Queue a frame for recording (non-blocking)."""
+    def write_frame(self, frame: np.ndarray, stamp: Optional[FrameStamp] = None):
+        """Queue a frame for recording (non-blocking).
+
+        ``stamp`` = when the frame arrived (the IDS acquisition thread passes the
+        camera's frame id and timestamp with it); without one the frame is stamped
+        here, on the caller's thread.  It becomes the frame's ``.frames.csv`` row."""
         job = self._job
         if not self.is_recording or job is None:
             return
+        if stamp is None:
+            stamp = FrameStamp(time.perf_counter())
         h, w = frame.shape[:2]
         if (w, h) != job.size:
             frame = cv2.resize(frame, job.size)
-        if job.put(frame):
+        if job.put(frame, stamp):
             self._status.recording_frames += 1
 
     def append_camlog(self, sample: dict) -> None:
