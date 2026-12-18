@@ -63,7 +63,7 @@ Disk: ~1 GB per recorded minute (TOURNAGE_2026-10-06_FR.md §0); the evening is 
 - Toutes les 5 minutes : `SLOT …` toujours rouge ; sinon <kbd>`REC`</kbd>, même emplacement, noter l'heure. <!-- src: gui.py:1506 «SLOT » ; gui_builder.py:1542 «REC» -->
 - `SLOT …` bleu = une relecture → <kbd>`LIVE`</kbd>, tout de suite. <!-- src: gui.py:1506 «SLOT » ; gui_builder.py:1535 «LIVE» -->
 - Raté : le refaire dans le même emplacement. Le précédent reste dans l'historique de l'emplacement.
-- `camera stalls` orange ou rouge : continuer, noter l'heure. <!-- src: core/ops_monitor.py:1402 «camera stalls» -->
+- `camera stalls` orange ou rouge : continuer, noter l'heure. <!-- src: core/ops_monitor.py:1492 «camera stalls» -->
 - Feuille, pour chaque enregistrement : l'emplacement, l'heure de début, les danseurs présents. Puis chaque épisode dans l'ordre : l'heure, ce qui est fait, qui est à gauche après.
 
 | Emplacement | Enregistrement | § |
