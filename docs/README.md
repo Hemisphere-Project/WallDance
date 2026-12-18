@@ -16,7 +16,7 @@ Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say 
 
 > **2026-11-18 — audit and Plan Cordée:** **[AUDIT_2026-11.md](AUDIT_2026-11.md)** (evidence in
 > [audit-2026-11/](audit-2026-11/README.md)) and the plan built from it, **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)**,
-> proposed to Thomas: it orders the next work, and its §4 is the status board.
+> ratified by Thomas on 2026-11-18 (rev 2's order on 2026-11-25): it orders the next work, and its §4 is the status board.
 >
 > **2026-10-06 — ROADMAP v2 is live:** **[ROADMAP.md](ROADMAP.md)** (priority: a continuous two-point stream at the
 > 25 m hangar setup with the current IR, then scaling, then id consistency / skeleton). The measured critical review is
@@ -30,7 +30,7 @@ Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say 
 
 | If you want to… | Read |
 |------------------|------|
-| Know what's next / the plan | **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)** (proposed 2026-11-18; status board in §4), then **[ROADMAP.md](ROADMAP.md)** (v2) for the items it does not mention |
+| Know what's next / the plan | **[PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md)** (ratified 2026-11-18, rev 2 2026-11-25; status board in §4), then **[ROADMAP.md](ROADMAP.md)** (v2) for the items it does not mention |
 | Know what the code does today | **[audit-2026-11/maps/](audit-2026-11/maps/)** — one page per subsystem, written from the code |
 | Run a real show | **[FICHE_TECHNICIEN_FR.md](FICHE_TECHNICIEN_FR.md)** (the sheet) and **[GUIDE_OPERATEUR_FR.md](GUIDE_OPERATEUR_FR.md)** (the guide), in French — also at <https://walldance.hmsphr.com/> |
 | Find a decision (D1–D34, the 2026-11-18 answers) | **[DECISIONS.md](DECISIONS.md)** — the register: each decision, its answer, where it was asked |
@@ -39,6 +39,18 @@ Documents written before 2026-11-18 call mgr-ran « dev37 »: the live ones say 
 | See what the measurements say | **[ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md)** — slots, belt, lag, perf, production gap |
 
 ---
+
+## The technician's documents (French, published)
+
+Written for the technician who runs the show; built into <https://walldance.hmsphr.com/> by `mkdocs.yml`, which
+publishes only the pages it names. Their writing rules: [REDACTION_FR.md](REDACTION_FR.md).
+
+| Doc | Role |
+|-----|------|
+| [FICHE_TECHNICIEN_FR.md](FICHE_TECHNICIEN_FR.md) | The sheet: the setup steps, in order |
+| [GUIDE_OPERATEUR_FR.md](GUIDE_OPERATEUR_FR.md) | The guide: the full operator manual behind the sheet |
+| [MESSAGES_FR.md](MESSAGES_FR.md) · [SITUATIONS_FR.md](SITUATIONS_FR.md) · [EXERCICES_FR.md](EXERCICES_FR.md) | The app's messages; situations met on the wall; practice exercises |
+| [CHECKLIST_1212_FR.md](CHECKLIST_1212_FR.md) · [JOURNAL_DE_BORD_FR.md](JOURNAL_DE_BORD_FR.md) | The 12/12 check-list; the logbook |
 
 ## Live docs
 
