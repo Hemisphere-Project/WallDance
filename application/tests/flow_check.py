@@ -11,6 +11,10 @@
    or > 2 within <= 10), ghost frames (> 1 point), id switches; an x(t) / y(t) plot per take; image strips
    around the worst events and a thumbnail sheet; an HTML report next to the images.
 
+B1 (2026-12): a take with a ``.frames.csv`` runs on its own clock -- Calibrate's frames, the replays
+(``replay.py`` reads it), and the events' times and hole durations (the rows' ``t``).  A take without
+one runs on ``frame / 20`` as before.
+
   python tests/flow_check.py --project mur25m-night-common --empty slot_1_20261006_211624.avi:100 \\
       --takes slot_2_20261006_211831.avi,slot_2_20261006_214531.avi,... --label s1 \\
       --out /data/WallDance/tmp_analysis/flowcheck/<run> [--engine-dir models/dev37] [--imgsz 1280]
@@ -65,7 +69,8 @@ def calibrate(project: str, take: str, start: int, config: dict, model: str, img
     video = rec_dir / take
     meta = json.loads(Path(str(video) + ".meta").read_text()) if Path(str(video) + ".meta").exists() else {}
     proc = R._build_processor(config, model, imgsz, use_gpu_path=True, use_trt=True)
-    clock = R._attach_frame_clock(proc, FPS)
+    times = R.take_times(video, start)                # B1: the take's own clock, None without a sidecar
+    clock = R._attach_frame_clock(proc, FPS, take_clock=times is not None)
     xf = R.input_transform_for(config)
     applied = {"var": proc.get_motion_var_threshold(), "scale": float(config.get("mog2_scale", 0.0) or 0.0)}
     set_var, set_scale = proc.set_motion_var_threshold, proc.set_motion_scale
@@ -110,14 +115,21 @@ def calibrate(project: str, take: str, start: int, config: dict, model: str, img
               "var": applied["var"], "scale": applied["scale"], "confidence": float(proc.settings.confidence)}
 
     def frames():
+        """The take's frames, looping; on the take's clock (B1) each frame sets ``clock["t"]`` as it
+        is handed out, and a loop goes on one frame period after the last frame."""
         cap = cv2.VideoCapture(str(video))
+        base = 0.0
         while True:                                   # the app's playback loops the take
             cap.set(cv2.CAP_PROP_POS_FRAMES, start)
-            for _ in range(max(1, n_take - start)):
+            t = base
+            for k in range(max(1, n_take - start)):
                 ok, fr = cap.read()
                 if not ok:
                     break
+                t = base + R.source_time(times, FPS, k)
+                clock["t"] = t
                 yield xf.apply(fr)
+            base = t + 1.0 / FPS
 
     gen = frames()
     t0 = time.time()
@@ -199,8 +211,21 @@ def emitted(r):
     return out
 
 
+def row_clock(rows):
+    """B1: (on the take's clock?, T) -- ``T(i)`` = row ``i``'s seconds: its ``t`` when every row has one
+    (a take with a ``.frames.csv``), else ``i / FPS``; past the last row it goes on at ``FPS``."""
+    ts = [float(r["t"]) for r in rows] if rows and all("t" in r for r in rows) else None
+
+    def T(i):
+        if ts is None:
+            return i / FPS
+        return ts[i] if i < len(ts) else ts[-1] + (i - len(ts) + 1) / FPS
+    return ts is not None, T
+
+
 def analyse(rows) -> dict:
     n = len(rows)
+    take_clock, T = row_clock(rows)
     pts = [emitted(r) for r in rows]
     refs = [[x for x in (r.get("ref") or []) if isinstance(x, dict)] for r in rows]
     # holes
@@ -209,16 +234,20 @@ def analyse(rows) -> dict:
         if not p and start is None:
             start = i
         elif p and start is not None:
-            if i - start >= FPS:
+            if (T(i) - T(start) >= 1.0) if take_clock else (i - start >= FPS):
                 seen = sum(1 for j in range(start, min(i, n)) if refs[j])
                 # nobody in view at the hole's start, and the size of what YOLO saw during it: a take's
                 # start hole is mostly an empty frame, then the operator walking out from the camera
                 # (600-750 px boxes for a ~125 px wall dancer) -- not a dancer entry (PLAN_25M §C.14)
                 empty = next((j for j in range(start, min(i, n)) if refs[j]), min(i, n)) - start
                 hs = sorted(x["h"] for j in range(start, min(i, n)) for x in refs[j] if x.get("h"))
-                holes.append({"frame": start, "t": round(start / FPS, 2), "dur_s": round((i - start) / FPS, 2),
+                if take_clock:              # B1: a stall inside the hole is in its seconds
+                    dur_s, startup, empty_s = T(i) - T(start), T(start) < 2.0, T(start + empty) - T(start)
+                else:
+                    dur_s, startup, empty_s = (i - start) / FPS, start < 2 * FPS, empty / FPS
+                holes.append({"frame": start, "t": round(T(start), 2), "dur_s": round(dur_s, 2),
                               "yolo_saw_someone": round(seen / max(1, i - start), 2),
-                              "startup": start < 2 * FPS, "empty_s": round(empty / FPS, 2),
+                              "startup": startup, "empty_s": round(empty_s, 2),
                               "h_med": round(hs[len(hs) // 2]) if hs else None})
             start = None
     # jumps per id
@@ -235,7 +264,7 @@ def analyse(rows) -> dict:
                     d = max(math.hypot(e["x"] - q[1], e["y"] - q[2]) for q in prev) / h
                     if d > lim:
                         if not jumps or i - jumps[-1]["frame"] > 20:
-                            jumps.append({"frame": i, "t": round(i / FPS, 2), "id": e["id"], "dist_h": round(d, 2),
+                            jumps.append({"frame": i, "t": round(T(i), 2), "id": e["id"], "dist_h": round(d, 2),
                                           "state": e["state"], "x": round(e["x"]), "y": round(e["y"])})
                         elif d > jumps[-1]["dist_h"] and jumps[-1]["id"] == e["id"]:
                             jumps[-1].update(dist_h=round(d, 2))
@@ -244,7 +273,7 @@ def analyse(rows) -> dict:
     ghosts = []
     for i in ghost_frames:
         if not ghosts or i - ghosts[-1]["end"] > 10:
-            ghosts.append({"frame": i, "t": round(i / FPS, 2), "end": i, "n": 1})
+            ghosts.append({"frame": i, "t": round(T(i), 2), "end": i, "n": 1})
         else:
             ghosts[-1]["end"] = i
             ghosts[-1]["n"] += 1
@@ -329,10 +358,11 @@ def save_jpeg(img, path: Path, width: int, max_kb: int = 150):
 def strip(video, rows, center, roi, path: Path, title: str):
     idxs = [max(0, min(len(rows) - 1, center + d)) for d in (-10, -5, 0, 5, 10)]
     frs = read_frames(video, idxs)
+    _, T = row_clock(rows)
     tiles = []
     for d, i in zip((-10, -5, 0, 5, 10), idxs):
         if i in frs:
-            tiles.append(cv2.resize(overlay(frs[i], rows[i], roi, f"{i / FPS:.2f}s ({d:+d})"),
+            tiles.append(cv2.resize(overlay(frs[i], rows[i], roi, f"{T(i):.2f}s ({d:+d})"),
                                     (480, int(480 * frs[i].shape[0] / frs[i].shape[1]))))
     if tiles:
         save_jpeg(np.hstack(tiles), path, 1500)
@@ -343,7 +373,8 @@ def strip(video, rows, center, roi, path: Path, title: str):
 def sheet(video, rows, roi, path: Path, every_s: float = 10.0):
     idxs = list(range(0, len(rows), int(every_s * FPS)))[:24]
     frs = read_frames(video, idxs)
-    tiles = [cv2.resize(overlay(frs[i], rows[i], roi, f"{i / FPS:.0f}s"), (320, int(320 * frs[i].shape[0] /
+    _, T = row_clock(rows)
+    tiles = [cv2.resize(overlay(frs[i], rows[i], roi, f"{T(i):.0f}s"), (320, int(320 * frs[i].shape[0] /
                                                                                  frs[i].shape[1])))
              for i in idxs if i in frs]
     if not tiles:
@@ -363,13 +394,13 @@ def plot(rows_by_variant: dict, events_by_variant: dict, path: Path, title: str)
     nv = len(rows_by_variant)
     fig, axes = plt.subplots(nv, 1, figsize=(11, 2.3 * nv), sharex=True, squeeze=False)
     for ax, (name, rows) in zip(axes[:, 0], rows_by_variant.items()):
-        t = np.arange(len(rows)) / FPS
-        rx = [(i / FPS, x["c"][0]) for i, r in enumerate(rows) for x in (r.get("ref") or [])
+        _, T = row_clock(rows)                       # B1: the take's own seconds when it has them
+        rx = [(T(i), x["c"][0]) for i, r in enumerate(rows) for x in (r.get("ref") or [])
               if isinstance(x, dict) and x.get("c")]
         if rx:
             ax.scatter([a for a, _ in rx], [b for _, b in rx], s=2, c="#c8c8c8", label="YOLO (conf >= 0.5)")
         for st, col in STATE_HEX.items():
-            pts = [(i / FPS, e["x"]) for i, r in enumerate(rows) for e in emitted(r) if e["state"] == st]
+            pts = [(T(i), e["x"]) for i, r in enumerate(rows) for e in emitted(r) if e["state"] == st]
             if pts:
                 ax.scatter([a for a, _ in pts], [b for _, b in pts], s=3, c=col, label=st)
         ev = events_by_variant.get(name) or {}
@@ -378,7 +409,7 @@ def plot(rows_by_variant: dict, events_by_variant: dict, path: Path, title: str)
         for j in ev.get("jumps", []):
             ax.axvline(j["t"], color="#d03030", lw=0.8)
         ax.set_ylabel(f"{name}\nx (px)")
-        ax.set_xlim(0, max(1.0, len(t) / FPS))
+        ax.set_xlim(0, max(1.0, T(len(rows))))
     axes[0, 0].legend(loc="upper right", fontsize=7, ncol=6, markerscale=3)
     axes[-1, 0].set_xlabel("time (s)  -- red bands: holes >= 1 s, red lines: jumps")
     fig.suptitle(title, fontsize=10)
