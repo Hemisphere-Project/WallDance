@@ -410,16 +410,45 @@ def _attach_reference_capture(proc) -> dict:
     return holder
 
 
-def _attach_frame_clock(proc, fps: Optional[float]) -> dict:
+def _attach_frame_clock(proc, fps: Optional[float], take_clock: bool = False) -> dict:
     """Drive the output stage (identity slots, One-Euro) on a frame clock:
     ``t = frame / fps``.  A replay runs slower or faster than real time; the
-    live app uses the wall clock.  The caller bumps ``clock["frame"]``."""
-    clock = {"frame": 0}
+    live app uses the wall clock.  The caller bumps ``clock["frame"]``.
+    ``take_clock`` (B1): the output stage reads ``clock["t"]`` instead, the take's
+    own seconds (its ``.frames.csv``), which the caller sets with each frame."""
+    clock = {"frame": 0, "t": 0.0}
     rate = float(fps or 20.0)
     setter = getattr(proc, "set_output_clock", None)
     if callable(setter):
-        setter(lambda: clock["frame"] / rate)
+        setter((lambda: clock["t"]) if take_clock else (lambda: clock["frame"] / rate))
     return clock
+
+
+def take_times(video_path, start_frame: int = 0) -> Optional[list]:
+    """B1: the take's per-frame clock from its ``.frames.csv`` (seconds, by file index, from
+    ``start_frame`` on, 0.0 at ``start_frame``), or None when it has none (recorded before B1,
+    imported, or a sidecar the recorder dropped) -- the replay then runs on ``frame / fps``."""
+    from core.frame_times import read_frame_times
+    times = read_frame_times(str(video_path))
+    if not times or start_frame >= len(times):
+        return None
+    t0 = times[start_frame]
+    return [t - t0 for t in times[start_frame:]]
+
+
+def source_time(times: Optional[list], rate: float, i: int, extra: int = 0) -> float:
+    """Seconds of the ``i``-th replayed source frame: ``(i + extra) / rate`` on the frame clock,
+    the take's own time otherwise (past its last row: on at ``rate``).  ``extra`` = frame periods
+    an injected ``:gap`` stall added."""
+    if times is None:
+        return (i + extra) / rate
+    if i < 0:                                      # before the first replayed frame
+        t = times[0] + i / rate
+    elif i < len(times):
+        t = times[i]
+    else:
+        t = times[-1] + (i - len(times) + 1) / rate
+    return t + extra / rate
 
 
 class _StallOsc:
@@ -574,6 +603,7 @@ def replay_recording(
     internal: bool = False,
     fps: Optional[float] = None,
     stalls: Optional[list] = None,
+    take_clock: bool = True,
 ) -> Dict:
     """Replay a recording and return a compact metric summary.
 
@@ -594,6 +624,14 @@ def replay_recording(
     like a live camera frame, and the row of the frame that ends a stall gets ``stall``.  The
     tracker's frame numbers stay consecutive (live counts acquired frames).  Without ``stalls``
     nothing of this runs.
+
+    ``take_clock`` (B1, default on): a take with a ``.frames.csv`` runs on its own clock -- the
+    output stage and the stall clock read each frame's recorded time, and every silence in it
+    longer than the stall threshold (3 frame periods) is replayed like an injected ``:gap`` stall
+    (the polls, the keep-alive; its row's ``stall`` carries ``"take": true``).  A take without
+    one, or ``take_clock=False``, runs on ``frame / fps`` exactly as before.  ``summary["clock"]``
+    says which ran.  With a stride (``frame_skip`` > 1) only a silence just before a decoded
+    frame is replayed.
     """
     proc = _build_processor(config, model_name, imgsz,
                             use_gpu_path=use_gpu_path, use_trt=use_trt)
@@ -609,12 +647,22 @@ def replay_recording(
     proc.tracker.reset()
     ref_holder = (_attach_reference_capture(proc)
                   if (reference or internal) else None)
-    clock = _attach_frame_clock(proc, fps)
+    times = take_times(video_path, start_frame) if take_clock else None
+    if times is not None and fps is None:
+        from core.frame_times import median_fps
+        fps = median_fps(times)
+    clock = _attach_frame_clock(proc, fps, take_clock=times is not None)
     rate = float(fps or 20.0)
     stall_plan = {int(f): (max(1, int(round(sec * rate))), bool(skip))
                   for f, sec, skip in (stalls or [])}
+    take_silences = {}       # replayed index -> silence (s): the stalls the take holds (B1)
+    if times is not None:
+        from core.frame_times import silences
+        stall_clock = getattr(proc, "stall", None)
+        periods = float(getattr(stall_clock, "stall_periods", 3.0))
+        take_silences = dict(silences(times, periods / rate))
     stall_osc = None
-    if stall_plan:
+    if stall_plan or take_silences:
         stall_osc = _StallOsc()
         proc.osc = stall_osc
         proc.settings.osc_enabled = True
@@ -643,9 +691,10 @@ def replay_recording(
                 break
             stall_info = None
             plan = stall_plan.pop(start_frame + consumed, None) if stall_plan else None
+            t_last = None
             if plan is not None:
                 n, skip = plan
-                t_last = (consumed - 1 + extra) / rate      # the last frame before the stall
+                t_last = source_time(times, rate, consumed - 1, extra)   # the last frame before
                 if skip:
                     for _ in range(n):
                         if not cap.grab():
@@ -653,7 +702,10 @@ def replay_recording(
                         consumed += 1
                 else:
                     extra += n
-                t_resume = (consumed + extra) / rate
+            elif consumed in take_silences:                # a stall the take holds (B1)
+                t_last = source_time(times, rate, consumed - 1, extra)
+            if t_last is not None:
+                t_resume = source_time(times, rate, consumed, extra)
                 sent0 = stall_osc.frames
                 polls = int((t_resume - t_last) / 0.01)
                 for k in range(1, polls):                  # the main loop polls the camera
@@ -662,6 +714,8 @@ def replay_recording(
                               "resends": stall_osc.frames - sent0,
                               "resent_ids": list(stall_osc.last_ids),
                               "resent_states": list(stall_osc.last_states)}
+                if plan is None:
+                    stall_info["take"] = True
             ok, frame = cap.read()
             if not ok:
                 break
@@ -669,8 +723,10 @@ def replay_recording(
             if ref_holder is not None:
                 ref_holder["ref"] = None
             clock["frame"] = consumed + extra
+            t_now = source_time(times, rate, consumed, extra)
+            clock["t"] = t_now
             if stall_osc is not None:      # every frame is a live camera frame to the stall clock
-                removed = proc.note_camera_frame((consumed + extra) / rate, 1.0 / rate)
+                removed = proc.note_camera_frame(t_now, 1.0 / rate)
                 if stall_info is not None:
                     stall_info["removed_s"] = round(removed, 3)
             tracks, _enh, _timing, _lat = proc.process(
@@ -683,6 +739,8 @@ def replay_recording(
                                        "ropes": _timing.get("ropes"), "total": _timing.get("total")}
             if stall_info is not None:
                 per_frame[-1]["stall"] = stall_info
+            if times is not None:          # B1: the row's own time (frame-clock rows stay as they were)
+                per_frame[-1]["t"] = round(t_now, 4)
             if reference and ref_holder["ref"] is not None:
                 per_frame[-1]["ref"] = ref_holder["ref"]
             if internal:
@@ -715,6 +773,7 @@ def replay_recording(
         tmp, Path(video_path).name, model_name, imgsz, start_frame,
         processed, per_frame)
     summary["path"] = "trt" if use_trt else ("gpu" if use_gpu_path else "cpu")
+    summary["clock"] = "take" if times is not None else "frame"   # B1: which clock the replay ran on
     return summary
 
 
@@ -763,10 +822,16 @@ def _summary_from_log(
 
 
 def _stream_fps(scenario: Optional[dict], video: Path) -> float:
-    """The recording's frame rate: the manifest's ``fps``, else the
+    """The recording's frame rate: the manifest's ``fps``, else the take's own
+    (B1: the median frame interval of its ``.frames.csv``), else the
     ``.avi.meta`` sidecar's ``actual_fps``, else 20 (the show cadence)."""
     if scenario is not None and scenario.get("fps"):
         return float(scenario["fps"])
+    from core.frame_times import median_fps, read_frame_times
+    times = read_frame_times(str(video))
+    fps = median_fps(times) if times else None
+    if fps:
+        return float(fps)
     meta = video.with_name(video.name + ".meta")
     try:
         fps = json.loads(meta.read_text()).get("actual_fps")
@@ -857,6 +922,9 @@ def main():
                          "frames (skipped, the clock runs on); ':gap' = the frames are already missing "
                          "from the take, only the clock jumps.  Repeatable.  The stall bridge follows "
                          "the config key camera_stall_hold (--set camera_stall_hold=false = before D34)")
+    ap.add_argument("--frame-clock", action="store_true",
+                    help="B1: run on frame / fps even when the take has a .frames.csv (its own clock, "
+                         "real stalls included, is the default)")
     ap.add_argument("--quality", action="store_true",
                     help="output-quality block without ground truth (field takes): "
                          "records reference detections; prints ids, coasting share, "
@@ -957,6 +1025,7 @@ def main():
             use_trt=args.trt, log_dir=args.log_dir, frame_skip=args.frame_skip,
             reference=want_ref, internal=args.internal, fps=fps,
             stalls=[parse_stall(x) for x in args.stalls] or None,
+            take_clock=not args.frame_clock,
         )
 
     # Split the per-frame timeline out of the lean (golden-comparable) summary.

@@ -215,6 +215,7 @@ def test_the_tooltip_says_the_rules_15_percent():
     """The combo's tooltip says « no more than 15 % slower », the rule's own figure (finding 5).  Fails before:
     « is no slower », while a model up to 15 % slower is suggested."""
     from core.swipe_auto import AutoParams
+    pytest.importorskip("dearpygui.dearpygui")             # gui_builder -> the GUI
     from gui_builder import SWIPE_AUTO_TIP_LINES
     assert AutoParams().slower == pytest.approx(1.15)
     assert "no more than 15 %\n           slower" in SWIPE_AUTO_TIP_LINES["suggest"]

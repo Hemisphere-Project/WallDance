@@ -555,18 +555,24 @@ def cmd_release_check(tr, remote, a) -> int:
                   "application/requirements-prod.txt -> an UNPINNED resolve (TensorRT 11, "
                   "dead engines). Ship the pin file in the same release (wdremote freeze-lock).")
     if a.tests:
+        # A1: a red (or unrunnable) suite is a non-zero exit and no promote command -- it used to print
+        # « FAILED » and exit 0, so nothing scripted on top of it could tell.
+        py = wr.REPO / "application" / ".venv" / "bin" / "python"
+        if not py.exists():
+            print(f"  !! no venv python at {py}: the unit suite cannot run -> not promotable")
+            return 1
         print("[release-check] running the unit suite at the candidate (temporary worktree)...")
         wt = Path(wr.RUNS_DIR) / f"release-check-{wr.new_stamp()}"
         _git("worktree", "add", "--detach", str(wt), commit)
         try:
-            py = wr.REPO / "application" / ".venv" / "bin" / "python"
             r = subprocess.run([str(py), "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"],
                                cwd=wt / "application", capture_output=True, text=True)
             print("  " + (r.stdout.strip().splitlines() or ["(no output)"])[-1])
-            if r.returncode != 0:
-                print("  !! unit suite FAILED at the candidate")
         finally:
             _git("worktree", "remove", "--force", str(wt))
+        if r.returncode != 0:
+            print(f"  !! unit suite FAILED at the candidate (pytest exit {r.returncode}) -> not promotable")
+            return 1
     print("\n  To promote (Thomas runs this; dev boxes never push):")
     print(f"    git push origin {commit}:refs/heads/release")
     print("  The laptop's launcher fast-forwards LIVE at its next start "
