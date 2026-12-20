@@ -1,6 +1,7 @@
 """MRK-0 — recording provenance: lossless tail drain, rich .meta, camlog,
 rig sheet schema, IDS capture snapshot, one-shot record commands."""
 import json
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -78,6 +79,61 @@ def test_full_queue_counts_drops(recorder, monkeypatch):
     meta = json.loads(open(path + ".meta").read())
     assert meta["frames_queued"] == 300 and meta["frames_dropped"] == 10
     assert meta["frames"] == 300
+
+
+def test_the_take_keeps_its_own_clock_one_row_per_written_frame(recorder):
+    """B1: ``<take>.frames.csv`` holds every written frame's arrival time, camera id and camera time,
+    the 1.7 s stall between frames 2 and 3 included; the ``.meta`` names it and ``read_frame_times``
+    gives the replay clock back by file index."""
+    from core.frame_times import FrameStamp, read_frame_times
+    assert recorder.start_recording(2, fps=20.0, size=(64, 48))
+    arrivals = [100.0, 100.05, 100.1, 101.8, 101.85]          # perf_counter seconds
+    for i, t in enumerate(arrivals):
+        recorder.write_frame(_frame(i), FrameStamp(t, 500 + i + (i >= 3), 7_000_000_000 + i))
+    path = recorder.stop_recording()
+    assert recorder.wait_finalized(timeout=60)
+    meta = json.loads(open(path + ".meta").read())
+    assert meta["frames"] == 5 and meta["frame_times"] == os.path.basename(path) + ".frames.csv"
+    rows = open(path + ".frames.csv").read().splitlines()
+    assert rows[0] == "index,t_s,frame_id,device_ts_ns"
+    assert rows[1] == "0,0.000000,500,7000000000" and rows[4] == "3,1.800000,504,7000000003"
+    assert read_frame_times(path) == pytest.approx([0.0, 0.05, 0.1, 1.8, 1.85])
+
+
+def test_an_unstamped_frame_is_stamped_on_arrival(recorder):
+    """A source without camera times (OpenCV, the controller's callback with no stamp): the row still has
+    the host time, the camera columns stay empty."""
+    from core.frame_times import read_frame_times
+    assert recorder.start_recording(2, fps=20.0, size=(64, 48))
+    for i in range(3):
+        recorder.write_frame(_frame(i))
+    path = recorder.stop_recording()
+    assert recorder.wait_finalized(timeout=60)
+    rows = open(path + ".frames.csv").read().splitlines()
+    assert len(rows) == 4 and rows[2].endswith(",,")
+    times = read_frame_times(path)
+    assert len(times) == 3 and times[0] == 0.0 and times == sorted(times)
+
+
+def test_a_sidecar_row_that_cannot_be_written_drops_the_sidecar(recorder, monkeypatch):
+    """Complete or absent: a failed row deletes the file, the take itself is still written."""
+    import core.frame_times as ft
+    real = ft.FrameTimesWriter.write
+
+    def flaky(self, index, stamp):
+        if index == 2:
+            raise OSError("disk full")
+        real(self, index, stamp)
+
+    monkeypatch.setattr(ft.FrameTimesWriter, "write", flaky)
+    assert recorder.start_recording(2, fps=20.0, size=(64, 48))
+    for i in range(4):
+        recorder.write_frame(_frame(i))
+    path = recorder.stop_recording()
+    assert recorder.wait_finalized(timeout=60)
+    meta = json.loads(open(path + ".meta").read())
+    assert meta["frames"] == 4 and meta["frame_times"] is None
+    assert not os.path.exists(path + ".frames.csv")
 
 
 def test_rig_schema():
