@@ -14,12 +14,16 @@ Performance optimizations:
 
 import cv2
 import numpy as np
-import torch
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
+try:
+    import torch
+except ImportError:                      # A1: the CPU-only suite runs without torch -- no CUDA, the CPU path
+    torch = None
+
 # Check PyTorch CUDA availability
-TORCH_CUDA_AVAILABLE = torch.cuda.is_available()
+TORCH_CUDA_AVAILABLE = torch is not None and torch.cuda.is_available()
 if TORCH_CUDA_AVAILABLE:
     print(f"[Enhancer] PyTorch CUDA available: {torch.cuda.get_device_name(0)}")
 else:
