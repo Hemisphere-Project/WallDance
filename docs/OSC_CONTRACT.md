@@ -2,7 +2,9 @@
 
 **Date:** 2026-06-22 · **Status:** **CONFIRMED / live** — the canonical wire-level contract for
 WallDance's OSC output (box-clamp + L-driven output smoother shipped on `main`). Any change to
-what `/walldance/*` emits is an explicit, operator-confirmed change to this document.
+what `/walldance/*` emits is an explicit, operator-confirmed change to this document. The addresses and
+the dancer states named here are checked against the code by
+`application/tests/test_e6_osc_contract_facts.py`: one that is missing on either side fails the suite.
 
 Documents (A) what `/walldance/*` emits **today, as shipped** (`core/osc_output.py`), and
 (B) the **output-domain controls** — box-clamp and the L-driven output smoother, and (D) the
@@ -88,8 +90,19 @@ Each per-dancer message **prepends the integer `id`** to its argument list.
   (`osc_output.py:93-98`, sent first each frame from `send_frame`, `osc_output.py:104-106`).
 
 #### `/walldance/clear` `[1]`
-- Reset signal (e.g. engine stop / scene reset). Sent explicitly via `send_clear()`
-  (`osc_output.py:111-116`); not part of the per-frame stream.
+- Reset signal: the tracker and the identity slots start again (the Reset button, a project or camera
+  change, Mirror/Rotate, a recording that loops). Sent explicitly via `send_clear()`; not part of the
+  per-frame stream, and **not** sent when the last dancer leaves (at `L = 1`, `/walldance/count` says 0).
+
+#### `/walldance/meta/latency_ms` `[ms]`
+- How far behind real time the stream runs, float32: 0 at `L = 1` (§B.3). Sent when it changes and when
+  OSC is switched back on, not per frame.
+
+#### `/walldance/ping` (no argument)
+- The readiness check's probe (`probe_osc_udp`, `core/ops_monitor.py`): it tells whether something listens
+  on the OSC port. Sent from its own socket when the checks run, not per frame. **Ignore it.**
+
+`/walldance/dancer/state`, one message per slot, is described in §D.2.
 
 ### A.4 What "a dancer" is
 `scaled_tracks` are the tracker's **confirmed** tracks only
@@ -267,8 +280,14 @@ byte-identical with slots on or off).
   unchanged** (§A.3). `/count` lists the emitted slot ids (never more than `max_dancers`).
 - **A lost dancer coasts**: its id keeps being sent, held at its last position (constant
   velocity decaying in ~0.25 s), for up to `coast_s` seconds (default **2.0 s**), then it is
-  absent (state `lost`). A dancer the tracker re-finds under a new internal id gets the **same
+  absent (state `lost`), or sent on another dancer ("Always N points" below). A dancer the tracker re-finds under a new internal id gets the **same
   slot id back** (gated around the held position; the gate grows with the coast time).
+- **Always N points** (2026-12-11, `exact_n`, default ON, a project key with no box): `max_dancers` is the
+  number of dancers on the wall. While at least one dancer is sent and fewer than `max_dancers` are, each
+  missing id is sent too, **on a dancer already sent** (the one nearest to where that id was last sent; it may
+  jump), so `/walldance/count` says `max_dancers` and two ids can share one position. Its state is `follow`
+  (§D.2). With the ropes on (`rope_source`) that id may be placed on a moving rope's end instead. A dancer who
+  enters takes the free id back. Nobody sent: nothing is added, the count is 0.
 - **Smart hold** (2026-10-06, `smart_hold`, default ON): the full `coast_s` is *earned*. A slot gets it
   only after >= 1 s of live tracking backed by a fresh YOLO skeleton **and** >= 0.25 h of travel since it
   took its id; before that (and for a static slot) the hold is 1.5 s, ramping linearly to `coast_s`.
@@ -306,7 +325,7 @@ byte-identical with slots on or off).
 - **A new dancer** (an established tracker track: confirmed, a few frames reported, a real
   skeleton within 3 s, outside the exclusion mask) takes a free slot, lowest / nearest first.
   Extra tracks beyond `max_dancers` are not sent. A track sitting on a body another slot already
-  sends never takes a slot (no two ids on one dancer).
+  sends never takes a slot (no two ids on one dancer, but for a `follow` id: "Always N points").
 - **Static figures** (2026-10-06, `static_ghost_guard`, default ON): a person-like shape YOLO keeps
   confirming but that never moves (p90 spread < 0.06 h over 5 s: a coat by a door, a poster, a stain)
   cannot take back an id it gave up and cannot re-acquire one; when every slot emits and a moving,
@@ -343,14 +362,21 @@ byte-identical with slots on or off).
 - **`L > 1`**: the RTS fixed-lag smoother now runs on the slot ids (no restart on tracker id
   churn).
 
-### D.2 `/walldance/dancer/state` `[id, state, age_s]` — opt-in (`osc_send_state`, default OFF)
-- One message per slot **every frame, lost slots included**: `id` int32, `state` string
-  `live` (bound track updated this frame) / `belt` (held by the IR waist belt) / `fg` (held by the
-  empty-wall snapshot difference) / `weak` (a coasting
-  slot re-found on weak evidence near its prediction; only with the `weak_enabled` slot option, off by
-  default) / `coasting` (holding, no measurement) / `lost` (absent from `/count`), `age_s` float32 =
-  seconds in that state. Causal: not delayed at `L > 1`.  During a camera stall the re-sent frames
-  carry every emitting slot as `coasting` (§D.1 "Camera stalls").
+### D.2 `/walldance/dancer/state` `[id, state, age_s]` — sent by default (`osc_send_state`, default ON)
+- On by default since 2026-12-11 (it was opt-in before); a project saved with the key off keeps it off.
+- One message per slot **every frame, lost slots included**: `id` int32, `state` string (the table),
+  `age_s` float32 = seconds in that state. Causal: not delayed at `L > 1`.
+
+| State | The point sent for this id |
+|---|---|
+| `live` | the slot's own dancer, tracked this frame |
+| `belt` | held by the IR waist belt |
+| `fg` | held by the empty-wall snapshot difference |
+| `weak` | a coasting slot re-found on weak evidence near its prediction (only with the `weak_enabled` slot option, off by default) |
+| `coasting` | held, no measurement; also every emitting slot during a camera stall (§D.1 "Camera stalls") |
+| `follow` | no dancer of its own: sent on another dancer, or on a rope's end (§D.1 "Always N points"); `age_s` = seconds since the slot lost its own |
+| `lost` | none: the id is absent from `/walldance/count` |
+
 - Additive: consumers that ignore it are unaffected. Shared with the marker stream's proposed
   `/dancer/source` (audit 02 §3) — one message, extended later if needed.
 
@@ -358,14 +384,15 @@ byte-identical with slots on or off).
 | knob (config key) | default | why |
 |---|---|---|
 | Stable IDs (`identity_slots_enabled`) | ON, always (no box since 2026-12-11) | TD drops its video when an id vanishes; off for an hour on 11/12, the points sent jumped between 0 and 6 |
-| Max dancers (`max_dancers`) | 2 | this week's show: 2 dancers on the wall (a cap, not a constant) |
-| Stability (`stability`) | 0.5 | jitter at rest about halved vs the legacy EMA centroid for +15..25 ms lag on fast moves; 0 ~ legacy lag, 1 = calm (+60..80 ms), up to 3 for very heavy smoothing (PLAN_25M §C.11) |
+| Max dancers (`max_dancers`) | 2 | the dancers on the wall: that many points are sent while one is seen (next row) |
+| Always N points (`exact_n`, project key, no GUI) | ON | Thomas, 2026-12-11: TD always gets N points, a jump is accepted |
+| Stability (`stability`) | 1.25 (0.5 before 2026-12-11) | raised on the 8/12 two-dancer takes; at 0.5: jitter at rest about halved vs the legacy EMA centroid for +15..25 ms lag on fast moves; 0 ~ legacy lag, 1 = calm (+60..80 ms), up to 3 for very heavy smoothing (PLAN_25M §C.11) |
 | Hold (`coast_s`) | 2.0 s | 355 of the 356 tracker losses observed over all replays + the 2026-10-05 field takes re-acquire within 2.0 s (99 % within 1.5 s, longest 2.37 s); settable to 10 s |
 | Smart hold (`smart_hold`) | ON | earned hold, fast release at border exits (above); neutral at 2 s |
 | IR belt (`use_ir_belt`) | ON | no-op unless `core/belt_detector.py` is importable; plain coasting stays the base |
 | Use empty wall (`fg_enabled`) | ON | no-op without a plate; PLAN_25M §C.12 (night takes A/B) |
 | Height guard (`height_guard`) | ON | inactive while the configured height's gate holds the dancers; PLAN_25M §C.12 |
-| Send state (`osc_send_state`) | OFF | opt-in |
+| Send state (`osc_send_state`) | ON | since 2026-12-11: TD can tell a held point from a live one |
 | Camera stall bridge (`camera_stall_hold`, project key, no GUI) | ON | D34: the laptop's IDS camera stalls ~1.7 s, 0.7-2.9 times a minute; each stall dropped a fresh slot (1.5 s hold) and left an earned one ~0.3 s (PLAN_25M §C.16) |
 | Ignore static figures (`static_ghost_guard`) | ON | PLAN_25M 2026-10-06 offline gate (`tmp_analysis/plan25m/slot_eval.py`) |
 | Static release (`static_release_s`) | 0 (off) | dropped a still floor dancer at 8 s |

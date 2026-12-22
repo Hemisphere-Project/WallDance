@@ -257,7 +257,7 @@ class ToggleIrBelt(Command):
 
 @dataclass(frozen=True)
 class ToggleOscState(Command):
-    """Opt-in OSC /walldance/dancer/state [id, state, age_s]; default OFF."""
+    """OSC /walldance/dancer/state [id, state, age_s]; default ON."""
     enabled: bool
 
 

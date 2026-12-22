@@ -1363,8 +1363,8 @@ def build_identity_slot_controls(gui: Any):
             callback=gui._on_osc_state_toggle,
         )
         with dpg.tooltip(state_chk):
-            dpg.add_text("Opt-in OSC /walldance/dancer/state [id, state, age_s]\n"
-                         "(live / belt / coasting / lost) for every slot.")
+            dpg.add_text("Sends /walldance/dancer/state [id, state, age_s] for\n"
+                         "every id, so the visuals can tell a held point from a live one.")
     # #t-076: the marker source, a live switch (off = the detection exactly as without it)
     mk_chk = dpg.add_checkbox(
         label="Markers", tag="markers_checkbox",

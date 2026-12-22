@@ -164,9 +164,9 @@ class OSCSender:
         self._send(address, [count] + list(track_ids))
 
     def send_states(self, states, address="/walldance/dancer/state"):
-        """Opt-in identity-slot states (OSC_CONTRACT §D, additive): one
-        ``[id, state, age_s]`` message per slot -- ``state`` is ``live`` /
-        ``belt`` / ``coasting`` / ``lost`` (a lost slot is absent from
+        """Identity-slot states (on by default, ``OSC_SEND_STATE``): one
+        ``[id, state, age_s]`` message per slot.  The states are listed in
+        OSC_CONTRACT §D.2 (a ``lost`` slot is absent from
         ``/walldance/count``), ``age_s`` = seconds in that state."""
         if not self.enabled or not self.client:
             return

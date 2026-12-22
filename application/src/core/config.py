@@ -731,7 +731,9 @@ OSC_SEND_ERROR_ALERT_INTERVAL_S = 10.0  # A failing send (unreachable host, a
 # /walldance/dancer/velocity    [id, vx, vy]          (normalized per frame)
 # /walldance/count              [n, id0, id1, ...]    (count + the active id set)
 # /walldance/meta/latency_ms    [ms]                  (0 at L=1; L/fps*1000 at L>1)
-# /walldance/clear              [1]                   (emitted when no dancers tracked)
+# /walldance/dancer/state       [id, state, age_s]    (one per slot, lost ones included; OSC_SEND_STATE)
+# /walldance/clear              [1]                   (the tracker was reset; not « no dancer »)
+# /walldance/ping               (no argument)         (the readiness check's probe, core/ops_monitor.py)
 
 # =============================================================================
 # VISUALIZATION

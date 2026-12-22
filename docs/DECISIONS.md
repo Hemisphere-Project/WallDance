@@ -71,3 +71,7 @@ first question (E1).
 New decisions are appended here, dated, one line each, with where they were asked. The Plan Cordée's own
 decisions (rev 2's order, 2026-11-25; the settings swipe, 2026-11-28) stay in
 [PLAN_CORDEE_2026-11.md](PLAN_CORDEE_2026-11.md), which cites its sources.
+
+- 2026-12-11 — **D22**: `/dancer/state` is sent by default (`e768435`; OSC_CONTRACT §D.2).
+- 2026-12-11 — **D4 revised**: « Max dancers » = N points always sent while one dancer is seen; a jump is
+  accepted (`9863eaa`; OSC_CONTRACT §D.1).

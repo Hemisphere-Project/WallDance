@@ -1907,7 +1907,7 @@ class FrameProcessor:
                 sent = lagged_tracks
         states = None
         if osc_on and slots_on and self.settings.osc_send_state and self._slots is not None:
-            # Opt-in /walldance/dancer/state (OSC_CONTRACT §D): every slot,
+            # /walldance/dancer/state (OSC_CONTRACT §D.2): every slot,
             # lost ones included, causal (not lagged at L>1).
             states = self.slot_states()
             filled = set(getattr(self, "_filled_ids", ()))
