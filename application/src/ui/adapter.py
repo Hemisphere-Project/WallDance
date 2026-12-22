@@ -31,8 +31,6 @@ from runtime import api
 from ui.calibrate_all_wizard import CalibrateAllWizard
 from ui.key_guard import typed_into_a_field
 
-# Ops alerts that also stay in the alerts strip until their api.AlertCleared (the others are toasts)
-STRIP_ALERTS = ("light_changed", "plate_stale")    # plate_stale: F2, until a new empty-wall snapshot
 
 
 # REQ-1 import status -> toast (duration, color) per ImportProgress.state.
@@ -418,11 +416,14 @@ class DpgUiAdapter:
             api.SettingsSwipeProgress: lambda e: self.gui.show_swipe_progress(
                 e.state, e.text, e.progress),
             api.SettingsSwipeResult: lambda e: self.gui.show_swipe_result(e.result, e.error),
-            api.SettingsSwipeHold: lambda e: self.gui.show_swipe_hold(e.held),
+            api.SettingsSwipeHold: lambda e: (
+                self.gui.show_swipe_hold(e.held),
+                # E2: nothing waits for Dismiss any more -- a failed Apply or switch is acknowledged
+                None if e.held else self.gui.clear_alert("swipe_failed")),
             api.Alert: lambda e: (
                 self.gui.show_toast(f"/!\\ {e.message}", duration=8.0, color=(255, 80, 80)),
-                # a condition that lasts until the operator acts stays in the alerts strip
-                self.gui.push_alert(e.kind, e.message) if e.kind in STRIP_ALERTS else None),
+                # E2 (#t-040 ②): every alert kind stays in the alerts strip until its api.AlertCleared
+                self.gui.push_alert(e.kind, e.message)),
             api.AlertCleared: lambda e: self.gui.clear_alert(e.kind),
             api.HealthLine: lambda e: self.gui.show_health_line(e.state, e.text),   # H2: the one health line
             # Calibration events route through the wizard first; when it is

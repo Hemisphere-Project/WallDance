@@ -17,6 +17,7 @@ from gui_builder import build_ui, create_texture, setup_theme, load_icon_font, S
 from gui_builder import rotation_from_label, rotation_label
 from core.config import RECORDING_SLOTS
 from core.config import SUPPORT_ACK_GUARD_S
+from core.config import OPS_GPU_TEMP_ALERT_C
 from core.video_import import IMPORTABLE_EXTS
 from core.swipe_auto import LABELS as SWIPE_AUTO_LABELS
 from gui_constants import (
@@ -2354,7 +2355,7 @@ class WallDanceGUI:
             dpg.set_value("topbar_gpu_util_text", f"{gpu['util']}%/{gpu['temp']}°C/{power_str}")
             if gpu['temp'] < 70:
                 dpg.configure_item("topbar_gpu_util_text", color=BRIGHT_GREEN)
-            elif gpu['temp'] < 85:
+            elif gpu['temp'] < OPS_GPU_TEMP_ALERT_C:   # red = the gpu_temp alert's value
                 dpg.configure_item("topbar_gpu_util_text", color=(255, 200, 0))
             else:
                 dpg.configure_item("topbar_gpu_util_text", color=ALERT_RED)

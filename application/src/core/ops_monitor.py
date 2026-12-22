@@ -774,7 +774,7 @@ def no_light_line(level: float, alert: bool = False) -> str:
 
 @dataclass
 class Alert:
-    kind: str  # "fps_drop" | "no_detection" | "camera_down" | "gpu_temp" | "over_cap"
+    kind: str  # "fps_drop" | "no_detection" | "camera_down" | "gpu_temp" | "over_cap" | "height_stale" | ...
     message: str
     data: dict = field(default_factory=dict)
 
@@ -846,6 +846,9 @@ class HealthMonitor:
         self._light_ref: Optional[str] = None
         self._no_light_dn: Optional[float] = None   # H2: « no light » holds, at this level (DN) when it began
         self.cleared: List[str] = []         # alert kinds whose condition ended (strip entries to drop)
+        # E2 (#t-040 ②): every kind stays in the alerts strip until its condition ends -- the kinds fired and
+        # not yet cleared (``_end``).  light_changed and plate_stale keep their own episode flags.
+        self._shown: set = set()
 
     def pop_cleared(self) -> List[str]:
         out, self.cleared = self.cleared, []
@@ -856,7 +859,17 @@ class HealthMonitor:
         if last is not None and now - last < self.cooldown_s:
             return
         self._last_fired[alert.kind] = now
+        self._shown.add(alert.kind)
         out.append(alert)
+
+    def _end(self, kind: str) -> None:
+        """E2 (#t-040 ②): the condition behind ``kind`` ended -- its strip entry goes (``cleared``), and the next
+        episode rings at once (its cooldown counted from this one would hide it from the strip).  No-op when
+        nothing of that kind is on the strip."""
+        if kind in self._shown:
+            self._shown.discard(kind)
+            self._last_fired.pop(kind, None)
+            self.cleared.append(kind)
 
     def _baseline(self) -> Optional[float]:
         if len(self._fps_samples) < self.min_baseline_samples:
@@ -904,6 +917,7 @@ class HealthMonitor:
                         {"fps": fps, "baseline": baseline}), out)
             else:
                 self._fps_low_since = None
+                self._end("fps_drop")
                 # Only healthy samples feed the baseline, so a slow decay
                 # cannot drag the reference down with it.
                 self._fps_samples.append((now, fps))
@@ -912,6 +926,7 @@ class HealthMonitor:
                     self._fps_samples.pop(0)
         else:
             self._fps_low_since = None
+            self._end("fps_drop")              # out of the live show, the fps condition is not defined
 
         # --- no detection ---------------------------------------------------
         if live and n_tracked == 0:
@@ -933,6 +948,7 @@ class HealthMonitor:
                     {"seconds": now - self._no_det_since}), out)
         else:
             self._no_det_since = None
+            self._end("no_detection")
 
         # --- reported tracks capped at max_persons (bug 12c) -----------------
         # Unlike fps/no-detection this also matters during playback rehearsal
@@ -950,6 +966,7 @@ class HealthMonitor:
                     {"n_over_cap": n_over_cap}), out)
         else:
             self._over_cap_since = None
+            self._end("over_cap")
 
         # --- person-height staleness (⑤d) -------------------------------------
         # Median of RAW detection heights (pre-size-gate) vs the configured
@@ -977,6 +994,7 @@ class HealthMonitor:
                      **({"proposal": int(height_proposal)} if height_proposal else {})}), out)
         else:
             self._height_stale_since = None
+            self._end("height_stale")
 
         # --- light changed since the empty-wall snapshot -----------------------
         # ``light_ratio``: the caller's 10 s median (that is the sustain), in standby too -- a project
@@ -1028,6 +1046,7 @@ class HealthMonitor:
                     {"seconds": now - self._cam_down_since}), out)
         else:
             self._cam_down_since = None
+            self._end("camera_down")
 
         # --- gpu temp -------------------------------------------------------
         if self.gpu_stats_fn is not None and now - self._last_gpu_poll >= self.gpu_poll_s:
@@ -1049,6 +1068,7 @@ class HealthMonitor:
                         {"temp": stats["temp"]}), out)
             else:
                 self._gpu_hot_since = None
+                self._end("gpu_temp")
 
         return out
 
@@ -1056,7 +1076,7 @@ class HealthMonitor:
         """F2 (Plan Cordée rev 2, C5 ②): a stale empty-wall snapshot is a persistent alert.  ``plate_stale``:
         "" while the snapshot holds, else why it does not (the foreground latched « plate stale » at a time,
         or the camera was changed by hand); both hold until a new snapshot.  One alert per episode, kept in
-        the alerts strip (ui.adapter.STRIP_ALERTS); cleared when a new snapshot ends the episode."""
+        the alerts strip (as every kind since E2); cleared when a new snapshot ends the episode."""
         out: List[Alert] = []
         alerted = getattr(self, "_plate_stale_alerted", False)
         if plate_stale and not alerted:
