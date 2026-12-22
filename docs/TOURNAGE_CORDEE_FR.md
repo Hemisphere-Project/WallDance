@@ -5,7 +5,7 @@
 <!--
 Hub walldance#t-034 (Plan Cordée B5, docs/PLAN_CORDEE_2026-11.md §Phase B): the note the B6 visit (hub walldance#t-035,
 with its dark reading ①) is run from. §3 and §5-§8 each serve one production regime of docs/AUDIT_2026-11.md §3; their
-takes are the « Footage that would confirm or refute it » lists of docs/audit-2026-11/regime-*.md, cut to one visit:
+takes are the « Footage that would confirm or refute it » lists of docs/archives/audit-2026-11/regime-*.md, cut to one visit:
 - contact-and-crossings -> §5 (3, 5, 10 s embraces, two lifts, six crossings, one release at 0.5 h);
 - long-stillness -> §6 (30 s holds, partner far / near / in front, upright / inverted / curled, belts on then off);
 - n-greater-than-2 -> §8 (the six-minute script, TouchDesigner running, one at the top and one at the bottom);

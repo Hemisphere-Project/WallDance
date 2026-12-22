@@ -11,7 +11,7 @@ There are three kinds of testing here, do them in this order:
 3. **On-rig checks** — the things only the real camera + dancers can prove.
 
 Companion docs: [NEW_SHOW.md](NEW_SHOW.md) (the live field checklist),
-[ROADMAP.md](ROADMAP.md) (the plan), [OSC_CONTRACT.md](OSC_CONTRACT.md)
+[ROADMAP.md](../ROADMAP.md) (the plan), [OSC_CONTRACT.md](../OSC_CONTRACT.md)
 (what TouchDesigner receives).
 
 > **All commands below run from the `application/` folder**, using the bundled

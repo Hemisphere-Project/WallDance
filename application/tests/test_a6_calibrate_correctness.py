@@ -348,7 +348,7 @@ def test_the_light_remedy_never_sends_a_take_to_the_show():
 
 
 def test_the_french_note_no_longer_prescribes_a_take_in_run_or_painting():
-    note = (REPO / "docs" / "TERRAIN_DEMO_FR.md").read_text(encoding="utf-8")
+    note = (REPO / "docs" / "archives" / "TERRAIN_DEMO_FR.md").read_text(encoding="utf-8")
     assert "le spectacle continue" not in note
     assert "peindre une case d'exclusion dessus" not in note
     assert "Jamais de prise lue en RUN" in note and "en STANDBY" in note

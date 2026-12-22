@@ -1,7 +1,7 @@
 # ROADMAP v2 — critical review and revised plan
 
 **Date:** 2026-10-06 (evening) · **Status:** 🟡 for Thomas's review · **Scope:** what remains of
-[ROADMAP_v2_DRAFT_2026-10-05.md](archives/ROADMAP_v2_DRAFT_2026-10-05.md) (superseded by [ROADMAP.md](ROADMAP.md) v2) after the 2026-10-06 work on `remote-ops` (`da66a9a`), challenged
+[ROADMAP_v2_DRAFT_2026-10-05.md](ROADMAP_v2_DRAFT_2026-10-05.md) (superseded by [ROADMAP.md](../ROADMAP.md) v2) after the 2026-10-06 work on `remote-ops` (`da66a9a`), challenged
 with replays run today on dev37.
 **Evidence base:** the audit ([AUDIT_2026-10.md](AUDIT_2026-10.md), [audit-2026-10/](audit-2026-10/)), the
 2026-10-06 commits (CONT-6 identity slots + One-Euro + belt fallback, CONT-1/10, TEST-1, PERF pass, MRK-0/1/2,

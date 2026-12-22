@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-18 (Phase R added the same day) · **Revision 2:** 2026-11-25 · **Status:** rev 1 ratified
 by Thomas through the hub on 2026-11-18; rev 2's order decided by him on 2026-11-25 · **Branch:** `remote-ops`
-· **Evidence:** [AUDIT_2026-11.md](AUDIT_2026-11.md) and [audit-2026-11/](audit-2026-11/README.md); for rev 2,
+· **Evidence:** [AUDIT_2026-11.md](AUDIT_2026-11.md) and [audit-2026-11/](archives/audit-2026-11/README.md); for rev 2,
 the 08/10 façade rehearsal re-read frame by frame (`tmp_analysis/counter-0810/`, 13 takes, per-frame truth).
 
 **What rev 2 changes.** The 08/10 rehearsal showed that the detector and the foreground lose the duo before

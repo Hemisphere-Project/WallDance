@@ -1232,7 +1232,7 @@ TRACK_WARMUP_INTERMITTENT_ENABLED = True   # The intermittent path is a
                                   # value; the corpus manifests pin OFF.
 
 # --- D33 (2026-10-08): detection defaults of a new project ---------------------
-# The validated D27 settings (docs/PLAN_25M_2026-10.md C.13): yolo_first,
+# The validated D27 settings (docs/archives/PLAN_25M_2026-10.md C.13): yolo_first,
 # confidence 0.15 with the sensitivity dial anchored on it (dial 50 = 0.15),
 # intermittent confirm ON, on TensorRT; since 28/11 yolo11l-pose at 1536 (D33 had
 # yolo11x-pose at 1280: see YOLO_MODEL / YOLO_IMGSZ).  The one source for
@@ -1321,7 +1321,10 @@ OPS_HEIGHT_STALE_S = 120.0          # Rolling-median RAW detection height outsid
 OPS_HEIGHT_WINDOW_S = 60.0          # Window for that rolling median
 OPS_HEIGHT_MIN_SAMPLES = 20         # Median needs at least this many height samples
 OPS_CAMERA_DOWN_ALERT_S = 15.0      # Reconnecting longer than this = loud alert
-OPS_GPU_TEMP_ALERT_C = 85           # Matches the GUI badge red threshold
+OPS_GPU_TEMP_ALERT_C = 90           # GUI top-bar red uses this too. Above the laptop's
+                                    # normal range: 84-87 C in the balanced plan, the
+                                    # GPU already throttling itself at 87 (06/10), so
+                                    # 85 rang in normal use (E1, set 22/12)
 OPS_GPU_TEMP_SUSTAIN_S = 30.0
 OPS_GPU_POLL_S = 5.0                # GPU stats poll cadence inside the health tick
 OPS_ALERT_COOLDOWN_S = 120.0        # Per-alert-kind re-fire interval

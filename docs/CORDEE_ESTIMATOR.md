@@ -5,10 +5,10 @@ hub `walldance#t-038`) · **Status:** a design, nothing built. D2 builds it offl
 and B3), D3 scores it in shadow against the shipped stream, D4 runs it live behind a key, never sent, and G3
 gives it the OSC stream or not.
 
-**Sources.** The judge's ruling and both cases in [audit-2026-11/estimator-panel.md](audit-2026-11/estimator-panel.md);
-each regime's « What a re-founded estimator would do » in `audit-2026-11/regime-*.md`; the owner's answers of
+**Sources.** The judge's ruling and both cases in [archives/audit-2026-11/estimator-panel.md](archives/audit-2026-11/estimator-panel.md);
+each regime's « What a re-founded estimator would do » in `archives/audit-2026-11/regime-*.md`; the owner's answers of
 2026-11-18 ([AUDIT_2026-11.md](AUDIT_2026-11.md) §11); the decisions D4, D5 and D25 ([ROADMAP.md](ROADMAP.md) §8);
-the October brainstorm's clean-plate idea ([BRAINSTORM_APPROACHES_2026-10.md](BRAINSTORM_APPROACHES_2026-10.md) §3.2);
+the October brainstorm's clean-plate idea ([BRAINSTORM_APPROACHES_2026-10.md](archives/BRAINSTORM_APPROACHES_2026-10.md) §3.2);
 and the measurement sources the code carries on `cordee-r2` today (§4).
 
 ---

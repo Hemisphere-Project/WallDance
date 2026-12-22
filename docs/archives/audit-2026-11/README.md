@@ -1,7 +1,7 @@
 # Audit 2026-11 — evidence
 
-Reference material behind [AUDIT_2026-11.md](../AUDIT_2026-11.md). **Do not plan from these files**: the plan is
-[PLAN_CORDEE_2026-11.md](../PLAN_CORDEE_2026-11.md). They exist so a step of the plan can open the finding it
+Reference material behind [AUDIT_2026-11.md](../../AUDIT_2026-11.md). **Do not plan from these files**: the plan is
+[PLAN_CORDEE_2026-11.md](../../PLAN_CORDEE_2026-11.md). They exist so a step of the plan can open the finding it
 cites (file:line, reproduction, fix sketch) without redoing the audit.
 
 Audited: branch `remote-ops` @ `d2ecfde` (2026-10-08), on mgr-ran, 2026-11-18. Read-only: no code changed.

@@ -354,7 +354,7 @@ byte-identical with slots on or off).
 - Additive: consumers that ignore it are unaffected. Shared with the marker stream's proposed
   `/dancer/source` (audit 02 §3) — one message, extended later if needed.
 
-### D.3 Defaults and how they were set (replays, dev37 PyTorch path)
+### D.3 Defaults and how they were set (replays, mgr-ran PyTorch path)
 | knob (config key) | default | why |
 |---|---|---|
 | Stable IDs (`identity_slots_enabled`) | ON, always (no box since 2026-12-11) | TD drops its video when an id vanishes; off for an hour on 11/12, the points sent jumped between 0 and 6 |

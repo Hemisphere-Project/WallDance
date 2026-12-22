@@ -235,6 +235,7 @@ class MainLoop:
         self._failures_since_report = 0
         self._last_failure_report: Optional[float] = None
         self._last_failure: Optional[tuple] = None   # (where, exception text, traceback)
+        self._failure_t: Dict[str, float] = {}       # E2: alert kind -> its last failure (monotonic), until cleared
         self._fatal: Optional[str] = None            # set => clean exit, marker written
         self._previous_crash: Optional[Dict] = None
         self._marker_project: Optional[str] = None
@@ -493,6 +494,7 @@ class MainLoop:
         self._last_failure = (where, exc_text, tb)
         self._failures_since_report += 1
         now = time.monotonic()
+        self._failure_t["frame_error" if where == "frame processing" else "tick_error"] = now   # E2
         if (self._last_failure_report is None
                 or now - self._last_failure_report >= OPS_TICK_ERROR_ALERT_INTERVAL_S):
             n = self._failures_since_report
@@ -1378,6 +1380,7 @@ class MainLoop:
             return
         self._last_ops_tick = now
         self._poll_osc_alert()
+        self._clear_quiet_failures()           # E2: a frame/tick error entry goes after a quiet report interval
         self._note_project_for_crash_marker()
         in_run = bool(app.bus.ui_ready and app.system_state == SystemState.RUN)
         # Person-height staleness input (⑤d): 1 Hz sample of RAW detection
@@ -1551,19 +1554,36 @@ class MainLoop:
 
     def _poll_osc_alert(self) -> None:
         """Surface a (rate-limited) OSC send failure as an operator alert.
-        The sender drops the failing datagrams and keeps going (ARCH-6)."""
+        The sender drops the failing datagrams and keeps going (ARCH-6).
+        E2 (#t-040 ②): the strip entry goes once a whole alert interval passes with no send failure."""
         osc = getattr(self.app.processor, "osc", None)
         take = getattr(osc, "take_alert", None)
         if take is None:
             return
         try:
             msg = take()
+            cleared = bool(getattr(osc, "take_cleared", lambda: False)())
         except Exception:  # noqa: BLE001
             return
         if msg:
             self._emit_ops_alert(Alert(
                 "osc_send", msg,
                 {"target": f"{osc.ip}:{osc.port}", "errors": osc.send_errors}))
+        elif cleared:
+            self.app.bus.publish(api.AlertCleared("osc_send"))
+
+    def _clear_quiet_failures(self, now: Optional[float] = None) -> None:
+        """E2 (#t-040 ②): a frame or tick error stays in the alerts strip until a whole report interval
+        (OPS_TICK_ERROR_ALERT_INTERVAL_S, the alert's own rate limit) has gone by without another one of its
+        kind -- then its entry goes.  Never raises."""
+        now = time.monotonic() if now is None else now
+        for kind, t in list(self._failure_t.items()):
+            if now - t >= OPS_TICK_ERROR_ALERT_INTERVAL_S:
+                del self._failure_t[kind]
+                try:
+                    self.app.bus.publish(api.AlertCleared(kind))
+                except Exception:  # noqa: BLE001 - monitoring must never kill the loop
+                    pass
 
     def _live_plate_minute(self) -> None:
         """A2 ②: every LIVE_PLATE_SAVE_S (a minute, the first one a minute after start) the live plate is

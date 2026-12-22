@@ -3,9 +3,9 @@
 **Date:** 2026-10-06, refreshed 2026-10-08 · **Status:** 🟢 live (replaces the June roadmap, now
 [archives/ROADMAP_2026-06.md](archives/ROADMAP_2026-06.md); the v2 draft of 2026-10-05 is in
 [archives/ROADMAP_v2_DRAFT_2026-10-05.md](archives/ROADMAP_v2_DRAFT_2026-10-05.md)).
-**Evidence:** [AUDIT_2026-10.md](AUDIT_2026-10.md) (+ [audit-2026-10/](audit-2026-10/)) and the measured review
-[ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md). **This week's detailed plan and its results:**
-[PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) (§C.12-C.13 for 2026-10-07).
+**Evidence:** [AUDIT_2026-10.md](archives/AUDIT_2026-10.md) (+ [audit-2026-10/](archives/audit-2026-10/)) and the measured review
+[ROADMAP_v2_REVIEW.md](archives/ROADMAP_v2_REVIEW.md). **This week's detailed plan and its results:**
+[PLAN_25M_2026-10.md](archives/PLAN_25M_2026-10.md) (§C.12-C.13 for 2026-10-07).
 **History:** [archives/ENGINEERING_RECORD.md](archives/ENGINEERING_RECORD.md).
 **Code-comment anchors** (`ROADMAP §4.2`, `ROADMAP bug #N`, `P3`, `§7B`…) refer to the June file: see Appendix A.
 **2026-11-18:** an audit ([AUDIT_2026-11.md](AUDIT_2026-11.md)) and the plan built from it,
@@ -26,7 +26,7 @@ presence is the product.
 
 Priority order (Thomas, 2026-10-06):
 1. **The 25 m hangar setup with the IR we have** (2 × PIR130, 850 nm, 60°): a stable, robust two-point stream the
-   client can see this week. Measured by the demo KPI in [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md).
+   client can see this week. Measured by the demo KPI in [PLAN_25M_2026-10.md](archives/PLAN_25M_2026-10.md).
    The client demo set for 2026-10-07 was postponed (rain), no new date yet; the next demo will likely be at
    ~30 m, where a 1.7 m dancer is ~105 px.
 2. **Scaling:** 30–40 m, a bigger scene, smaller dancers, less light, portrait camera.
@@ -53,7 +53,7 @@ no two-dancer number (the 2026-10-06 night takes are solo), the first ones are t
 | Readiness rows "empty wall" (snapshot present, same crop, light still matches) and "dancer size" (dancer height in YOLO's input); light-change alert vs the snapshot | — |
 | IDS camera always opens at the project's crop ratio (the 2026-10-06 landscape/portrait flips came from a silent reconnect after playback); a take from another crop no longer overwrites the operator's ROI | — |
 | Installer pinned mode waits up to 5 min per HTTP request (slow venue wifi) | — |
-| Tools: `tests/flow_check.py` (real Calibrate on an empty take, then whole takes, images, HTML report), `tests/empty_wall_check.py`; multi-pass study **shelved** (one x@1280 pass at 20 fps) | [MULTIPASS_REVIEW_2026-10.md](MULTIPASS_REVIEW_2026-10.md) |
+| Tools: `tests/flow_check.py` (real Calibrate on an empty take, then whole takes, images, HTML report), `tests/empty_wall_check.py`; multi-pass study **shelved** (one x@1280 pass at 20 fps) | [MULTIPASS_REVIEW_2026-10.md](archives/MULTIPASS_REVIEW_2026-10.md) |
 
 Flow check on 46a0262 (Calibrate on the empty slot 1, then the night takes recut to one frame): the calibration
 is kept (gamma 0.73 / CLAHE 2.5) and a point is sent on 0.82-0.98 of each take's frames. What is left: a 5-7 s
@@ -74,7 +74,7 @@ The 2026-10-06 table below is kept for its history:
 | Remote ops: `wdremote` over the tailnet, in-app loopback API, DEV slot, release-channel launcher **installed on the laptop** | ✅; `release` on GitHub since 2026-10-08 (46a0262) |
 | D3 pin: installers' pinned mode + `requirements-prod.txt` frozen from the laptop | ✅ in `release` (cherry-picked, D32); the laptop's dry run changes no package |
 | Field test | 🟡 2026-10-06 night: the operator alone (solo walk-ins, no duo); 2026-10-07: demo postponed (rain), the new flow shown to the operator on the night takes; 2026-10-07 night: ~30 m takes shot offline (duos, belt, an empty wall per lighting), to pull |
-| Docs | 🟠 French operator notes per session ([TERRAIN_DEMO_FR.md](TERRAIN_DEMO_FR.md), [TOURNAGE_2026-10-07_FR.md](TOURNAGE_2026-10-07_FR.md)); still no operator manual; README/NEW_SHOW describe June |
+| Docs | 🟠 French operator notes per session ([TERRAIN_DEMO_FR.md](archives/TERRAIN_DEMO_FR.md), [TOURNAGE_2026-10-07_FR.md](archives/TOURNAGE_2026-10-07_FR.md)); still no operator manual; README/NEW_SHOW describe June |
 
 ## 2. How work flows
 
@@ -145,7 +145,7 @@ Only after §3 is demonstrated. Order and evidence in REVIEW §3–§4.
 | **P-5** | **MRK-7-lite**: belt-only hold/acquisition of a still dancer through the slot layer; MRK-9 "belt seen" readiness row | gated on the belt being visible at show distance (N-1) |
 | **P-6** | **ARCH-5** engine stamps + loud fallback; emitted-stream pass lines in the long-span manifests | TRT goldens are per-engine; silent PyTorch fallback is a 3–7× regression |
 | **P-7** | **ARCH-7** readiness rows (power plan, AC, GPU temperature, pending reboot) · **DOC-2 MODE_EMPLOI** (FR, seeded from the two session notes) · DOC-14 README/index refresh | 87 °C observed; "easy on-site settings" is a goal |
-| **P-8** | Perf with TD: model/imgsz by accuracy at the production distance (x@960 / l@1280 return ~9 ms of GPU per frame); tracker bridge CC queries + cost matrix only if `track` p95 > 10 ms at 2 dancers; **PERF-6** mono FFV1 recording; **PERF-2** motion feed (blur after downscale, integer-ratio resize, gate the Welford σ; GPU motion-lite later — re-baseline) and **PERF-7** IDS mono path (no GRAY2BGR round trips) if the motion worker is still the critical path on the laptop | laptop `[Budget]` with TD (N-1 B5); dev37: motion worker 25 ms vs YOLO 14 ms at 1 dancer, tracker 15/26 ms at 2 dancers |
+| **P-8** | Perf with TD: model/imgsz by accuracy at the production distance (x@960 / l@1280 return ~9 ms of GPU per frame); tracker bridge CC queries + cost matrix only if `track` p95 > 10 ms at 2 dancers; **PERF-6** mono FFV1 recording; **PERF-2** motion feed (blur after downscale, integer-ratio resize, gate the Welford σ; GPU motion-lite later — re-baseline) and **PERF-7** IDS mono path (no GRAY2BGR round trips) if the motion worker is still the critical path on the laptop | laptop `[Budget]` with TD (N-1 B5); mgr-ran: motion worker 25 ms vs YOLO 14 ms at 1 dancer, tracker 15/26 ms at 2 dancers |
 | **P-9** | Rectangular TRT engine for a tall, narrow portrait ROI | only if the venue ROI exceeds imgsz on one side |
 
 ## 5. LATER — id consistency, skeleton, markers, structure
@@ -184,7 +184,7 @@ Only after §3 is demonstrated. Order and evidence in REVIEW §3–§4.
   belt as a primary sensor if the on-axis belt saturates; replacing the tracker's blob-as-detection path by the
   foreground (a CONT-3 / CONT-11 simplification).
 - **Shelved:** multi-pass analysis (a second, zoomed YOLO pass at 10-12 fps): marginal gain at 25-30 m for the
-  added complexity ([MULTIPASS_REVIEW_2026-10.md](MULTIPASS_REVIEW_2026-10.md); prototype on the local branch
+  added complexity ([MULTIPASS_REVIEW_2026-10.md](archives/MULTIPASS_REVIEW_2026-10.md); prototype on the local branch
   `shelved/zoom-pass-prototype`). Reopen beyond ~35 m if the dancers fall under ~100 px in YOLO's input.
 
 ## 6. Simplification backlog (opportunistic, gated)
@@ -261,14 +261,14 @@ its section numbers are the ones below. Never renumber them; new work uses the p
 
 ## Appendix B — doc map
 
-**Live:** this file · [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) · [ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md) ·
+**Live:** this file · [PLAN_25M_2026-10.md](archives/PLAN_25M_2026-10.md) · [ROADMAP_v2_REVIEW.md](archives/ROADMAP_v2_REVIEW.md) ·
 [OSC_CONTRACT.md](OSC_CONTRACT.md) · [REMOTE_OPS.md](REMOTE_OPS.md) · [MARKERS_PHASE0A.md](MARKERS_PHASE0A.md) ·
-operator notes [TOURNAGE_2026-10-06_FR.md](TOURNAGE_2026-10-06_FR.md), [TERRAIN_2026-10-07_FR.md](TERRAIN_2026-10-07_FR.md),
-[TERRAIN_DEMO_FR.md](TERRAIN_DEMO_FR.md) (the Rig → Calibrate → Live flow), [TOURNAGE_2026-10-07_FR.md](TOURNAGE_2026-10-07_FR.md)
-(the ~30 m shot list) · [NEW_SHOW.md](NEW_SHOW.md) / [CHECK_TEST.md](CHECK_TEST.md) (June, to merge into MODE_EMPLOI) ·
-[TODO.md](TODO.md).
-**Reference:** [AUDIT_2026-10.md](AUDIT_2026-10.md) + [audit-2026-10/](audit-2026-10/) · [CORPUS_ANALYSIS.md](CORPUS_ANALYSIS.md)
-· [BRAINSTORM_APPROACHES_2026-10.md](BRAINSTORM_APPROACHES_2026-10.md) · [MULTIPASS_REVIEW_2026-10.md](MULTIPASS_REVIEW_2026-10.md)
-· [TUNING.md](TUNING.md) · [OPTICS.md](OPTICS.md) · [TRACKING_ROBUSTNESS.md](TRACKING_ROBUSTNESS.md) (direction changed: belt, not cuffs)
-· [AUTOTUNE_DESIGN.md](AUTOTUNE_DESIGN.md) · [GUI_STACK_AUDIT.md](GUI_STACK_AUDIT.md).
+operator notes [TOURNAGE_2026-10-06_FR.md](archives/TOURNAGE_2026-10-06_FR.md), [TERRAIN_2026-10-07_FR.md](archives/TERRAIN_2026-10-07_FR.md),
+[TERRAIN_DEMO_FR.md](archives/TERRAIN_DEMO_FR.md) (the Rig → Calibrate → Live flow), [TOURNAGE_2026-10-07_FR.md](archives/TOURNAGE_2026-10-07_FR.md)
+(the ~30 m shot list) · [NEW_SHOW.md](archives/NEW_SHOW.md) / [CHECK_TEST.md](archives/CHECK_TEST.md) (June, to merge into MODE_EMPLOI) ·
+[TODO.md](archives/TODO.md).
+**Reference:** [AUDIT_2026-10.md](archives/AUDIT_2026-10.md) + [audit-2026-10/](archives/audit-2026-10/) · [CORPUS_ANALYSIS.md](CORPUS_ANALYSIS.md)
+· [BRAINSTORM_APPROACHES_2026-10.md](archives/BRAINSTORM_APPROACHES_2026-10.md) · [MULTIPASS_REVIEW_2026-10.md](archives/MULTIPASS_REVIEW_2026-10.md)
+· [TUNING.md](TUNING.md) · [OPTICS.md](OPTICS.md) · [TRACKING_ROBUSTNESS.md](archives/TRACKING_ROBUSTNESS.md) (direction changed: belt, not cuffs)
+· [AUTOTUNE_DESIGN.md](archives/AUTOTUNE_DESIGN.md) · [GUI_STACK_AUDIT.md](archives/GUI_STACK_AUDIT.md).
 **Archives:** [archives/](archives/) — anchored, do not plan from them.
