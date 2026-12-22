@@ -60,6 +60,8 @@ publishes only the pages it names. Their writing rules: [REDACTION_FR.md](REDACT
 | [REMOTE_OPS.md](REMOTE_OPS.md) | Working on the prod laptop over the tailnet: `wdremote`, in-app API, DEV slot, delivery | 🟢 Live (2026-10-06) |
 | [OSC_CONTRACT.md](OSC_CONTRACT.md) | Canonical `/walldance/*` output contract (box-clamp, L-driven stream, latency) | 🟢 Live |
 | [MARKERS_PHASE0A.md](MARKERS_PHASE0A.md) | IR-marker Phase 0a analysis runbook: `marker_eval.py` on the laptop over 4G, metrics M1–M7, synthetic checks (MRK-1/2) | 🟢 Live (2026-10-06) |
+| [CORDEE_ESTIMATOR.md](CORDEE_ESTIMATOR.md) | The Cordée estimator's design note (Plan Cordée D1): N declared targets, in seconds and body-heights; nothing built yet | 🟢 Live (2026-12-18) |
+| [TOURNAGE_CORDEE_FR.md](TOURNAGE_CORDEE_FR.md) | The Cordée shoot note (B5, French): what to record at the hangar, take by take | 🟢 Live (2026-12-18), for the B6 visit |
 
 ## Reference
 
@@ -68,6 +70,7 @@ publishes only the pages it names. Their writing rules: [REDACTION_FR.md](REDACT
 | [CORPUS_ANALYSIS.md](CORPUS_ANALYSIS.md) | Measured scene physics + the re-founded regression corpus (12 manifests) | 📘 Reference |
 | [TUNING.md](TUNING.md) | The replay / tune / scoring toolchain (Phases A–F) | 📘 Reference |
 | [OPTICS.md](OPTICS.md) | Camera + lens working envelopes (distance / dancer-px) | 📘 Reference |
+| [CAMERA_STALLS_2026-11_ADDENDUM.md](CAMERA_STALLS_2026-11_ADDENDUM.md) · [CAMERA_STALLS_2026-11.md](CAMERA_STALLS_2026-11.md) | Why the IDS camera stalls for 1.67 s: the night's side-by-side measurements (read first) · the first verdict, corrected by them | 📘 Reference (2026-11-27) |
 
 ## Historical / archived (`archives/`)
 
