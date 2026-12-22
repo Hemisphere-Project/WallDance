@@ -142,6 +142,38 @@ def test_release_check_flags_reinstall(repo, capsys):
     assert f"git push origin {v2}:refs/heads/release" in out
 
 
+def _candidate_venv(r):
+    """The candidate's ``application/.venv/bin/python`` -> this interpreter (a wrapper, not a symlink: a venv
+    python resolved through a symlink loses its site-packages, pytest with them)."""
+    py = r / "application" / ".venv" / "bin" / "python"
+    py.parent.mkdir(parents=True)
+    py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    py.chmod(0o755)
+
+
+def test_release_check_tests_exits_non_zero_on_a_failed_suite(repo, capsys):
+    """A1 ②: ``release-check --tests`` printed « unit suite FAILED » and still exited 0 with the promote
+    command. Now: green suite -> 0 + the command; red suite -> 1, no command; no venv -> 1."""
+    if os.name == "nt":
+        pytest.skip("the candidate's venv is resolved posix-style (.venv/bin/python)")
+    r, v1, v2 = repo
+    args = wr.build_parser().parse_args(["release-check", v2, "--base", v1, "--tests"])
+    assert ws.cmd_release_check(None, None, args) == 1                 # no venv: the suite cannot run
+    assert "cannot run" in capsys.readouterr().out
+    _candidate_venv(r)
+    assert ws.cmd_release_check(None, None, args) == 0
+    out = capsys.readouterr().out
+    assert "1 passed" in out and "FAILED" not in out and f"git push origin {v2}:refs/heads/release" in out
+    (r / "application" / "tests" / "test_x.py").write_text("def test_x():\n    assert False\n")
+    _git(r, "commit", "-qam", "v3: a red test")
+    v3 = _git(r, "rev-parse", "HEAD")
+    args = wr.build_parser().parse_args(["release-check", v3, "--base", v1, "--tests"])
+    assert ws.cmd_release_check(None, None, args) == 1
+    out = capsys.readouterr().out
+    assert "1 failed" in out and "unit suite FAILED" in out and "refs/heads/release" not in out
+    assert not any((wr.RUNS_DIR).glob("release-check-*"))              # the temporary worktree is gone
+
+
 def test_windows_launch_script_is_interactive_task():
     script = ws.windows_launch_script("WallDance-dev", "C:/WallDance/WallDance-dev",
                                       ["--project", "show1", "--slot", "3"],

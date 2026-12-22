@@ -243,6 +243,7 @@ def test_rebuild_is_refused_in_run(models):
     assert (models / f"{L}_1920x1056.engine").exists() and mc._pending_model_switch is None
     assert seen == ["Rebuild TRT: not during the show - it stops the tracking for minutes; the show runs on as it is"]
     import inspect
+    pytest.importorskip("dearpygui")                       # app -> the GUI
     import app as A
     src = inspect.getsource(A.WallDanceApp._register_command_handlers)
     assert "self.models._cb_trt_rebuild(" in src and "in_run=self.system_state == SystemState.RUN" in src
@@ -314,6 +315,7 @@ def test_a_dynamic_engine_that_fails_in_the_switch_is_recorded_and_named(tmp_pat
 
 def test_the_swipe_apply_names_the_dynamic_engine_to_rebuild(models):
     """The STANDBY Apply's fault (P5) names the dynamic engine when it ran (or failed on) the winner's input."""
+    pytest.importorskip("dearpygui")                       # app -> the GUI
     import app as A
     from core.swipe import Candidate
     mc, settings, proc = _controller(models)

@@ -218,6 +218,8 @@ class MainLoop:
         self._last_preview_stalled_state = False
         self._last_ops_tick = 0.0
         self._last_render_t = 0.0        # perf_counter of the last DPG render
+        # M3 (#t-030 ④): (playing, processor) the output clock was last installed for
+        self._clock_owner: tuple = (False, None)
         # Rolling (t, raw det height px) samples for the staleness alarm (⑤d)
         self._height_samples: deque = deque()
         # Rolling (t, live / empty-wall-snapshot brightness) samples for the light-change alert
@@ -680,11 +682,12 @@ class MainLoop:
         preview_source_frame = None
 
         if app.recorder.is_playing:
-            self._stall_not_live()            # a take never triggers the stall bridge (D34)
+            self._sync_output_clock(True)     # M3: a take plays on its own clock
             # Read from video file
             frame = app.recorder.read_frame()
             if frame is not None:
                 preview_source_frame = frame
+                self._stall_take_frame()      # the take's silences, as B1's replay (D34)
             if frame is None:
                 # No new frame yet -- decoder paces at video FPS, so we
                 # wait briefly to avoid spinning and re-processing the
@@ -704,6 +707,7 @@ class MainLoop:
                 app.recording._update_recording_ui()
                 return None
         else:
+            self._sync_output_clock(False)    # M3: the camera on the wall clock
             # Read from camera - with safety checks for sudden disconnection
             # Use UnifiedCamera if available (supports IDS + OpenCV)
             if app._use_unified_camera and app.unified_camera is not None:
@@ -1308,6 +1312,36 @@ class MainLoop:
         proc = getattr(self.app, "processor", None)
         if proc is not None and hasattr(proc, "osc_keepalive"):
             proc.osc_keepalive(time.perf_counter())
+
+    def _sync_output_clock(self, playing: bool) -> None:
+        """M3 (#t-030 ④): the output stage (slot coast timers, One-Euro, hold clocks) reads
+        the take's own clock while a take plays -- the recorder's ``playback_clock``, the clock
+        B1's offline replay installs -- and the wall clock live.  Installed once per change of
+        source or processor; the stall clock forgets across the switch."""
+        proc = getattr(self.app, "processor", None)
+        if self._clock_owner[0] == playing and self._clock_owner[1] is proc:
+            return
+        self._clock_owner = (playing, proc)
+        setter = getattr(proc, "set_output_clock", None)
+        if callable(setter):
+            clock = getattr(self.app.recorder, "playback_clock", None)
+            setter(clock if playing and callable(clock) else time.perf_counter)
+        self._stall_not_live()
+
+    def _stall_take_frame(self) -> None:
+        """A new frame of a take: its time through the stall clock, as B1's replay does -- a
+        silence the take holds (its ``.frames.csv``) pauses the hold clocks as the live camera's
+        did; a take without one runs on ``index / fps`` and holds none."""
+        proc = getattr(self.app, "processor", None)
+        if proc is None or not hasattr(proc, "note_camera_frame"):
+            return
+        rec = self.app.recorder
+        fps = float(getattr(rec.status, "playback_fps", 0.0) or 0.0)
+        t = rec.playback_clock()
+        st = getattr(proc, "stall", None)
+        if st is not None and hasattr(st, "waiting"):
+            st.waiting(t)     # the take's silence, seen as the live loop's polls saw the camera's
+        proc.note_camera_frame(t, (1.0 / fps) if fps > 0 else None)
 
     def _stall_not_live(self) -> None:
         proc = getattr(self.app, "processor", None)

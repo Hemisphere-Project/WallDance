@@ -40,6 +40,7 @@ import cv2
 import numpy as np
 
 from core.input_transform import IDENTITY, InputTransform
+from core.frame_times import FrameStamp
 
 try:
     from core.config import CAMERA_WIDTH as APP_CAMERA_WIDTH, CAMERA_HEIGHT as APP_CAMERA_HEIGHT, CAMERA_FPS as APP_CAMERA_FPS
@@ -1292,7 +1293,8 @@ class IDSCamera:
                     if self._frame_callback is not None:
                         try:
                             bgr = self._mono_to_bgr_cpu(frame)
-                            self._frame_callback(bgr)
+                            # B1: the take's per-frame clock (host arrival, camera id + time)
+                            self._frame_callback(bgr, FrameStamp(timestamp, meta[0], meta[1]))
                         except Exception as e:
                             print(f"[IDSCamera] Frame callback error: {e}")
 
@@ -1952,11 +1954,12 @@ class IDSCamera:
             return float("inf")
         return max(0.0, now - last)
 
-    def set_frame_callback(self, callback: Optional[Callable[[np.ndarray], None]]) -> None:
+    def set_frame_callback(self, callback: Optional[Callable[..., None]]) -> None:
         """Set callback to receive every frame (for recording).
         
         Args:
-            callback: Function that receives BGR numpy array
+            callback: ``callback(bgr, stamp)``: the BGR numpy array and its ``FrameStamp``
+                (perf_counter arrival time, camera frame id, camera timestamp in ns)
         """
         self._frame_callback = callback
 
@@ -2230,8 +2233,8 @@ class UnifiedCamera:
             return self._cv_camera.has_capture_error()
         return False
     
-    def set_frame_callback(self, callback: Optional[Callable[[np.ndarray], None]]) -> None:
-        """Set callback for recording."""
+    def set_frame_callback(self, callback: Optional[Callable[..., None]]) -> None:
+        """Set callback for recording: IDS calls ``callback(bgr, stamp)``, OpenCV ``callback(frame)``."""
         if self._source_type == CameraSource.IDS_PEAK:
             self._ids_camera.set_frame_callback(callback)
         elif self._source_type == CameraSource.OPENCV:
