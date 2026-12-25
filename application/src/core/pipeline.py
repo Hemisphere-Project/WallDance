@@ -3015,6 +3015,10 @@ class FrameProcessor:
     def set_exclusion(self, grid, cells, manual_add=(), manual_remove=()) -> None:
         self._exclusion.set_cells(grid, cells, manual_add, manual_remove)
 
+    def move_exclusion(self, cells, manual_add=(), manual_remove=()) -> None:
+        """The mask carried to a redrawn zone (#t-093; runtime/roi_state.MasksOnWall)."""
+        self._exclusion.move_cells(cells, manual_add, manual_remove)
+
     def get_exclusion(self) -> tuple:
         """(grid, effective cells) — the mask as applied."""
         return self._exclusion.get_cells()

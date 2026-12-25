@@ -417,6 +417,14 @@ def fitted_tip(p: Optional[Proposal], *, running_scale: float, net_px: Optional[
     return ""          # no engine for it (or it could not load): nothing to press, the line under the zone says so
 
 
+def fitted_offer(p: Optional[Proposal], *, running_hw: Optional[Sequence[int]], in_run: bool) -> str:
+    """#t-093: the readiness « net input » row's naming of a size: the one « Use it » offers under the zone, or ""
+    when that button has nothing to press (no zone, it runs already, no engine for it here)."""
+    if not zone_line(p, running_hw=running_hw, in_run=in_run)[2]:
+        return ""
+    return f"{p.label} fits your zone: 'Use it' under the zone (1 Rig)" + (f" - {USE_IT_COST}" if in_run else "")
+
+
 def fitted_shapes(proposals: Mapping[str, Optional[Proposal]]) -> Dict[str, Tuple[int, int]]:
     """F2c: model -> the fitted (height, width), for the operator swipe's planner."""
     return {m: p.hw for m, p in proposals.items() if p is not None}

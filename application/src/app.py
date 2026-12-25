@@ -782,6 +782,7 @@ class WallDanceApp:
             gui=lambda: self.ui.gui,
             request_reprocess=self._request_reprocess,
             on_edit=lambda: self._autosave_touch(),     # #t-080: a ROI drag or a mask paint ended
+            profiles=lambda: (self.configs._profiles, self.configs._active_profile),   # #t-093: their masks follow
         )
 
         # Visualization flags
@@ -2845,7 +2846,7 @@ class WallDanceApp:
             requested=self.models.model_manager.shape,
             running=self.settings.yolo_shape, imgsz=self.settings.imgsz,
             fallback_reason=self.models.model_manager.rect_fallback_reason,
-            roi_w=roi_w, roi_h=roi_h))
+            roi_w=roi_w, roi_h=roi_h, offer=self._fit_offer()))     # #t-093: the size « Use it » offers, or none
         results.append(check_osc(
             enabled=self.osc_enabled, ip=self.osc_ip, port=self.osc_port,
             timeout_s=OPS_OSC_PROBE_TIMEOUT_S))
@@ -3274,6 +3275,16 @@ class WallDanceApp:
                               in_run=self.system_state == SystemState.RUN)
         except Exception:  # noqa: BLE001 - the row's own rule
             return None
+
+    def _fit_offer(self) -> str:
+        """#t-093: the size « Use it » offers under the zone, worded for the readiness « net input » row; "" when
+        there is nothing to press."""
+        try:
+            from core.fit_input import fitted_offer
+            return fitted_offer(self._fit_proposal(), running_hw=self._fit_running_hw(),
+                                in_run=self.system_state == SystemState.RUN)
+        except Exception:  # noqa: BLE001 - the row names no size
+            return ""
 
     def _swipe_fitted_shapes(self):
         """#t-070 F2c: model -> the input fitted to the zone (height, width), for the operator swipe's planner."""

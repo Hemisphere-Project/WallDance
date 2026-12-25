@@ -266,6 +266,21 @@ def test_the_tip_for_the_band_and_the_readiness_row(engines):
     assert fitted_tip(None, running_scale=sq, net_px=78.0, in_run=False) == ""
 
 
+def test_the_offer_is_the_zone_line_s_size_or_none(engines, monkeypatch):
+    """#t-093: the « net input » row names a size only while « Use it » can be pressed, and that size."""
+    from core.fit_input import fitted_offer
+    p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)
+    for in_run, tail in ((False, ""), (True, " - a few s without tracking")):
+        text, _state, use = zone_line(p, running_hw=(1280, 1280), in_run=in_run)
+        offer = fitted_offer(p, running_hw=(1280, 1280), in_run=in_run)
+        assert use and p.label in text and offer == f"{p.label} fits your zone: 'Use it' under the zone (1 Rig){tail}"
+    assert fitted_offer(p, running_hw=p.hw, in_run=False) == ""                       # it runs already
+    assert fitted_offer(None, running_hw=(1280, 1280), in_run=False) == ""            # no zone
+    monkeypatch.setattr(F, "_engine_for", _Engines(missing={L}))
+    p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)
+    assert fitted_offer(p, running_hw=(1280, 1280), in_run=False) == ""               # nothing to press
+
+
 def test_the_tip_without_an_engine_names_no_build_during_the_show(monkeypatch):
     monkeypatch.setattr(F, "_engine_for", _Engines(missing={L}))
     p = fit_input(*FACADE, rotation=0, model=L, timing=LAPTOP_SEED)

@@ -236,9 +236,9 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 1. <kbd>`1 Rig`</kbd>, bloc <kbd>`Input`</kbd> : `Camera` = la caméra IDS ; <kbd>`Rotate`</kbd> = la rotation du montage (caméra verticale : **[à compléter par Thomas : 90° ou un autre angle]**) ; <kbd>`Mirror`</kbd> décoché. <!-- src: gui_builder.py:651 «1 Rig» ; gui_builder.py:1910 «Input» @«label="Input"» ; gui_builder.py:1911 «Camera» @«"Camera"» ; gui_builder.py:1949 «Rotate» @«"Rotate"» ; gui_builder.py:1943 «Mirror» @«label="Mirror"» -->
 2. Mise au point à la bague, sous IR. Aide : l'icône QR du panneau montre l'image sur un téléphone.
 3. Bloc <kbd>`Region of Interest`</kbd> : cocher <kbd>`Enable ROI`</kbd>. <!-- src: gui_builder.py:2111 «Region of Interest» @«label="Region of Interest"» ; gui_builder.py:2114 «Enable ROI» -->
-4. Double-cliquer l'image (`ROI edit mode: drag on preview`). <!-- src: ui/roi_mask_editor.py:687 «ROI edit mode: drag on preview» -->
+4. Double-cliquer l'image (`ROI edit mode: drag on preview`). <!-- src: ui/roi_mask_editor.py:695 «ROI edit mode: drag on preview» -->
 5. Tirer un rectangle autour du mur dansé, avec une marge pour les entrées et sorties.
-6. Double-cliquer (`ROI edit mode: off`). <!-- src: ui/roi_mask_editor.py:687 «ROI edit mode: off» -->
+6. Double-cliquer (`ROI edit mode: off`). <!-- src: ui/roi_mask_editor.py:695 «ROI edit mode: off» -->
 7. Le masque (<kbd>`Exclusion Mask`</kbd>), seulement où personne ne danse et où WallDance voit quelqu'un (affiche, reflet) : <kbd>`Edit`</kbd>, cliquer les cases, <kbd>`Edit`</kbd>. Dans le doute, rien. <!-- src: gui_builder.py:2065 «Exclusion Mask» @«label="Exclusion Mask"» ; gui_builder.py:2072 «Edit» @«label="Edit"» -->
 8. <kbd>`3 Live`</kbd> → <kbd>`Max dancers`</kbd> = le nombre de danseurs sur le mur, au plus (1 à 8). <!-- src: gui_builder.py:653 «3 Live» ; gui_builder.py:1256 «Max dancers» -->
 9. En haut : `saved …`. <!-- src: runtime/autosave.py:75 «saved » -->
@@ -246,6 +246,7 @@ La bande de couleur sous l'image : le pire problème et l'action à faire (§6.1
 **C'est bon quand :** le rectangle entoure le mur dansé, rien d'autre de large.
 
 - Zone serrée = danseurs plus grands pour la détection : le premier réglage de la qualité.
+- Zone retouchée après le masque : les cases restent aux mêmes endroits du mur. Les vérifier sur l'image.
 - **Jamais de masque là où quelqu'un se tient pendant <kbd>`CALIBRATE`</kbd>** : il entrerait dans l'image de fond. <!-- src: gui_builder.py:900 «CALIBRATE» @«label="CALIBRATE"» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/rig_zone.jpg" width="100%" alt="Le panneau 1 Rig, la zone tracée sur l'image"><figcaption style="font-size: 0.9em; color: #444;">Le panneau 1 Rig, la zone tracée en orange. Image de banc : un fichier sous Camera.</figcaption></figure>

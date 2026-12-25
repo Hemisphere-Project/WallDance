@@ -16,7 +16,10 @@ ROI: a 1488x1528 take in a 1776x1300 project cut the width 1322 -> 1254 for good
 """
 from __future__ import annotations
 
-from typing import Optional
+from contextlib import contextmanager
+from typing import Callable, Dict, Optional, Tuple
+
+from core.input_transform import WallMask
 
 
 class RoiState:
@@ -93,3 +96,47 @@ class RoiState:
             frame_h,
         )
         return x, y, w, h
+
+
+class MasksOnWall:
+    """The exclusion masks stay on the wall when the operator changes the zone (#t-093, Thomas 25/12).
+
+    A mask is a cell grid laid over the zone (the whole picture while the zone is off), so a zone dragged, set from
+    the remote, reset, or turned on or off used to slide every masked square with it.  ``edit()`` wraps such a change
+    and carries the live mask and the other lighting profile's.  A project load and the fit to a picture of another
+    size never go through it: their mask is already the one of their zone."""
+
+    def __init__(self, state: RoiState, settings, processor,
+                 profiles: Optional[Callable[[], Tuple[Dict[str, Dict], str]]] = None) -> None:
+        self.state, self.settings, self.processor = state, settings, processor
+        self.profiles = profiles                       # -> (profile bundles, the active one's name)
+        self._masks: Dict[str, WallMask] = {}
+
+    def rect(self, frame_w: int, frame_h: int) -> tuple:
+        """The rect the grid lies over: the motion model's input, i.e. the zone when it is on, else the picture
+        (mirrors the pipeline's ``_exclusion_norm_xy``)."""
+        if self.settings.roi_enabled:
+            return self.state.effective_roi(frame_w, frame_h)
+        return 0, 0, frame_w, frame_h
+
+    @contextmanager
+    def edit(self):
+        """``with masks.edit():`` around an operator's change of the zone."""
+        frame = tuple(self.state.source_size)
+        old = self.rect(*frame)
+        yield
+        new = self.rect(*frame)
+        if new != old and tuple(self.state.source_size) == frame and self.processor is not None:
+            self._follow(old, new, frame)
+
+    def _follow(self, old: tuple, new: tuple, frame: tuple) -> None:
+        bundles, active = self.profiles() if self.profiles is not None else ({}, "")
+        grid, auto, add, rem = self.processor.get_exclusion_state()
+        live = self._masks.setdefault(active, WallMask()).follow(
+            {"exclusion_grid": list(grid), "exclusion_cells": auto, "exclusion_manual_add": add,
+             "exclusion_manual_remove": rem}, old, new, frame)
+        self.processor.move_exclusion(live["exclusion_cells"], live["exclusion_manual_add"],
+                                      live["exclusion_manual_remove"])
+        for name in list(bundles):                     # replaced, not edited: a save may hold the old bundle
+            if name != active and bundles[name].get("exclusion_grid"):
+                bundles[name] = self._masks.setdefault(name, WallMask()).follow(bundles[name], old, new, frame)

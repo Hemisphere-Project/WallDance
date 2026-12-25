@@ -976,6 +976,12 @@ class ExclusionMaskBuilder:
         self._collecting = False
         self._recompute_effective()
 
+    def move_cells(self, cells, manual_add=(), manual_remove=()) -> None:
+        """The same mask on a redrawn zone (#t-093): the grid stays, and a Calibrate under way goes on."""
+        collecting = self._collecting
+        self.set_cells((self.gx, self.gy), cells, manual_add, manual_remove)
+        self._collecting = collecting
+
     def get_cells(self) -> tuple:
         """(grid, sorted effective cells) — the mask as applied."""
         return ((self.gx, self.gy), sorted(self.effective_cells()))

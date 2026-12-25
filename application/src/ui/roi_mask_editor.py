@@ -21,7 +21,7 @@ import dearpygui.dearpygui as dpg
 import numpy as np
 
 from core.visualization import scaled_roi_rect
-from runtime.roi_state import RoiState
+from runtime.roi_state import MasksOnWall, RoiState
 
 
 class RoiMaskEditor:
@@ -35,6 +35,7 @@ class RoiMaskEditor:
         gui: Callable[[], object],
         request_reprocess: Callable[[], None],
         on_edit: Optional[Callable[[], None]] = None,
+        profiles: Optional[Callable[[], tuple]] = None,
     ) -> None:
         self.state = state
         self.settings = settings
@@ -43,6 +44,8 @@ class RoiMaskEditor:
         self.request_reprocess = request_reprocess
         # #t-080: told when a mouse edit ends (a ROI drag, a mask paint): the autosave's « a setting changed »
         self.on_edit = on_edit
+        # #t-093: an operator's change of the zone leaves the masked squares where they are on the wall
+        self.masks = MasksOnWall(state, settings, processor, profiles)
 
         # ROI state (stored in full-frame source coordinates)
         self.roi_edit_mode = False
@@ -263,16 +266,18 @@ class RoiMaskEditor:
         right = max(left + 1, min(right, frame_w))
         bottom = max(top + 1, min(bottom, frame_h))
 
-        self._set_roi_rect(
-            left,
-            top,
-            right - left,
-            bottom - top,
-            frame_w=frame_w,
-            frame_h=frame_h,
-            sync_ui=True,
-            request_reprocess=False,
-        )
+        with self.masks.edit():
+            self._set_roi_rect(
+                left,
+                top,
+                right - left,
+                bottom - top,
+                frame_w=frame_w,
+                frame_h=frame_h,
+                sync_ui=True,
+                request_reprocess=False,
+            )
+        self._sync_mask_ui()
 
     def _update_roi_drag_from_mouse(self):
         if not self._roi_drag_active:
@@ -425,12 +430,9 @@ class RoiMaskEditor:
         """The source-frame rect the exclusion grid is normalized over.
 
         The mask lives in the motion model's input space: the ROI crop when
-        ROI is enabled, else the full frame (mirrors the pipeline's
-        ``_exclusion_norm_xy`` ROI-local normalization).
+        ROI is enabled, else the full frame (``MasksOnWall.rect``).
         """
-        if self.settings.roi_enabled:
-            return self.state.effective_roi(frame_w, frame_h)
-        return 0, 0, frame_w, frame_h
+        return self.masks.rect(frame_w, frame_h)
 
     def _mask_norm_point(self, frame_x: int, frame_y: int,
                          frame_w: int, frame_h: int) -> Optional[tuple]:
@@ -614,10 +616,12 @@ class RoiMaskEditor:
     def set_roi_norm(self, x: float, y: float, w: float, h: float):
         """API: ROI rect from normalized source-frame coords; enables ROI."""
         fw, fh = self.state.source_size
-        self.settings.roi_enabled = True
-        self._set_roi_rect(int(round(x * fw)), int(round(y * fh)),
-                           int(round(w * fw)), int(round(h * fh)),
-                           frame_w=fw, frame_h=fh)
+        with self.masks.edit():
+            self.settings.roi_enabled = True
+            self._set_roi_rect(int(round(x * fw)), int(round(y * fh)),
+                               int(round(w * fw)), int(round(h * fh)),
+                               frame_w=fw, frame_h=fh)
+        self._sync_mask_ui()
         print(f"[ROI] set remotely to x={x:.3f} y={y:.3f} w={w:.3f} h={h:.3f} (normalized)")
 
     def exclude_at(self, x: float, y: float, radius: int = 0, include: bool = False):
@@ -660,10 +664,12 @@ class RoiMaskEditor:
     # ROI GUI callbacks
     # ------------------------------------------------------------------
     def _cb_roi_toggle(self, enabled: bool):
-        self.settings.roi_enabled = bool(enabled)
-        if self.settings.roi_enabled and (self.settings.roi_w <= 0 or self.settings.roi_h <= 0):
-            frame_w, frame_h = self.state.source_size
-            self._set_roi_rect(0, 0, frame_w, frame_h, sync_ui=False, request_reprocess=False)
+        with self.masks.edit():
+            self.settings.roi_enabled = bool(enabled)
+            if self.settings.roi_enabled and (self.settings.roi_w <= 0 or self.settings.roi_h <= 0):
+                frame_w, frame_h = self.state.source_size
+                self._set_roi_rect(0, 0, frame_w, frame_h, sync_ui=False, request_reprocess=False)
+        self._sync_mask_ui()
         if not self.settings.roi_enabled:
             self.roi_edit_mode = False
         self._sync_roi_ui()
@@ -672,7 +678,9 @@ class RoiMaskEditor:
 
     def _cb_roi_edit_toggle(self, enabled: bool):
         if enabled and not self.settings.roi_enabled:
-            self.settings.roi_enabled = True
+            with self.masks.edit():
+                self.settings.roi_enabled = True
+            self._sync_mask_ui()
         if enabled and self.mask_edit_mode:
             self._cb_mask_edit_toggle()  # one paint mode at a time
         self.roi_edit_mode = bool(enabled) and self.settings.roi_enabled
@@ -714,5 +722,7 @@ class RoiMaskEditor:
 
     def _cb_roi_reset(self):
         frame_w, frame_h = self.state.source_size
-        self._set_roi_rect(0, 0, frame_w, frame_h)
+        with self.masks.edit():
+            self._set_roi_rect(0, 0, frame_w, frame_h)
+        self._sync_mask_ui()
         print("ROI reset to full frame")

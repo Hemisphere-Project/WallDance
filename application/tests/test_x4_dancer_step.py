@@ -297,9 +297,9 @@ def _band_of(px, boxes=True, n=40, scale=1.0):
 
 def test_the_band_thresholds():
     assert BAND_WARN_PX == 110.0 and BAND_NOTE_PX == 200.0
-    small = _band_of(104, scale=0.7228).state(where="1280", larger="yolo_shape 1920x1056 gives ~113 px")
+    small = _band_of(104, scale=0.7228).state(where="1280", larger="Image Size 1536 gives ~90 px")
     assert small.state == "warn" and small.net_px == pytest.approx(75.2, abs=0.3)
-    assert "too small for this input - use the larger one (yolo_shape 1920x1056" in small.text
+    assert "too small for this input - use the larger one (Image Size 1536" in small.text
     ok = _band_of(104, scale=1.0841).state(where="1920x1056")
     assert ok.state == "ok" and ok.net_px == pytest.approx(112.7, abs=0.3)
     big = _band_of(210).state()
@@ -318,9 +318,10 @@ def test_the_band_forgets_after_its_window():
     assert band.state(now=60.0).state == "skip"
 
 
-def test_larger_input_names_the_rectangle_from_the_square():
-    s = larger_input(965, 1771, 1280, None, 75.0)
-    assert s.startswith("yolo_shape 1920x1056") and "~112 px" in s
+def test_larger_input_names_a_larger_square_never_a_rectangle():
+    """#t-093: a rectangle is named by the zone's own proposal alone (« Use it »)."""
+    assert larger_input(965, 1771, 1280, None, 75.0) == "Image Size 1536 gives ~90 px"
+    assert larger_input(965, 1771, 1536, None, 90.0) == ""
     assert larger_input(965, 1771, 1280, (1920, 1056), 112.0) == ""      # already the largest
     assert larger_input(0, 0, 1280, None, 75.0) == ""
 
@@ -637,7 +638,7 @@ def test_the_band_tick_publishes_its_state_on_the_bus():
         A._dancer_band_tick(stub, now=i * 0.05)
     bands = [e for e in events if isinstance(e, api.DancerBand)]
     assert bands and bands[-1].state == "warn"
-    assert "too small for this input - use the larger one (yolo_shape 1920x1056" in bands[-1].text
+    assert "too small for this input - use the larger one (Image Size 1536 gives ~90 px)" in bands[-1].text
 
 
 # ------------------------------------------------------------------------------ review 26/11: the four findings

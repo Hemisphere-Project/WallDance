@@ -222,12 +222,13 @@ def check_tensorrt(*, trt_requested: bool, trt_active: bool,
 
 def check_input_shape(*, requested: Optional[Tuple[int, int]], running: Optional[Tuple[int, int]],
                       imgsz: int, fallback_reason: Optional[str] = None,
-                      roi_w: int = 0, roi_h: int = 0) -> CheckResult:
+                      roi_w: int = 0, roi_h: int = 0, offer: str = "") -> CheckResult:
     """P1: the network's input -- the square ``imgsz`` or the project's rectangle (height x width).
 
     A rectangle the project asks for but cannot run (no engine) is a warning: the square runs instead, with
-    the dancer smaller at the network.  The detail gives the letterbox padding share for the ROI."""
-    from core.input_shape import padding_share, pick_shape, shape_str
+    the dancer smaller at the network.  The detail gives the letterbox padding share for the ROI.  #t-093: on the
+    square, ``offer`` is the size « Use it » offers, worded (``core.fit_input.fitted_offer``); "": none is named."""
+    from core.input_shape import padding_share, shape_str
     pad = ""
     if roi_w > 0 and roi_h > 0:
         pad = f", {100 * padding_share(roi_w, roi_h, imgsz, running):.0f} % padding for the {roi_w}x{roi_h} ROI"
@@ -242,12 +243,7 @@ def check_input_shape(*, requested: Optional[Tuple[int, int]], running: Optional
                            + (f" ({why})" if why else "") + pad + " - nothing to do: the show runs on the square")
     if running:
         return CheckResult("net input", "ok", f"{shape_str(running)} (rectangle){pad}")
-    hint = ""
-    if roi_w > 0 and roi_h > 0:
-        better = pick_shape(roi_w, roi_h)
-        if better:
-            hint = f"; this ROI's shape suits yolo_shape {shape_str(better)}"
-    return CheckResult("net input", "ok", f"square {imgsz}{pad}{hint}")
+    return CheckResult("net input", "ok", f"square {imgsz}{pad}" + (f"; {offer}" if offer else ""))
 
 
 def probe_osc_udp(ip: str, port: int, timeout_s: float) -> Tuple[str, str]:
@@ -393,14 +389,13 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
     (Phase 2b: quality knee 83-110 px).  Below that: the ROI long side that would reach it at the current
     size, and the smallest image size that would (1920 is too slow on the show laptop).
 
-    P4 (Plan Cordée rev 2): ``shape`` is the rectangle the network runs (P1), None for the square; with the
-    ROI's size, a square that leaves the dancer small names the rectangle that would bring her up first.
+    P4 (Plan Cordée rev 2): ``shape`` is the rectangle the network runs (P1), None for the square.
 
     #t-070 F2b: ``fitted`` is the input fitted to the zone, worded (``core.fit_input.fitted_tip``): given, it is the
-    one input named (no built rectangle, no larger square) -- "" when it shows her no larger, and the row then names
-    the ROI alone.  None: no proposal (no zone), the rule above."""
+    one input named (no larger square) -- "" when it shows her no larger, and the row then names the ROI alone.
+    None: no proposal (no zone), the rule above; no rectangle is named then either (#t-093)."""
     import time as _time
-    from core.input_shape import letterbox_scale, pick_shape, shape_str
+    from core.input_shape import shape_str
     now = _time.time() if now is None else now
     if not measured or not lb_scale or now - measured[2] > max_age_s:
         return CheckResult("dancer size", "skip", not_measured or     # X4: the app names the dancer step
@@ -417,21 +412,14 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
                     + (f" ({roi_w}x{roi_h} now)" if roi_w > 0 and roi_h > 0 else ""))
         return CheckResult("dancer size", "warn", f"{detail}, below the ~{target_px:.0f} px YOLO needs: "
                            + "; ".join(tips))
-    tips = []
-    if not shape and roi_w > 0 and roi_h > 0:
-        rect = pick_shape(roi_w, roi_h)
-        if rect:
-            rect_net = h * letterbox_scale(roi_w, roi_h, imgsz, rect)
-            tips.append(f"the ROI's own shape: yolo_shape {shape_str(rect)} gives ~{rect_net:.0f} px")
     if shape:
-        if roi_w > 0 and roi_h > 0:
-            tips.append(f"narrow the ROI to the dancers' area ({roi_w}x{roi_h} now)")
         return CheckResult("dancer size", "warn", f"{detail}, below the ~{target_px:.0f} px YOLO needs: "
-                           + "; ".join(tips or ["narrow the ROI to the dancers' area"]))
+                           "narrow the ROI to the dancers' area"
+                           + (f" ({roi_w}x{roi_h} now)" if roi_w > 0 and roi_h > 0 else ""))
     roi_long = float(imgsz) / float(lb_scale)            # the letterbox fits the ROI's long side
     roi_ok = h * float(imgsz) / target_px
     bigger = [s for s in sizes if s > imgsz and net * s / float(imgsz) >= target_px]
-    tips.append(f"{'or ' if tips else ''}narrow the ROI to the dancers' area (long side {roi_long:.0f} -> <= {roi_ok:.0f} px)")
+    tips = [f"narrow the ROI to the dancers' area (long side {roi_long:.0f} -> <= {roi_ok:.0f} px)"]
     if bigger:
         tips.append(f"or Image Size {bigger[0]} (Advanced > Model)")
     elif imgsz < max(sizes):

@@ -397,6 +397,24 @@ def test_the_app_names_the_fitted_input_in_the_readiness_row(engines):
     assert _app(roi_enabled=False)._fit_readiness_tip((104.0, 200, now), 0.72) is None
 
 
+def test_the_net_input_row_names_the_size_use_it_offers_or_none(engines):
+    """#t-093, the evening of 8/12: the line under the zone said one size and the « net input » row another."""
+    import inspect
+    a = _app(dancer=104.0, imgsz=1280)
+    a._fit_input_tick(now=0.0)
+    line = _of(a, api.FittedInput)[-1]
+    assert line.use and "1920 x 1056" in line.text
+    assert a._fit_offer() == "1920 x 1056 fits your zone: 'Use it' under the zone (1 Rig)"
+    a.system_state = api.SystemState.RUN
+    assert a._fit_offer().endswith("(1 Rig) - a few s without tracking")
+    assert _app(roi_enabled=False)._fit_offer() == ""                          # no zone
+    assert _app(dancer=104.0, shape=(1920, 1056))._fit_offer() == ""           # it runs
+    engines.missing.add(L)
+    assert _app(dancer=104.0, imgsz=1280)._fit_offer() == ""                   # nothing to press
+    src = inspect.getsource(_app_cls()._build_readiness_report)
+    assert "offer=self._fit_offer()" in src
+
+
 def test_the_app_gives_the_swipe_the_fitted_inputs_and_the_dynamic_engine(engines, monkeypatch):
     a = _app(dancer=108.0)
     a.swipe = SimpleNamespace(models=(X, L))

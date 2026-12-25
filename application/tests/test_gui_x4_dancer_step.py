@@ -91,7 +91,7 @@ def test_the_band_shows_orange_when_too_small():
     _build({})
     try:
         WallDanceGUI.show_dancer_band(None, "warn", "dancer ~75 px at 1280: too small for this input - use the "
-                                                    "larger one (yolo_shape 1920x1056 gives ~112 px)")
+                                                    "larger one (Image Size 1536 gives ~90 px)")
         assert "too small for this input" in dpg.get_value("live_dancer_band")
         col = dpg.get_item_configuration("live_dancer_band")["color"]
         assert [round(c * 255) for c in col[:3]] == list(WARN_ORANGE[:3])

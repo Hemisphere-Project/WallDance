@@ -658,18 +658,18 @@ def _glare(rows: Sequence[Tuple[float, bool]]) -> Glare:
 
 
 # --- the band (#t-050 ②) ------------------------------------------------------------------------------------
-LARGER_SQUARES = (1280, 1536)       # the squares the show machines have engines for (beside RECT_PRESETS)
+LARGER_SQUARES = (1280, 1536)       # the squares the show machines have engines for (beside the rectangles)
 
 
 def larger_input(roi_w: int, roi_h: int, imgsz: int, shape=None, net_px: Optional[float] = None) -> str:
-    """The input that shows the dancers largest, when it beats the one running by 5 %: « yolo_shape 1920x1056
-    (~112 px) » / « Image Size 1536 (~92 px) »; "" when none does (or the ROI is unknown)."""
-    from core.input_shape import RECT_PRESETS, letterbox_scale, shape_str
+    """With no zone to fit an input to: the square that shows the dancers largest, when it beats the input running by
+    5 % (« Image Size 1536 gives ~90 px »); "" when none does (or the ROI is unknown).  A rectangle is only ever
+    named by the zone's own proposal, « Use it » (#t-093: one network size in every text)."""
+    from core.input_shape import letterbox_scale
     if roi_w <= 0 or roi_h <= 0:
         return ""
     cur = letterbox_scale(roi_w, roi_h, imgsz, shape)
-    opts = [(letterbox_scale(roi_w, roi_h, 0, r), f"yolo_shape {shape_str(r)}") for r in RECT_PRESETS]
-    opts += [(letterbox_scale(roi_w, roi_h, q), f"Image Size {q}") for q in LARGER_SQUARES]
+    opts = [(letterbox_scale(roi_w, roi_h, q), f"Image Size {q}") for q in LARGER_SQUARES]
     best = max(opts, key=lambda o: o[0])
     if cur <= 0 or best[0] < 1.05 * cur:
         return ""
