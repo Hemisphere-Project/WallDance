@@ -6,6 +6,7 @@ Supports full GPU pipeline for zero-copy processing (see gpu_pipeline.py).
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import threading
 import time
@@ -16,9 +17,15 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import cv2
 import numpy as np
-from ultralytics import YOLO
+try:
+    from ultralytics import YOLO          # a type hint here (annotations are lazy); the loads are core/model_manager.py's
+except ImportError:                      # A1: the CPU-only suite imports the pipeline without the GPU stack
+    YOLO = None
+
+from core.auto_height import in_size_band
 
 from core.config import (
+    IDENTITY_SLOTS_EXACT_N,
     CV2_NUM_THREADS,
     BG_SUBTRACT_ENABLED,
     BG_SUBTRACT_SENSITIVITY,
@@ -27,6 +34,8 @@ from core.config import (
     PERSON_HEIGHT_MAX_RATIO,
     PERSON_HEIGHT_MIN_RATIO,
     TRACKER_MAX_AGE,
+    TRACKER_REACH_BLOB_MAX_RATIO,
+    TRACKER_REACH_MIN_PX,
     YOLO_IOU_THRESHOLD,
     USE_GPU_PATH,
     SHADOW_QUALITY_MIN_KEYPOINTS,
@@ -43,9 +52,9 @@ from core.config import (
     IDENTITY_SLOTS_COAST_S, IDENTITY_SLOTS_STATIC_GUARD,
     IDENTITY_SLOTS_STATIC_RELEASE_S, IDENTITY_SLOTS_FILTER_INPUT, IDENTITY_SLOTS_SMART_HOLD,
     BELT_STATIC_EVERY_N, BELT_STATIC_ALPHA, BELT_STATIC_ON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, ROPE_SOURCE, HEIGHT_GUARD, HEIGHT_GUARD_MAX_SPREAD, HEIGHT_GUARD_MIN_SAMPLES,
     HEIGHT_GUARD_OUTSIDE, HEIGHT_GUARD_FOLLOW_S, HEIGHT_GUARD_FOLLOW_MIN_SECONDS, HEIGHT_GUARD_FOLLOW_RATIO,
-    HEIGHT_GUARD_FOLLOW_KPT_CONF,
+    HEIGHT_GUARD_FOLLOW_KPT_CONF, HEIGHT_PROPOSAL_BAND, HEIGHT_PROPOSAL_EXPIRE_S, HEIGHT_PROPOSAL_MUTE_S,
     IDENTITY_SLOTS_USE_IR_BELT,
     OSC_SEND_STATE,
     CAMERA_STALL_HOLD, CAMERA_STALL_PERIODS, CAMERA_STALL_MAX_S,
@@ -76,7 +85,9 @@ from core.output_smoother import OutputSmoother, SmootherInput
 from core.camera_stall import CameraStallClock, stall_states
 from core.identity_slots import (IdentitySlots, SlotParams, STATE_BELT, STATE_LIVE,
                                  candidate_from_track)
-from core.tracker import DancerTrack, DancerTracker
+from core.tracker import DancerTrack, DancerTracker, MarkerConfidence, MarkerTag, tag_marker
+from core.marker_offset import body_centroid
+from core.rope_fusion import SentPoint
 from core.swipe import FrameCollector, Observation, SwipeParams
 from core.swipe_runner import ExclusionCells
 from core.yolo_runner import PoseRunner
@@ -166,7 +177,11 @@ class ProcessingSettings:
     fg_enabled: bool = FOREGROUND_ENABLED       # use the clean plate when one is loaded
     fg_clip_aware: bool = FOREGROUND_CLIP_AWARE  # F1: the clip-aware comparison (False = the old rule)
     fg_plate_path: str = ""                     # absolute path of the plate (.npz), "" = none
+    marker_source: bool = MARKER_SOURCE         # #t-076: the costume's tape as detections (off = as before)
+    rope_source: bool = ROPE_SOURCE             # #t-092: the ropes as a co-detector of the OUTPUT (off = as before)
+    reach_floor_px: int = TRACKER_REACH_MIN_PX  # t-077: the tracker's reach floor, original px (0 = off; a project key)
     osc_send_state: bool = OSC_SEND_STATE
+    exact_n: bool = IDENTITY_SLOTS_EXACT_N       # #t-086: fewer points than Max dancers -> the missing ids ride on a seen dancer
     camera_stall_hold: bool = CAMERA_STALL_HOLD  # D34: camera stalls stop the hold clocks + OSC keep-alive
     use_gpu_path: bool = USE_GPU_PATH  # Enable GPU frame buffer
     bg_subtract_enabled: bool = BG_SUBTRACT_ENABLED  # Static BG subtraction
@@ -217,6 +232,15 @@ class ScaledTrack:
     # (track_id = slot id): live / belt / coasting, seconds in that state.
     slot_state: Optional[str] = None
     slot_age_s: Optional[float] = None
+
+
+def cold_blob_min_ratio(person_height_px: float, reach_floor_px: float) -> float:
+    """The smallest cold motion blob admitted, as a share of her measured height: 0.3, raised to 0.3 x the reach
+    floor below it (specks: config.TRACKER_REACH_MIN_PX), never above TRACKER_REACH_BLOB_MAX_RATIO of her height
+    (the filter judges each contour before the merge)."""
+    ph = max(1.0, float(person_height_px))
+    raised = 0.3 * max(1.0, float(reach_floor_px or 0) / ph)
+    return max(0.3, min(raised, TRACKER_REACH_BLOB_MAX_RATIO))
 
 
 class _LetterboxMotionProxy:
@@ -424,6 +448,10 @@ class _BeltHook:
         return self.batch([(slot_id, x, y, gate_px, None)]).get(slot_id)
 
 
+class _RopeSourceError(RuntimeError):
+    """#t-092: the rope source's thread stopped on an error (its own words)."""
+
+
 class FrameProcessor:
     """Encapsulates the main video processing steps."""
 
@@ -520,6 +548,34 @@ class FrameProcessor:
         self._belt_static = None
         self._belt_static_ok = True
         self._belt_frame = 0
+        # Marker source (#t-076, core/marker_detector.py, lazily built while settings.marker_source):
+        # the costume's retroreflective tape in the raw ROI gray -> zero-confidence detections tagged
+        # ``marker`` (tracker.MarkerConfidence).  Its static map takes the loaded plate (or the one a
+        # replay gives, ``set_marker_plate``).  The counters feed the readiness row ``markers``.
+        self._marker_detector = None
+        self._marker_plate = None            # CleanPlate given by a replay (the app's comes from the foreground)
+        self._marker_plate_seen = None       # identity of the plate the detector holds
+        self._marker_failed = False
+        self._marker_was_on = False          # the key on the previous frame: an off -> on edge starts afresh
+        self._marker_last_frame = None       # (frame number, monotonic s) of the last frame it read: a gap -> afresh
+        self._marker_offsets = None          # core/marker_offset.MarkerOffsets: tape -> body centre per cluster
+        self.marker_error = ""               # why it stopped (readiness row), "" while it runs
+        self.marker_seen_frames = 0          # frames with a marker detection since the key went on
+        self.marker_points_frames = 0        # frames with points out while the key is on
+        self.marker_last: List[tuple] = []   # this frame's marker detections: (x, y) original px
+        # Rope source (#t-092, lazily built while settings.rope_source): core/rope_source.RopeSource finds the
+        # ropes on its own thread in the full (transformed) frame, handed over non-blocking (``_rope_feed``);
+        # core/rope_fusion.RopeFusion moves the sent stream's doubled ids onto free rope ends and swaps back two
+        # ids that traded ropes (``_rope_fuse``, after ``_fill_to_n``).  OUTPUT ONLY: the tracker, the slots and
+        # the returned tracks never see it.  Key off: nothing built, nothing called.
+        self._rope_source = None
+        self._rope_fusion = None
+        self._rope_failed = False
+        self._rope_was_on = False            # the key on the previous frame: an off -> on edge starts afresh
+        self._rope_plate_seen = None         # identity of the plate the source holds
+        self._rope_perm: Dict[int, int] = {}  # the ids swapped back (app id -> sent id): the OSC states follow it
+        self.rope_error = ""                 # why it stopped (the status line), "" while it runs
+        self.rope_placed = 0                 # points sent on a rope end this frame
         # Clean-plate foreground (core/foreground.py): detector built from the plate file
         # (settings.fg_plate_path) or a live capture; this frame's FgFrame for the slots.
         self._fg_detector = None
@@ -532,7 +588,15 @@ class FrameProcessor:
         self._auto_height = None            # core.auto_height.AutoHeight when settings.auto_height
         self._height_guard = None           # core.auto_height.AutoHeight on raw detections (height guard)
         self.height_guard_event: Optional[Tuple[int, int]] = None   # (old, new) px, popped by the main loop
-        self._height_owned_px: Optional[int] = None   # the height the guard set last (it then follows)
+        # #t-082: the height the operator took from the guard's proposal last (the follow may then propose again)
+        self._height_owned_px: Optional[int] = None
+        # #t-080: the height someone else set before the guard's (app._autosave_flat holds it back); since #t-082
+        # the guard sets no height by itself, so nothing sets this any more: an accepted proposal is the operator's
+        self.height_before_guard_px: Optional[int] = None
+        # #t-082: what the guard would adopt, offered on screen (core.auto_height.HeightProposal), and the size
+        # bands « Ignore » muted: [(px, until hold-clock s)]
+        self.height_proposal = None
+        self._height_mutes: List[Tuple[int, float]] = []
         self._height_follow = None          # AutoHeight over HEIGHT_GUARD_FOLLOW_S while the guard owns it
         # The dancers' measured height (median px of the confident full skeletons over >= 2 s, samples,
         # wall time) and the original -> YOLO-input scale: the readiness "dancer size" row (D29)
@@ -667,6 +731,9 @@ class FrameProcessor:
             frame, self._gpu_pipeline._resolve_roi(original_w, original_h),
             timing, mono_raw=False)
 
+        # #t-092: the full frame to the rope finder's thread (non-blocking; key off: nothing)
+        self._rope_frame(frame, frame_number, timing)
+
         # 1. GPU Pipeline: Upload + Enhance + YOLO prep
         try:
             yolo_tensor, preview_frame, gpu_timing = self._gpu_pipeline.process(
@@ -723,6 +790,9 @@ class FrameProcessor:
         motion = self._start_motion_feed(
             raw_frame, self._gpu_pipeline._resolve_roi(original_w, original_h),
             timing, mono_raw=True)
+
+        # #t-092: the camera's CPU copy of the frame (transformed, full) to the rope finder's thread
+        self._rope_frame(raw_frame, frame_number, timing)
 
         # 1. GPU Pipeline: process_gpu_tensor (skip upload, already on GPU)
         try:
@@ -1247,6 +1317,325 @@ class FrameProcessor:
             dets, space, lb_motion, finalize,
             original_w, original_h, frame_number, timing)
 
+    # ------------------------------------------------------------------
+    # Marker source (#t-076)
+    # ------------------------------------------------------------------
+    def set_marker_plate(self, plate) -> None:
+        """The empty-wall plate (``core.foreground.CleanPlate``) for the marker source's static map, when
+        no foreground plate is loaded (a replay: the app's comes from the project's plates/latest.npz)."""
+        self._marker_plate = plate
+
+    def reset_marker_stats(self) -> None:
+        """The key turned on (the tick box, a project load): counters from zero, and a source a failure had
+        stopped is tried again (a fresh detector, built on the processing thread)."""
+        self.marker_seen_frames = 0
+        self.marker_points_frames = 0
+        self._marker_failed = False
+        self.marker_error = ""
+
+    @property
+    def marker_failed(self) -> bool:
+        return bool(self._marker_failed)
+
+    def _marker_gap(self, frame_number) -> bool:
+        """A gap since the last frame the source read (STANDBY, a stall, a seek): > 20 frame numbers (1 s at 20
+        fps), a number going back, or > 1 s on the clock when there is no number.  The same number again (a
+        paused playback) is no gap."""
+        now = time.monotonic()
+        last, self._marker_last_frame = self._marker_last_frame, (frame_number, now)
+        if last is None:
+            return False
+        lf, lt = last
+        if frame_number is not None and lf is not None:
+            return not (0 <= int(frame_number) - int(lf) <= 20)
+        return now - lt > 1.0
+
+    def _marker_detections(self, detections, space: _TrackerSpace, original_w: int, original_h: int,
+                           timing: Dict[str, float], frame_number=None) -> list:
+        """This frame's marker detections in tracker space: (keypoints (17, 2) all at the centroid,
+        ``MarkerConfidence`` zeros + the tape's cluster id and matched frames, body-sized bbox [x, y, w, h])
+        per proven tape cluster (core/marker_detector.py) of the raw ROI gray.  A cluster inside a YOLO box
+        (grown by a quarter) is that dancer's: YOLO feeds the track, its detection's confidence tagged
+        with the tape (``tracker.tag_marker``, values unchanged; ``detections`` is tagged in place), no
+        marker detection.  Any failure turns the source off for the session, logged: the show goes on as
+        without it."""
+        self.marker_last = []
+        gray = self._belt_gray
+        if gray is None or self._marker_failed:
+            return []
+        t0 = time.perf_counter()
+        try:
+            from core.marker_detector import MarkerDetector
+            det = self._marker_detector
+            from core.marker_offset import MarkerOffsets
+            if self._marker_offsets is None:
+                self._marker_offsets = MarkerOffsets()
+            if det is None:
+                det = self._marker_detector = MarkerDetector()
+                self._marker_plate_seen = None
+                self._marker_offsets.reset()
+                print("[Markers] marker source on")
+            elif not self._marker_was_on:
+                # the tick box turned it back on (live, RUN included): the tapes it tracked before are
+                # stale -- start afresh (here, on the processing thread, never from the GUI's)
+                det.reset()
+                self._marker_offsets.reset()
+                print("[Markers] marker source on")
+            elif self._marker_gap(frame_number):
+                # frames went by unread (STANDBY, a stall): the tapes it tracked are stale, the lights it
+                # learned are not
+                det.reset_tracks()
+                self._marker_offsets.reset()
+            self._marker_offsets.step()
+            if not self._marker_was_on:
+                self._marker_last_frame = (frame_number, time.monotonic())
+            self._marker_was_on = True
+            fgd = self._fg_detector if self._fg_detector is not None else self._ensure_plate()
+            plate = getattr(fgd, "plate", None) if fgd is not None else self._marker_plate
+            if plate is not self._marker_plate_seen:
+                self._marker_plate_seen = plate
+                det.set_plate(None if plate is None else plate.plate,
+                              int(getattr(plate, "ds", 4) or 4) if plate is not None else 4,
+                              tuple(plate.frame_size) if plate is not None else None)
+            ox, oy = self._belt_gray_offset
+            clusters = det.update(gray, (ox, oy), (original_w, original_h))
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._marker_failed = True
+            self._marker_detector = None          # untick + tick builds a fresh one
+            self.marker_error = f"{type(exc).__name__}: {exc}"
+            print(f"[Markers] marker source failed, off until the tick box is ticked again ({self.marker_error})")
+            return []
+        s, px, py = float(space.scale), float(space.pad_x), float(space.pad_y)
+        off_x = 0.0 if space.roi_local else float(space.roi_x)
+        off_y = 0.0 if space.roi_local else float(space.roi_y)
+        boxes = []
+        for _k, _c, b in detections:
+            bx, by, bw, bh = (float(v) for v in b[:4])
+            boxes.append((bx - 0.125 * bw, by - 0.125 * bh, bx + 1.125 * bw, by + 1.125 * bh))
+        out = []
+        p = det.p
+        reach = 1.5 * float(p.inherit_px) * s      # the tracker takes the same tape this far (a turn: <= inherit_px)
+        for c in clusters:
+            if not c.proven:
+                continue
+            cx = (c.x - space.roi_x) * s + px + off_x
+            cy = (c.y - space.roi_y) * s + py + off_y
+            inside = [i for i, (x0, y0, x1, y1) in enumerate(boxes) if x0 <= cx <= x1 and y0 <= cy <= y1]
+            if inside:
+                # YOLO feeds this dancer; its detection carries the tape's tag (the nearest box centre)
+                if isinstance(detections, list):
+                    i = min(inside, key=lambda j: (boxes[j][0] + boxes[j][2] - 2 * cx) ** 2
+                            + (boxes[j][1] + boxes[j][3] - 2 * cy) ** 2)
+                    k, cf, b = detections[i]
+                    if not isinstance(cf, MarkerTag) or cf.seen < c.seen:
+                        detections[i] = (k, tag_marker(cf, c.track, c.seen, reach), b)
+                    # learn where YOLO puts this tape's dancer (her keypoint centroid vs the tape)
+                    self._marker_offsets.learn(c.track, (cx, cy), body_centroid(k, cf, b), float(b[3]))
+                continue
+            _bx, _by, bw, bh = c.box(p.box_w, p.box_h)
+            w, h = bw * s, bh * s
+            # YOLO missed her: put the detection where YOLO would have (tape + learned offset), so a
+            # YOLO <-> marker switch is no step in the point TD gets (rehearsal 8/12: 13-29 px steps)
+            cx, cy = self._marker_offsets.apply(c.track, (cx, cy))
+            out.append((np.full((17, 2), (cx, cy), dtype=np.float64),
+                        MarkerConfidence(17, seen=c.seen, cluster=c.track, reach=reach),
+                        np.array([cx - w / 2.0, cy - h / 2.0, w, h], dtype=np.float64)))
+            self.marker_last.append((float(c.x), float(c.y)))
+        if any(c.proven for c in clusters):
+            self.marker_seen_frames += 1       # readiness: the tape was seen (inside a YOLO box too)
+        timing["marker_ms"] = (time.perf_counter() - t0) * 1000
+        timing["marker_n"] = len(out)
+        return out
+
+    # ------------------------------------------------------------------
+    # Rope source (#t-092): the ropes as a co-detector of the output
+    # ------------------------------------------------------------------
+    def reset_rope_stats(self) -> None:
+        """The key turned on (the tick box, a project load): a source a failure had stopped is tried again (a fresh
+        one, built on the processing thread)."""
+        self._rope_failed = False
+        self.rope_error = ""
+
+    @property
+    def rope_failed(self) -> bool:
+        return bool(getattr(self, "_rope_failed", False))
+
+    @property
+    def rope_status(self) -> str:
+        """The operator's words for the rope source: « off », « starting », the source's own status (« learning
+        40 % », « 2 ropes »), « failed: ... », and what the ropes do to the output now."""
+        if not getattr(self.settings, "rope_source", False):
+            return "off"
+        if self.rope_failed:
+            return f"failed: {self.rope_error} - untick and tick Ropes to retry"
+        src = self._rope_source
+        if src is None:
+            return "starting"
+        try:
+            st = src.latest()
+        except Exception:  # noqa: BLE001 - a status line never stops the loop
+            st = None
+        text = (str(st.status) if st is not None and st.status else "starting")
+        if not getattr(self.settings, "identity_slots_enabled", False):
+            return text + " - idle: needs Stable IDs"
+        extra = []
+        if self.rope_placed:
+            extra.append(f"{self.rope_placed} point{'s' if self.rope_placed > 1 else ''} on a rope")
+        if self._rope_perm and any(k != v for k, v in self._rope_perm.items()):
+            extra.append("ids swapped back")
+        return text + ("" if not extra else " - " + ", ".join(extra))
+
+    def sent_slot_states(self, states):
+        """#t-092: the slot states under the ids OSC sends -- the ids the ropes swapped back -- by id (the OSC
+        /dancer/state and the operator's « ids » line).  Key off or nothing swapped: ``states`` as given."""
+        perm = getattr(self, "_rope_perm", None) if getattr(self.settings, "rope_source", False) else None
+        if not perm:
+            return states
+        return sorted(((perm.get(sid, sid), st, age) for sid, st, age in states), key=lambda s: s[0])
+
+    def close_rope_source(self) -> None:
+        """The app closing (or a replay's end): the rope finder's thread stops."""
+        src, self._rope_source = getattr(self, "_rope_source", None), None
+        if src is not None:
+            try:
+                src.close()
+            except Exception as exc:  # noqa: BLE001 - closing never raises
+                print(f"[Ropes] close failed: {type(exc).__name__}: {exc}")
+
+    def forget_rope_anchors(self) -> None:
+        """The picture turned or mirrored (Mirror/Rotate): the ropes' anchors are learned again, the fusion starts
+        afresh.  (A new frame size does it by itself.)"""
+        src = getattr(self, "_rope_source", None)
+        if src is not None:
+            try:
+                src.forget_anchors()
+            except Exception as exc:  # noqa: BLE001
+                self._rope_fail(exc)
+        if getattr(self, "_rope_fusion", None) is not None:
+            self._rope_fusion = None
+            self._rope_perm = {}
+
+    def _rope_fail(self, exc: BaseException) -> None:
+        """Any failure turns the rope source off until the tick box is ticked again, logged: the show goes on
+        exactly as without it (no placement, no id swapped back)."""
+        self._rope_failed = True
+        self.rope_error = str(exc) if isinstance(exc, _RopeSourceError) else f"{type(exc).__name__}: {exc}"
+        self._rope_perm = {}
+        self._rope_fusion = None
+        self.rope_placed = 0
+        src, self._rope_source = self._rope_source, None
+        if src is not None:   # off the frame thread: a stuck finder thread must not hold the show
+            threading.Thread(target=src.close, name="rope-close", daemon=True).start()
+        print(f"[Ropes] rope source failed, off until the tick box is ticked again ({self.rope_error})")
+
+    def _rope_frame(self, frame, frame_number, timing: Dict[str, float]) -> None:
+        """Both GPU paths, before the network: key on -> ``_rope_feed``; key off -> nothing submitted, the next
+        tick starts afresh."""
+        if self.settings.rope_source:
+            self._rope_feed(frame, frame_number, timing)
+        else:
+            self._rope_was_on = False
+
+    def _rope_feed(self, frame, frame_number, timing: Dict[str, float]) -> None:
+        """#t-092: this frame (full, transformed: the space ``out_tracks`` and OSC live in) to the rope source,
+        non-blocking (its thread samples ~10 Hz).  Built lazily; the tick box turned back on: ``reset()``; the
+        plate the markers get (the loaded one, else a replay's) handed over, again when it changes."""
+        if frame is None or self._rope_failed:
+            return
+        t0 = time.perf_counter()
+        try:
+            src = self._rope_source
+            if src is None:
+                from core.rope_source import RopeSource
+                # its clock = the output's: the wall live, the frame clock in a replay (a replay faster or slower
+                # than real time samples the ropes as live would, and the fusion ages a state on that clock)
+                src = self._rope_source = RopeSource(clock=lambda: self._output_clock())
+                self._rope_plate_seen = None
+                self._rope_fusion = None
+                self._rope_perm = {}
+                print("[Ropes] rope source on")
+            elif not self._rope_was_on:
+                src.reset()                   # ticked again: the ropes of before are stale, start afresh
+                self._rope_fusion = None
+                self._rope_perm = {}
+                print("[Ropes] rope source on")
+            self._rope_was_on = True
+            err = src.error
+            if err:                           # its thread died (it says why)
+                raise _RopeSourceError(str(err))
+            fgd = self._fg_detector if self._fg_detector is not None else self._ensure_plate()
+            plate = getattr(fgd, "plate", None) if fgd is not None else self._marker_plate
+            if plate is not self._rope_plate_seen:
+                self._rope_plate_seen = plate
+                src.set_plate(None if plate is None else plate.plate,
+                              int(getattr(plate, "ds", 4) or 4) if plate is not None else 4,
+                              tuple(plate.frame_size) if plate is not None else None)
+            src.submit(frame, frame_number)
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._rope_fail(exc)
+        timing["ropes"] = timing.get("ropes", 0.0) + (time.perf_counter() - t0) * 1000
+
+    def _rope_fuse(self, out_tracks, frame_number, timing: Dict[str, float], slots_on: bool):
+        """#t-092: the sent stream with the ropes' help (core/rope_fusion.py): a doubled id (an « Exactly N »
+        copy, ``_filled_ids``, or a second track on one body) moved onto a free, moving, loaded rope end -- every
+        position field of it translated rigidly (box, skeleton, centroids), its velocity the rope end's -- and the
+        ids swapped back where two traded ropes.  New ScaledTracks: ``out_tracks``' own (shared with the copies
+        and with the returned tracks when the slots are off) are never written.  No source yet, the slots off, a
+        stale rope state: the stream as it came."""
+        self.rope_placed = 0
+        src = self._rope_source
+        if src is None or self._rope_failed or not self._rope_was_on or not slots_on:
+            self._rope_perm = {}
+            return out_tracks
+        t0 = time.perf_counter()
+        try:
+            fus = self._rope_fusion
+            if fus is None:
+                from core.rope_fusion import RopeFusion
+                fus = self._rope_fusion = RopeFusion()
+            fus.n_max = int(self.settings.max_dancers)
+            filled = set(getattr(self, "_filled_ids", ()))
+            pts = []
+            for t in out_tracks:
+                x, y = self.sent_xy(t)
+                pts.append(SentPoint(int(t.track_id), x, y, float(t.bbox[3]), int(t.track_id) in filled))
+            res = fus.update(pts, src.latest(), frame_number, self._output_clock())
+            self._rope_perm = dict(fus.perm)
+            if res.changes(pts):
+                out = []
+                for i, t in enumerate(out_tracks):
+                    if i in res.moved:
+                        out.append(self._rope_moved(t, res.ids[i], *res.moved[i]))
+                    elif res.ids[i] != int(t.track_id):
+                        out.append(dataclasses.replace(t, track_id=res.ids[i]))
+                    else:
+                        out.append(t)
+                out_tracks = out
+                self.rope_placed = len(res.moved)
+        except Exception as exc:  # noqa: BLE001 - never stop the show
+            self._rope_fail(exc)
+        timing["ropes"] = timing.get("ropes", 0.0) + (time.perf_counter() - t0) * 1000
+        return out_tracks
+
+    @classmethod
+    def _rope_moved(cls, t, oid: int, x: float, y: float, vx: float, vy: float) -> ScaledTrack:
+        """``t`` sent at (x, y): its sent point (``sent_xy``: the smoothed centroid, else the box centre) lands
+        there; the box, the skeleton and the raw centroid move with it (rigidly); its velocity is the rope end's."""
+        sx, sy = cls.sent_xy(t)
+        d = np.array([x - sx, y - sy], dtype=np.float64)
+        b = np.array(t.bbox, dtype=np.float64)
+        b[0] += d[0]
+        b[1] += d[1]
+        return dataclasses.replace(
+            t, track_id=int(oid), bbox=b,
+            keypoints=np.asarray(t.keypoints, dtype=np.float64) + d,
+            smoothed_centroid=(None if t.smoothed_centroid is None
+                               else np.asarray(t.smoothed_centroid, dtype=np.float64)[:2] + d),
+            centroid_raw=(None if t.centroid_raw is None
+                          else np.asarray(t.centroid_raw, dtype=np.float64)[:2] + d),
+            velocity=np.array([vx, vy], dtype=np.float64),
+            history=[])
+
     def _sync_gpu_settings(self):
         """Sync ProcessingSettings to GpuPipelineSettings."""
         if self._gpu_pipeline is None:
@@ -1356,15 +1745,27 @@ class FrameProcessor:
             detections, self.crossval_motion_detector, space.mask_params,
             space.person_height, timing)
 
+        # Marker source (#t-076): the costume's tape, one zero-confidence detection per body cluster,
+        # appended after the YOLO detections (past the crossval / exclusion / duplicate filters, which
+        # judge YOLO boxes).  Key off: nothing is called, the list is untouched.
+        if self.settings.marker_source:
+            detections = detections + self._marker_detections(detections, space, original_w, original_h,
+                                                               timing, frame_number)
+        else:
+            self._marker_was_on = False
+
         # Cold-detection blobs (P3 Stage 3b — always on, gated): promote moving
         # blobs YOLO missed to synthetic detections; gated in ROI-local space,
         # then mapped into tracker space.
         eager_blobs = None
+        reach_floor = self._reach_floor_px()
         if self.bridge_motion_detector is not None:
+            ph = max(1, self.settings.person_height_px)
             eager_blobs = self.bridge_motion_detector.detect(
-                self.settings.person_height_px,
+                ph,
                 aspect_range=MOTION_FIRST_ASPECT_RANGE,
                 include_shadows=MOTION_FIRST_INCLUDE_SHADOWS,
+                min_height_ratio=cold_blob_min_ratio(ph, reach_floor),   # specks: the floor, capped (config)
             )
             eager_blobs = self._gate_cold_blobs(eager_blobs)
             eager_blobs = space.blobs_to_tracker(eager_blobs)
@@ -1373,7 +1774,8 @@ class FrameProcessor:
         t0 = time.perf_counter()
         self.tracker.set_frame_dimensions(space.frame_width,
                                           pad_x=int(space.pad_x))
-        self.tracker.set_person_height(space.person_height)
+        self.tracker.set_person_height(space.person_height,
+                                       min_reach=int(reach_floor * space.scale))
 
         t_trk = time.perf_counter()
         tracked = self.tracker.update(
@@ -1440,9 +1842,53 @@ class FrameProcessor:
                       if slots_on else scaled_tracks)
         if slots_on and self.last_fg is not None:
             timing["fg"] = self._last_fg_ms
+        out_tracks = self._fill_to_n(out_tracks) if slots_on else out_tracks
+        # #t-092: the ropes place the doubled ids (OUTPUT ONLY; key off: not called, the stream untouched)
+        if self.settings.rope_source:
+            out_tracks = self._rope_fuse(out_tracks, frame_number, timing, slots_on)
 
         self._emit(out_tracks, original_w, original_h, L, osc_on, lagged_active, slots_on)
+        if self.settings.marker_source and out_tracks:
+            self.marker_points_frames += 1     # readiness: points went out while the key is on
         return scaled_tracks
+
+    def _fill_to_n(self, out_tracks):
+        """#t-086 (Thomas, 11/12): « Max dancers » is the number of dancers on the wall.  Fewer points
+        than N while at least one dancer is seen (8/12 take 6: the detector saw one of two for tens of
+        seconds; two dancers merged): each missing id 1..N is sent on a seen dancer -- the one nearest
+        where that id was last sent, else the first -- so TouchDesigner always gets N points.  It may
+        jump (his call).  Output only: the slots never see the copies, so a dancer who enters (a clear
+        detection) takes the free id back by herself.  Nobody seen: nothing sent, as before."""
+        self._filled_ids = ()
+        last = getattr(self, "_fill_last", None)
+        if last is None:
+            last = self._fill_last = {}
+        n = int(self.settings.max_dancers)
+        for t in out_tracks:
+            last[int(t.track_id)] = self._fill_pos(t)
+        if not getattr(self.settings, "exact_n", False) or not out_tracks or len(out_tracks) >= n:
+            return out_tracks
+        have = {int(t.track_id) for t in out_tracks}
+        out = list(out_tracks)
+        filled = []
+        for sid in range(1, n + 1):
+            if sid in have:
+                continue
+            where = last.get(sid)
+            src = (min(out_tracks, key=lambda t: float(np.hypot(*(self._fill_pos(t) - where))))
+                   if where is not None else out_tracks[0])
+            out.append(dataclasses.replace(src, track_id=sid))
+            filled.append(sid)
+        self._filled_ids = tuple(filled)
+        return out
+
+    @staticmethod
+    def _fill_pos(t) -> np.ndarray:
+        c = t.smoothed_centroid
+        if c is None:
+            b = np.asarray(t.bbox, dtype=float)
+            c = (b[:2] + b[2:4]) / 2.0
+        return np.asarray(c, dtype=float)[:2]
 
     def _emit(self, out_tracks, original_w: int, original_h: int, L: int, osc_on: bool,
               lagged_active: bool, slots_on: bool) -> None:
@@ -1461,9 +1907,14 @@ class FrameProcessor:
                 sent = lagged_tracks
         states = None
         if osc_on and slots_on and self.settings.osc_send_state and self._slots is not None:
-            # Opt-in /walldance/dancer/state (OSC_CONTRACT §D): every slot,
+            # /walldance/dancer/state (OSC_CONTRACT §D.2): every slot,
             # lost ones included, causal (not lagged at L>1).
             states = self.slot_states()
+            filled = set(getattr(self, "_filled_ids", ()))
+            if filled:                     # #t-086: a missing id sent on a seen dancer
+                states = [(sid, "follow" if sid in filled else st, age) for sid, st, age in states]
+            if self.settings.rope_source and self._rope_perm:   # #t-092: ids swapped back, their states with them
+                states = self.sent_slot_states(states)
             self.osc.send_states(states)
         if sent is not None:
             # what a camera stall's keep-alive re-sends (D34), stamped with the live frame
@@ -1597,6 +2048,16 @@ class FrameProcessor:
         self._belt_static = None          # a new scene / take: relearn the glints
         if self._belt_detector is not None:
             self._belt_detector.static = None
+        det = getattr(self, "_marker_detector", None)   # #t-076: the tape's cluster tracks + online static map
+        if det is not None:                             # (getattr: a processor built without __init__, as tests do)
+            det.reset()
+        fus = getattr(self, "_rope_fusion", None)       # #t-092: who was on which rope, the ids swapped back
+        if fus is not None:
+            fus.reset()
+            self._rope_perm = {}
+        src = getattr(self, "_rope_source", None)       # ... and the ropes it followed (its anchors stay)
+        if src is not None:
+            src.reset()
 
     def slot_states(self) -> List[tuple]:
         """[(slot id, state, age_s)] for every slot (lost included)."""
@@ -1867,11 +2328,12 @@ class FrameProcessor:
         detections (original px, before the size gate), over the last 10 s.  When the size gate around
         ``person_height_px`` rejects >= HEIGHT_GUARD_OUTSIDE of them and they agree on a height (spread
         <= HEIGHT_GUARD_MAX_SPREAD), the configured height is wrong for the people actually seen: their
-        median is adopted (used from the next frame).  A minority outside the gate (somebody near the
-        camera) is what the gate is for; a spread-out population (people walking toward the lens) has
-        no single height to adopt.  Once the guard has set the height it follows the dancers over a
-        longer window (HEIGHT_GUARD_FOLLOW_*): the first population it saw may be a walk-in close to
-        the camera, not the wall."""
+        median is PROPOSED to the operator (#t-082: never applied by the guard itself -- 8/12 it adopted a
+        736 px set-up walk-in over the 63-81 px facade dancers).  A minority outside the gate (somebody near
+        the camera) is what the gate is for; a spread-out population (people walking toward the lens) has
+        no single height to propose.  Once the operator took a proposal the guard follows the dancers over
+        a longer window (HEIGHT_GUARD_FOLLOW_*) and proposes again when they leave that height: the first
+        population it saw may be a walk-in close to the camera, not the wall."""
         if self._height_guard is None:
             from core.auto_height import AutoHeight
             self._height_guard = AutoHeight(min_samples=HEIGHT_GUARD_MIN_SAMPLES)
@@ -1890,7 +2352,17 @@ class FrameProcessor:
         if self._height_owned_px is not None and int(ph) != self._height_owned_px:
             self._height_owned_px = None              # set by someone else (config, slider): theirs now
         if not self.settings.height_guard or self.settings.auto_height:
+            if self.height_proposal is not None:
+                self._end_height_proposal("withdrawn")
             return
+        p = self.height_proposal
+        if p is not None:                             # #t-082: its evidence -- a full skeleton of its size
+            for d in dets:
+                h = self._height_follow._sample(d)
+                if h is not None and in_size_band(h, p.value, HEIGHT_PROPOSAL_BAND):
+                    p.seen_t = t
+                    break
+            self.tick_height_proposal(t)
         lo = ph * float(self.settings.person_height_min_ratio)
         hi = ph * float(self.settings.person_height_max_ratio)
         hw, seconds = self._height_follow.per_second()     # each second with a skeleton weighs 1
@@ -1901,14 +2373,14 @@ class FrameProcessor:
             if spread <= HEIGHT_GUARD_MAX_SPREAD:
                 if self._height_owned_px is not None:
                     if not ph / HEIGHT_GUARD_FOLLOW_RATIO <= med <= ph * HEIGHT_GUARD_FOLLOW_RATIO:
-                        self._adopt_person_height(
+                        self._propose_person_height(
                             ph, med, f"the dancers measure {med:.0f} px over {seconds} s of confident full "
                                      f"skeletons in the last {HEIGHT_GUARD_FOLLOW_S:.0f} s")
                         return
                 else:
                     outside = sum(w for h, w in hw if not lo <= h <= hi) / float(seconds)
                     if outside >= HEIGHT_GUARD_OUTSIDE:
-                        self._adopt_person_height(
+                        self._propose_person_height(
                             ph, med, f"{outside:.0%} of {seconds} s of confident full skeletons (median "
                                      f"{med:.0f} px) fall outside the size gate {lo:.0f}-{hi:.0f} px")
                         return
@@ -1919,16 +2391,78 @@ class FrameProcessor:
         med = hs[len(hs) // 2]
         spread = (hs[(3 * len(hs)) // 4] - hs[len(hs) // 4]) / max(med, 1.0)
         if outside >= HEIGHT_GUARD_OUTSIDE and spread <= HEIGHT_GUARD_MAX_SPREAD:
-            self._adopt_person_height(
+            self._propose_person_height(
                 ph, med, f"{outside:.0%} of the confident full skeletons ({len(hs)}, median {med:.0f} px) "
                          f"fall outside the size gate {lo:.0f}-{hi:.0f} px")
 
-    def _adopt_person_height(self, old: float, med: float, why: str) -> None:
+    # ------------------------------------------------------------------ #t-082: the guard proposes, never applies
+    def _propose_person_height(self, old: float, med: float, why: str) -> None:
+        """What the guard used to adopt, offered instead (``height_proposal``): the same size keeps one proposal
+        alive (its value follows the median), a size « Ignore » muted raises nothing, another size replaces it.
+        ``person_height_px`` is not touched."""
         new = max(1, int(round(med)))
-        print(f"[HeightGuard] person height {old:.0f} -> {new} px: {why}")
-        self.height_guard_event = (int(old), new)
+        t = self._hold_now()
+        p = self.height_proposal
+        if p is not None and in_size_band(new, p.value, HEIGHT_PROPOSAL_BAND):
+            p.value, p.why = new, why                 # its evidence (seen_t) is the frames', not the windows'
+            return
+        self._height_mutes = [(px, until) for px, until in self._height_mutes if until > t]
+        if any(in_size_band(new, px, HEIGHT_PROPOSAL_BAND) for px, _until in self._height_mutes):
+            return
+        # fresh evidence only: the follow's 60 s window outlives an expired proposal of the same size
+        seen = [ts for ts, h in getattr(self._height_follow, "_samples", ()) if in_size_band(h, new, HEIGHT_PROPOSAL_BAND)]
+        if not seen or t - max(seen) > HEIGHT_PROPOSAL_EXPIRE_S:
+            return
+        if p is not None:
+            self._end_height_proposal("replaced")
+        from core.auto_height import HeightProposal
+        self.height_proposal = HeightProposal(old=int(old), value=new, why=why, since=t, seen_t=max(seen))
+        print(f"[HeightGuard] proposes person height {old:.0f} -> {new} px (not applied, the operator's call): {why}")
+
+    def _end_height_proposal(self, outcome: str):
+        p = self.height_proposal
+        if p is None:
+            return None
+        p.outcome = outcome
+        self.height_proposal = None
+        print(f"[HeightGuard] proposal {p.value} px {outcome}; person height {self.settings.person_height_px} px")
+        return p
+
+    def tick_height_proposal(self, t: Optional[float] = None):
+        """The proposal goes by itself (returned, ``outcome`` set) once no full skeleton of its size was seen for
+        HEIGHT_PROPOSAL_EXPIRE_S, or when the height it was measured against was changed another way.  Called by
+        the guard on every frame and by the main loop once a second (STANDBY runs no detector)."""
+        p = self.height_proposal
+        if p is None:
+            return None
+        if int(self.settings.person_height_px) != int(p.old):
+            return self._end_height_proposal("withdrawn")
+        t = self._hold_now() if t is None else t
+        if t - p.seen_t > HEIGHT_PROPOSAL_EXPIRE_S:
+            return self._end_height_proposal("expired")
+        return None
+
+    def ignore_height_proposal(self):
+        """« Ignore »: the proposal goes and its size band stays quiet for HEIGHT_PROPOSAL_MUTE_S."""
+        p = self._end_height_proposal("ignored")
+        if p is not None:
+            self._height_mutes.append((int(p.value), self._hold_now() + HEIGHT_PROPOSAL_MUTE_S))
+        return p
+
+    def use_height_proposal(self, px: int):
+        """« Use N px »: the operator takes the proposal on screen (``px``: the value its button showed; None when
+        no proposal of that size stands -- it went a moment before the press).  His change: the autosave keeps it;
+        the guard follows it from now on (its follow proposes again if the dancers leave that height)."""
+        p = self.height_proposal
+        if p is None or not in_size_band(int(px), p.value, HEIGHT_PROPOSAL_BAND):
+            return None
+        p = self._end_height_proposal("used")
+        new = max(1, int(px))
+        p.value = new
+        self.height_before_guard_px = None
         self.settings.person_height_px = new
         self._height_owned_px = new
+        return p
 
     def _fg_protect(self, cands, t: float):
         """Boxes (original px) the plate update must not absorb: slots measured live or by a
@@ -2209,7 +2743,8 @@ class FrameProcessor:
         if self._plate_capture is not None:
             self._feed_plate_capture(raw_frame)
         if raw_frame is None or (self.bridge_motion_detector is None
-                                 and self.crossval_motion_detector is None):
+                                 and self.crossval_motion_detector is None
+                                 and not self.settings.marker_source):   # #t-076: the tape reads this gray
             return None
         t_mog_start = time.perf_counter()
         motion_frame = raw_frame
@@ -2480,6 +3015,10 @@ class FrameProcessor:
     def set_exclusion(self, grid, cells, manual_add=(), manual_remove=()) -> None:
         self._exclusion.set_cells(grid, cells, manual_add, manual_remove)
 
+    def move_exclusion(self, cells, manual_add=(), manual_remove=()) -> None:
+        """The mask carried to a redrawn zone (#t-093; runtime/roi_state.MasksOnWall)."""
+        self._exclusion.move_cells(cells, manual_add, manual_remove)
+
     def get_exclusion(self) -> tuple:
         """(grid, effective cells) — the mask as applied."""
         return self._exclusion.get_cells()
@@ -2520,6 +3059,13 @@ class FrameProcessor:
         self._crossval_motion_memory.clear()
         self._crossval_no_track_frames = 0
         self._crossval_motion_cells.clear()
+
+    def _reach_floor_px(self) -> int:
+        """The tracker's reach floor for this project (original px; 0 = off): the project key ``reach_floor_px``."""
+        try:
+            return max(0, int(getattr(self.settings, "reach_floor_px", TRACKER_REACH_MIN_PX) or 0))
+        except (TypeError, ValueError):
+            return TRACKER_REACH_MIN_PX
 
     def _get_letterbox_motion_detector(self):
         """Return a proxy that scales blob coords to letterboxed space, or None."""

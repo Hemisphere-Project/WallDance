@@ -70,6 +70,12 @@ def test_cache_key_sensitive_to_rebuild_params():
     # window change -> different cache
     k4 = detect_cache.cache_key(base, "v.avi", 50, 100, "m", 1280)
     assert detect_cache._key_hash(k1) != detect_cache._key_hash(k4)
+    # « Use it » (a rectangular input) -> different cache; an unset shape keeps the square hash
+    k5 = detect_cache.cache_key({**base, "yolo_shape": "1920x672"}, "v.avi", 0, 100, "m", 1280)
+    k6 = detect_cache.cache_key({**base, "yolo_shape": "1920x1056"}, "v.avi", 0, 100, "m", 1280)
+    k7 = detect_cache.cache_key({**base, "yolo_shape": ""}, "v.avi", 0, 100, "m", 1280)
+    assert len({detect_cache._key_hash(k) for k in (k1, k5, k6)}) == 3
+    assert detect_cache._key_hash(k7) == detect_cache._key_hash(k1)
 
 
 # --------------------------------------------------------------------------- #

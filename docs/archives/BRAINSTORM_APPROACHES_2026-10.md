@@ -1,7 +1,7 @@
 # Other ways to two stable points: brainstorm, ranking and quick experiments
 
 **Date:** 2026-10-06 (evening) · **Status:** for Thomas's review, nothing applied to code · **Scope:** approaches we
-could add to, or pivot to, for the goals restated in [ROADMAP.md](ROADMAP.md) §0, with the hardware already at hand.
+could add to, or pivot to, for the goals restated in [ROADMAP.md](../ROADMAP.md) §0, with the hardware already at hand.
 Read with [PLAN_25M_2026-10.md](PLAN_25M_2026-10.md) (this week) and [ROADMAP_v2_REVIEW.md](ROADMAP_v2_REVIEW.md)
 (§1 measurements). Scripts and outputs are in `/tmp/wd-brainstorm/` on dev37 (listed in §4, tmpfs: copy them before a
 reboot if they matter).

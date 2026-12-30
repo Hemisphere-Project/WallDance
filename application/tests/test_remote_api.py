@@ -84,7 +84,7 @@ def test_auth_ping_status(server):
     assert code == 200 and body["project"] == "p"
     assert body["latest"]["StatsTick"]["payload"] == {"fps": 19.7}
     assert body["event_seq"] == seq_before                        # not in the ring
-    assert body["remote"] == {"control_enabled": False,
+    assert body["remote"] == {"control_enabled": True,     # on at start since 11/12 (#t-081)
                               "bind": f"127.0.0.1:{server['remote'].port}"}
     assert server["remote"].client_active()[0]
 
@@ -116,7 +116,8 @@ def test_command_policy(server):
     assert _json(server, "/api/v1/command", {"type": "DeleteProject", "args": {"name": "p"}})[0] == 403
     assert _json(server, "/api/v1/command", {"type": "SetRemoteControl", "args": {"enabled": True}})[0] == 403
     assert _json(server, "/api/v1/command", {"type": "SelectSlot", "args": {"slot": 1, "history": True}})[0] == 403
-    # RUN: control refused until the operator allows it; heavy always refused
+    # RUN: control refused while the operator has it off (on at start since #t-081); heavy always refused
+    remote.control_enabled = False
     state["v"] = "run"
     code, body = _json(server, "/api/v1/command", {"type": "SetState", "args": {"state": "standby"}})
     assert code == 403 and "Allow remote control" in body["error"]
@@ -274,6 +275,7 @@ def test_set_input_transform_policy(server):
     assert _json(server, "/api/v1/command",
                  {"type": "SetInputTransform", "args": {"rotation": 45}})[0] == 400
     state["v"] = "run"
+    remote.control_enabled = False                      # the operator turned it off (on at start, #t-081)
     assert _json(server, "/api/v1/command",
                  {"type": "SetInputTransform", "args": {"mirror": True}})[0] == 403
     remote.control_enabled = True

@@ -32,7 +32,7 @@ def test_phase_live_builds_with_output_controls():
             _on_max_dancers_change=noop,
             _on_stability_change=noop,
             _on_coast_s_change=noop,
-            _on_ir_belt_toggle=noop,
+            _on_ir_belt_toggle=noop, _on_markers_toggle=noop, _on_ropes_toggle=noop,
             _on_static_guard_toggle=noop, _on_smart_hold_toggle=noop, _on_osc_state_toggle=noop,
             _on_foreground_toggle=noop, _on_capture_plate=noop,
             _on_remote_control_toggle=noop,
@@ -55,7 +55,7 @@ def test_phase_live_builds_with_output_controls():
         assert dpg.does_item_exist("box_clamp_checkbox")
         assert not dpg.does_item_exist("output_smoothing_slider")   # D30: smooth L left LIVE
         assert dpg.does_item_exist("remote_control_checkbox")   # REMOTE_OPS gate
-        assert dpg.get_value("remote_control_checkbox") is False  # off by default
+        assert dpg.get_value("remote_control_checkbox") is True   # on by default since 11/12 (#t-081)
         assert not dpg.does_item_exist("lagged_latency_text")
         # The lagged-tap + case-2 suppression checkboxes were removed (2026-06):
         # the single /walldance/dancer/* stream is selected by L alone.
@@ -66,11 +66,17 @@ def test_phase_live_builds_with_output_controls():
         # Dancer ids (identity slots, CONT-6): the on-site knobs + defaults.
         from core import config as C
         assert dpg.get_value("identity_slots_checkbox") is C.IDENTITY_SLOTS_ENABLED
+        # Stable IDs are always on (11/12): the box exists for the syncs, ticked and hidden.
+        assert dpg.get_value("identity_slots_checkbox") is True
+        assert dpg.get_item_configuration("identity_slots_checkbox")["show"] is False
         assert dpg.get_value("max_dancers_slider") == C.IDENTITY_SLOTS_MAX_DANCERS
         assert dpg.get_value("stability_slider") == pytest.approx(C.IDENTITY_SLOTS_STABILITY)
         assert dpg.get_value("coast_s_slider") == pytest.approx(C.IDENTITY_SLOTS_COAST_S)
         assert dpg.get_value("ir_belt_checkbox") is C.IDENTITY_SLOTS_USE_IR_BELT
-        assert dpg.get_value("osc_state_checkbox") is False
+        assert dpg.get_value("markers_checkbox") is C.MARKER_SOURCE         # #t-076, on by default since 11/12 (#t-081)
+        assert dpg.get_value("ropes_checkbox") is C.ROPE_SOURCE is True     # #t-092, on by default (Thomas 14/12)
+        assert dpg.get_value("ropes_status_text") == "ropes: starting"
+        assert dpg.get_value("osc_state_checkbox") is C.OSC_SEND_STATE     # on by default since 11/12 (#t-081)
         assert dpg.does_item_exist("identity_slots_status_text")
         # Conditional Dial B (build #3): the gap-bridging group is hideable, and
         # WallDanceGUI.set_dial_b_visible toggles it (unbound; ignores self).

@@ -169,7 +169,8 @@ def remote(ui, tmp_path):
 
 def test_a_remote_state_change_turns_the_badge_and_the_buttons(ui, remote):
     _assert_shows(ui.gui, SystemState.RUN)
-    # RUN, and the operator has not allowed remote control: refused, both sides stay RUN
+    # RUN, and the operator turned remote control off (on at start since #t-081): refused, both sides stay RUN
+    remote.server.control_enabled = False
     assert remote.post("SetState", state="standby") == 403
     ui.rt.drain()
     assert remote.app.system_state == SystemState.RUN

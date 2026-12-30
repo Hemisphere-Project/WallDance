@@ -17,7 +17,8 @@ import numpy as np
 from core.config import (RECORDING_SLOTS, IDENTITY_SLOTS_ENABLED, IDENTITY_SLOTS_MAX_DANCERS,
                          IDENTITY_SLOTS_STABILITY, IDENTITY_SLOTS_COAST_S,
                          IDENTITY_SLOTS_STATIC_GUARD, IDENTITY_SLOTS_SMART_HOLD, FOREGROUND_ENABLED,
-                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS)
+                         IDENTITY_SLOTS_USE_IR_BELT, OSC_SEND_STATE, DETECTION_DEFAULTS, MARKER_SOURCE,
+                         ROPE_SOURCE)
 from core.swipe_auto import LABELS as SWIPE_AUTO_LABELS, default_mode, released_modes   # read when the panel is built
 from core.swipe_auto import apply_released as swipe_auto_apply_released                 # ... and this one too
 from gui_icons import Icons
@@ -394,6 +395,14 @@ def build_top_bar(gui: Any):
                     dpg.bind_item_font(save_btn, gui._icon_font)
                 with dpg.tooltip(save_btn):
                     dpg.add_text("Save config (Ctrl+S)")
+                # #t-080: the project saves itself a few seconds after a change -- « saved 21:04:12 » says when
+                dpg.add_spacer(width=scaled(4))
+                autosave_txt = dpg.add_text("", tag="autosave_status", color=TEXT_MUTED)
+                with dpg.tooltip(autosave_txt):
+                    dpg.add_text("Every change is saved to the project by itself, a few seconds after the last one;\n"
+                                 "a successful Calibrate at once.  The way back: 1 Rig > Config version.\n"
+                                 "Not saved by themselves: Use it until FPS\n"
+                                 "stayed out of the red for 10 s of RUN (Ctrl+S saves everything as it runs).")
 
                 dpg.add_spacer(width=scaled(12))
                 # Show/Rehearsal (Lighting) toggle moved to the phase 2 Profile panel.
@@ -490,6 +499,7 @@ def build_video_panel(gui: Any):
         dpg.bind_item_theme("trt_banner_window", _trt_banner_theme)
         build_playback_banner(gui)
         build_support_band(gui)
+        build_height_proposal_band(gui)       # #t-082: the height guard proposes, the operator decides
         dpg.add_image(
             gui.frame_texture_tag,
             width=gui.video_width,
@@ -551,6 +561,46 @@ def build_support_band(gui: Any):
             dpg.add_theme_style(dpg.mvStyleVar_ChildBorderSize, 2)
             dpg.add_theme_style(dpg.mvStyleVar_FrameBorderSize, 2)
     dpg.bind_item_theme("support_band_window", _support_band_theme)
+
+
+HEIGHT_PROPOSAL_TITLE = "PERSON HEIGHT - PROPOSAL"
+HEIGHT_PROPOSAL_IGNORE_LABEL = "Ignore"
+
+
+def height_proposal_use_label(value: int) -> str:
+    return f"Use {int(value)} px"
+
+
+def height_proposal_text(old: int, value: int, implausible: bool = False, zone_h: int = 0,
+                         expire_s: float = 25.0) -> str:
+    """#t-082: the band's sentence -- what was measured, that nothing changed, and when it goes by itself."""
+    text = (f"Bodies of ~{int(value)} px seen. The person height stays {int(old)} px until you choose "
+            f"(goes away by itself {expire_s:.0f} s after the last body of that size).")
+    if implausible:
+        text += (f" Someone near the camera? {int(value)} px is more than a quarter of the zone"
+                 + (f" ({int(zone_h)} px high)." if zone_h else "."))
+    return text
+
+
+def build_height_proposal_band(gui: Any):
+    """#t-082: a blue band over the preview, hidden; gui.show_height_proposal shows the height guard's proposal there
+    (« Use N px » / « Ignore »), gui.clear_height_proposal takes it down.  Like the support band: no modal."""
+    with dpg.child_window(tag="height_proposal_window", autosize_x=True, height=scaled(64), border=True,
+                          no_scrollbar=True, show=False):
+        with dpg.group(horizontal=True):
+            dpg.add_text(HEIGHT_PROPOSAL_TITLE, tag="height_proposal_title", color=(255, 255, 255))
+        with dpg.group(horizontal=True):
+            dpg.add_button(label=height_proposal_use_label(0), tag="height_proposal_use_btn", width=scaled(96),
+                           height=scaled(30), callback=getattr(gui, "_on_height_proposal_use", None))
+            dpg.add_button(label=HEIGHT_PROPOSAL_IGNORE_LABEL, tag="height_proposal_ignore_btn", width=scaled(72),
+                           height=scaled(30), callback=getattr(gui, "_on_height_proposal_ignore", None))
+            dpg.add_text("", tag="height_proposal_text", color=(255, 255, 255),
+                         wrap=max(scaled(200), gui.video_width - scaled(190)))
+    with dpg.theme() as _height_proposal_theme:
+        with dpg.theme_component(dpg.mvAll):
+            dpg.add_theme_color(dpg.mvThemeCol_ChildBg, (30, 80, 160))
+            dpg.add_theme_color(dpg.mvThemeCol_Border, (255, 255, 255))
+    dpg.bind_item_theme("height_proposal_window", _height_proposal_theme)
 
 
 def build_bottom_bar(gui: Any):
@@ -998,13 +1048,34 @@ def build_dancer_step(gui: Any):
                          callback=getattr(gui, "_on_dancer_step", None))
     dpg.bind_item_theme(btn, gui._btn_standby_theme)
     with dpg.tooltip(btn):
-        dpg.add_text("After CALIBRATE on the empty wall: ONE dancer stands on the wall,\n"
-                     "still, for 10 s (no RUN needed).  Sets her height and the\n"
-                     "enhancement that helps her, checks the belt glare, then a card:\n"
-                     "Keep (saved to the project) or Cancel (all put back).\n"
+        dpg.add_text("After CALIBRATE on the empty wall: ONE dancer alone on the wall,\n"
+                     "upright, moving slowly side to side, for 10 s (no RUN needed).\n"
+                     "Sets her height and the enhancement that helps her, checks the\n"
+                     "belt glare, then a card: Keep (saved to the project) or Cancel\n"
+                     "(all put back).\n"
                      "Press again to cancel.  Each value stays settable by hand\n"
                      "in expert mode (Advanced > Detection, Enhancement).")
-    dpg.add_text("Then: one dancer on the wall, still, 10 s.", color=TEXT_DIM, wrap=scaled(_PHASE_WRAP))
+    dpg.add_text("Then: one dancer on the wall, upright, moving slowly side to side, 10 s.", color=TEXT_DIM,
+                 wrap=scaled(_PHASE_WRAP))
+    build_setup_entry(gui)
+
+
+SETUP_LABEL = "SETUP, 4 STEPS"
+
+
+def build_setup_entry(gui: Any):
+    """H1 (hub walldance#t-057): the four setup steps in one window -- the frame, the empty wall, a dancer, the
+    card -- the same Calibrate and dancer step as the buttons above, in order, ending on Save."""
+    dpg.add_spacer(height=scaled(8))
+    btn = dpg.add_button(label=SETUP_LABEL, tag="setup_wizard_btn", width=scaled(160), height=scaled(30),
+                         callback=getattr(gui, "_on_setup", None))
+    dpg.bind_item_theme(btn, gui._btn_standby_theme)
+    with dpg.tooltip(btn):
+        dpg.add_text("The whole setup in one window, step by step:\n"
+                     "1 the frame: draw the wall, how many dancers\n"
+                     "2 the empty wall: Calibrate\n"
+                     "3 a dancer: A DANCER, 10 s\n"
+                     "4 the card: at most four lines, then Save.")
 
 
 def build_dancer_tools(gui: Any):
@@ -1213,7 +1284,7 @@ def build_phase_live(gui: Any):
         # Remote ops API (REMOTE_OPS): operator-owned gate for control during RUN.
         dpg.add_text("Remote", color=TEXT_NORMAL)
         rc_chk = dpg.add_checkbox(label="Allow remote control during RUN",
-                                  tag="remote_control_checkbox", default_value=False,
+                                  tag="remote_control_checkbox", default_value=True,
                                   callback=gui._on_remote_control_toggle)
         with dpg.tooltip(rc_chk):
             dpg.add_text("Off: a remote session can watch, pull files and act in\n"
@@ -1236,10 +1307,14 @@ def build_identity_slot_controls(gui: Any):
     Output-only: they shape the OSC stream TouchDesigner gets, never detection."""
     cfg = gui.config
     dpg.add_text("Dancer IDs", color=TEXT_NORMAL)
+    # Stable IDs are always on and the box is hidden (Thomas, 11/12): an unticked box
+    # made the points jump between 0 and 6.  The item stays (hidden, always ticked) so
+    # the GUI syncs that address it keep working.
     slots_chk = dpg.add_checkbox(
         label="Stable IDs (D1..Dn, hold through losses)",
         tag="identity_slots_checkbox",
-        default_value=bool(cfg.get("identity_slots_enabled", IDENTITY_SLOTS_ENABLED)),
+        default_value=True,
+        show=False,
         callback=gui._on_identity_slots_toggle,
     )
     with dpg.tooltip(slots_chk):
@@ -1256,8 +1331,10 @@ def build_identity_slot_controls(gui: Any):
             callback=gui._on_max_dancers_change,
         )
     with dpg.tooltip(n_slider):
-        dpg.add_text("How many dancers can be on stage at most.\n"
-                     "Ids 1..N; never more ids than this.")
+        dpg.add_text("How many dancers are on the wall: ids 1..N, never more.\n"
+                     "While at least one is seen, N points always go out:\n"
+                     "a missing one is sent on the nearest seen dancer\n"
+                     "(it may jump) until she is found again.")
     with dpg.group(horizontal=True):
         st_slider = dpg.add_slider_float(
             tag="stability_slider", label="Stability",
@@ -1268,7 +1345,7 @@ def build_identity_slot_controls(gui: Any):
         _add_slider_row("stability_slider", 0.1, 0.0, 3.0, gui._on_stability_change)
     with dpg.tooltip(st_slider):
         dpg.add_text("Centroid smoothing (adaptive: calm at rest, quick on\n"
-                     "fast moves). 0 = most responsive, 0.5 = default, 1 = calm.\n"
+                     "fast moves). 0 = most responsive, 1 = calm, 1.25 = default.\n"
                      "Above 1: heavier smoothing, the point lags fast moves\n"
                      "(~70 ms at 1, ~110-170 ms at 2, 160-400 ms at 3).\n"
                      "Shaking point? Raise it. Point trails fast moves? Lower it.")
@@ -1305,8 +1382,37 @@ def build_identity_slot_controls(gui: Any):
             callback=gui._on_osc_state_toggle,
         )
         with dpg.tooltip(state_chk):
-            dpg.add_text("Opt-in OSC /walldance/dancer/state [id, state, age_s]\n"
-                         "(live / belt / coasting / lost) for every slot.")
+            dpg.add_text("Sends /walldance/dancer/state [id, state, age_s] for\n"
+                         "every id, so the visuals can tell a held point from a live one.")
+    # #t-076: the marker source, a live switch (off = the detection exactly as without it)
+    mk_chk = dpg.add_checkbox(
+        label="Markers", tag="markers_checkbox",
+        default_value=bool(cfg.get("marker_source", MARKER_SOURCE)),
+        callback=gui._on_markers_toggle,
+    )
+    with dpg.tooltip(mk_chk):
+        dpg.add_text("Follow the costume's reflective tape (bright under IR):\n"
+                     "a point per dancer even when the pose model misses her.\n"
+                     "Lights on the empty-wall snapshot (Calibrate) are ignored.\n"
+                     "The point sits on a light, or jumps to one? Untick it:\n"
+                     "tracking goes on exactly as without it.")
+    # #t-092: the ropes, a live switch on the OUTPUT only (off = the points exactly as without it); on by default
+    rp_chk = dpg.add_checkbox(
+        label="Ropes", tag="ropes_checkbox",
+        default_value=bool(cfg.get("rope_source", ROPE_SOURCE)),
+        callback=gui._on_ropes_toggle,
+    )
+    with dpg.tooltip(rp_chk):
+        dpg.add_text("Find the ropes the dancers hang on: a rope's end is where\n"
+                     "its dancer is.  Where Max dancers sends one dancer twice\n"
+                     "(the other missed or merged), that point goes to a free\n"
+                     "rope end that moves with a dancer on it; two ids that\n"
+                     "traded ropes are swapped back.  The app's own points never\n"
+                     "move.  Learns the wall first ('learning ... %').\n"
+                     "A point jumps to a rope nobody is on? Untick it:\n"
+                     "tracking goes on exactly as without it.")
+    dpg.add_text("ropes: starting" if bool(cfg.get("rope_source", ROPE_SOURCE)) else "ropes: off",
+                 tag="ropes_status_text", color=TEXT_DIM)
     hold_chk = dpg.add_checkbox(
         label="Smart hold (earned, none at exits)", tag="smart_hold_checkbox",
         default_value=bool(cfg.get("smart_hold", IDENTITY_SLOTS_SMART_HOLD)),
@@ -1393,11 +1499,11 @@ def build_health_line(gui: Any):
 
 
 def build_alerts_strip(gui: Any):
-    """One-line alerts strip (OPERATOR_V2 §2.3c) — warnings surface here:
-    GPU temp, TRT fallback, OSC down, config-vs-scene mismatch, height-stale.
+    """One-line alerts strip (OPERATOR_V2 §2.3c) — warnings surface here.
 
-    The Track-C feeders that push these are gated (not batch 1); the strip + the
-    gui.push_alert/clear_alert API exist now so those fixes have a home."""
+    E2 (#t-040 ②): every ops alert kind (ui/adapter.py, api.Alert) stays here until its
+    api.AlertCleared -- the condition ended, a quiet report interval for the error kinds,
+    Dismiss for a failed swipe."""
     with dpg.group(horizontal=True):
         dpg.add_text("Alerts:", tag="alerts_label", color=TEXT_DIM)   # H2: also the GUI's text-metrics ruler
         dpg.add_text("(none)", tag="alerts_text", color=TEXT_HINT)
@@ -1546,7 +1652,7 @@ def build_detection_section(gui: Any):
             )
             _add_slider_row("person_height_slider", 5, 20, 800, gui._on_person_height_change)
         with dpg.tooltip(height_slider):
-            dpg.add_text("Expected dancer height in pixels: the tracking gates scale\nfrom it.  The height guard re-measures it on the dancers\n(confident full skeletons) and follows them; a value set\nhere is kept until it clearly drops the dancers.")
+            dpg.add_text("Expected dancer height in pixels: the tracking gates scale\nfrom it.  The height guard re-measures it on the dancers\n(confident full skeletons) and, when the gate drops them,\nPROPOSES a new height on a band over the picture: it never\nchanges the height by itself.")
 
         dpg.add_spacer(height=scaled(6))
 
@@ -2068,20 +2174,38 @@ def build_exclusion_mask_section(gui: Any):
 
 
 FIT_USE_LABEL = "Use it"
+# #t-083: « Use it » is a clear button on 1 Rig, in STANDBY and in RUN -- its label in RUN says the cost (the reload,
+# core.fit_input.USE_IT_COST); with no engine for the proposal it shows disabled and says so (never a build)
+FIT_USE_LABEL_RUN = "Use it - a few s without tracking"
+FIT_USE_LABEL_NO_ENGINE = "Use it - no engine on this laptop"
 
 
 def build_fit_line(gui: Any):
-    """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (STANDBY: the
-    model reloads at that input; hidden in RUN, and with no engine for it).  Empty and hidden until the app has a zone
-    to fit (``WallDanceGUI.show_fitted_input``)."""
+    """#t-070 F2a: under the zone, the network input fitted to it (core/fit_input.py), and « Use it » (the model
+    reloads at that input; #t-083: STANDBY and RUN, a clear blue button, disabled with no engine for it).  Empty and
+    hidden until the app has a zone to fit (``WallDanceGUI.show_fitted_input``)."""
+    with dpg.theme() as theme:
+        with dpg.theme_component(dpg.mvButton):
+            dpg.add_theme_color(dpg.mvThemeCol_Button, (40, 100, 170, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonHovered, (60, 125, 200, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (80, 150, 225, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_Text, (255, 255, 255, 255))
+        with dpg.theme_component(dpg.mvButton, enabled_state=False):
+            dpg.add_theme_color(dpg.mvThemeCol_Button, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonHovered, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_ButtonActive, (55, 55, 60, 255))
+            dpg.add_theme_color(dpg.mvThemeCol_Text, (140, 140, 140, 255))
+    gui._fit_use_theme = theme
     dpg.add_text("", tag="roi_fit_text", color=TEXT_MUTED, wrap=scaled(300), show=False)
-    btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(80), height=scaled(24),
+    btn = dpg.add_button(label=FIT_USE_LABEL, tag="roi_fit_use_btn", width=scaled(300), height=scaled(30),
                          show=False, callback=getattr(gui, "_on_fit_use", None))
-    dpg.bind_item_theme(btn, gui._btn_standby_theme)
+    dpg.bind_item_theme(btn, theme)
     with dpg.tooltip(btn):
-        dpg.add_text("STANDBY only: the model reloads at the network input fitted\n"
-                     "to your zone -- a few seconds without tracking.  Not saved:\n"
-                     "Save the project to keep it.")
+        dpg.add_text("The model reloads at the network input fitted to your zone:\n"
+                     "a few seconds without tracking and without OSC (in RUN too:\n"
+                     "the dancers come back once the picture moves again).\n"
+                     "It saves itself after 10 s of RUN with FPS out of the red.\n"
+                     "Never a build: with no engine for it, the button stays off.")
 
 
 def build_roi_section(gui: Any):

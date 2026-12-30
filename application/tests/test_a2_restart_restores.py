@@ -475,4 +475,4 @@ def test_a_quit_saves_the_live_plate_and_waits_for_it():
         camera=SimpleNamespace(cap=None),
         ui=SimpleNamespace(destroy=lambda: order.append("ui")))
     MainLoop(app)._shutdown()
-    assert order == ["drain", "tracker_log", ("live_plate", True), "watchdog", "recorder", "ui"]
+    assert order == ["watchdog", "drain", "tracker_log", ("live_plate", True), "recorder", "ui"]  # A3: watchdog 1st

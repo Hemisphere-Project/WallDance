@@ -156,9 +156,20 @@ def test_the_main_loop_updates_the_empty_wall_line_and_raises_the_alert():
 
 
 def test_the_alerts_strip_keeps_plate_stale():
+    """E2 (#t-040 ②): every kind stays in the strip now (tests/test_e2_alert_strip.py); plate_stale until cleared."""
     pytest.importorskip("dearpygui")
-    from ui.adapter import STRIP_ALERTS
-    assert "plate_stale" in STRIP_ALERTS and "light_changed" in STRIP_ALERTS
+    from types import SimpleNamespace
+    from runtime import api
+    from ui.adapter import DpgUiAdapter
+    strip = {}
+    ad = DpgUiAdapter(SimpleNamespace(submit=lambda cmd: None), SimpleNamespace(subscribe=lambda fn: None))
+    ad.gui = SimpleNamespace(show_toast=lambda *a, **k: None, push_alert=strip.__setitem__,
+                             clear_alert=lambda k: strip.pop(k, None))
+    for kind in ("plate_stale", "light_changed"):
+        ad._event_handlers[api.Alert](api.Alert(kind, kind))
+    assert set(strip) == {"plate_stale", "light_changed"}
+    ad._event_handlers[api.AlertCleared](api.AlertCleared("plate_stale"))
+    assert set(strip) == {"light_changed"}
 
 
 # --------------------------------------------------------------------------- #

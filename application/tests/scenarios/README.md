@@ -79,7 +79,7 @@ scenarios (YOLO-only stress assets).
 ## Long-span continuity suite (TEST-1, 2026-10)
 
 The 300-frame windows above were chosen in good stretches and hide the
-continuity problem (audit `docs/audit-2026-10/01-continuity.md` §0: the
+continuity problem (audit `docs/archives/audit-2026-10/01-continuity.md` §0: the
 whole slot-4 take has 25 ids for one dancer and only 7/16 windows pass).
 `hangar-aerial-full` (slot 4, frames 0–5087, 4.3 min) and `hangar-floor-full`
 (slot 3, frames 0–9673, 8.1 min) replay the **whole take** with the same pinned

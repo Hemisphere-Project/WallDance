@@ -78,7 +78,8 @@ def _buttons():
     return out
 
 
-SAVE_OFFERED = [("button", "Save to project"), ("button", "Keep this session only")]
+# #t-080: « Keep this session only » is gone (changes save themselves): Close, beside « Save to project »
+SAVE_OFFERED = [("button", "Save to project"), ("button", "Close")]
 SAVED = [("text", "Saved to project."), ("button", "Close")]
 
 

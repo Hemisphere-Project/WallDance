@@ -33,18 +33,34 @@ def test_moves_slowly_after_the_first_estimate_and_forgets_old_samples():
 # --------------------------------------------------------------------------- #
 # Height guard (FrameProcessor._guard_person_height, D29): raw detections, gate-only
 # --------------------------------------------------------------------------- #
-def _guard_host(ph):
+def _guard_host(ph, accept=True):
+    """``accept``: the operator presses « Use » on every proposal at once (#t-082: the guard never applies by
+    itself) -- what the rules below pinned as « adopted » is now « proposed, then used »."""
     from core.pipeline import FrameProcessor
     clock = [0.0]
     host = SimpleNamespace(settings=SimpleNamespace(person_height_px=ph, person_height_min_ratio=0.3,
                                                     person_height_max_ratio=2.5, height_guard=True,
                                                     auto_height=False), dancer_height=None,
                            _height_guard=None, height_guard_event=None, _output_clock=lambda: clock[0],
-                           _height_owned_px=None, _height_follow=None,
+                           _height_owned_px=None, _height_follow=None, height_before_guard_px=None,
+                           height_proposal=None, _height_mutes=[],
                            stall=SimpleNamespace(offset=0.0))      # no camera stall (D34)
     host._hold_now = lambda t_motion=None: FrameProcessor._hold_now(host, t_motion)
-    host._adopt_person_height = lambda old, med, why: FrameProcessor._adopt_person_height(host, old, med, why)
-    return host, clock, (lambda dets, inv_lb=1.0: FrameProcessor._guard_person_height(host, dets, inv_lb))
+    for name in ("_propose_person_height", "_end_height_proposal", "tick_height_proposal", "use_height_proposal",
+                 "ignore_height_proposal"):
+        setattr(host, name, (lambda f: (lambda *a, **k: f(host, *a, **k)))(getattr(FrameProcessor, name)))
+    host.proposals = []
+
+    def guard(dets, inv_lb=1.0):
+        FrameProcessor._guard_person_height(host, dets, inv_lb)
+        p = host.height_proposal
+        if p is not None and (not host.proposals or host.proposals[-1] is not p):
+            host.proposals.append(p)
+        if accept and p is not None:
+            old = host.settings.person_height_px
+            host.use_height_proposal(p.value)
+            host.height_guard_event = (old, host.settings.person_height_px)
+    return host, clock, guard
 
 
 def _det(h, conf=0.9):
@@ -196,3 +212,54 @@ def test_ownership_ends_when_someone_else_sets_the_height():
     host.settings.person_height_px = 150                    # the Advanced slider / a config load
     t, ev = _run(host, clock, guard, t, 90, lambda i: [300])   # 300 sits inside 150's gate (45-375)
     assert ev == [] and host.settings.person_height_px == 150
+
+
+# --------------------------------------------------------------------------- #
+# #t-082: the guard proposes, never applies (8/12 17:35:54: 150 -> 736 adopted silently)
+# --------------------------------------------------------------------------- #
+from core.config import HEIGHT_PROPOSAL_EXPIRE_S, HEIGHT_PROPOSAL_MUTE_S   # noqa: E402
+
+
+def test_a_close_up_at_set_up_is_proposed_never_applied_and_expires():
+    host, clock, guard = _guard_host(150, accept=False)     # the facade: 150 set deliberately
+    t, ev = _run(host, clock, guard, 0.0, 10, lambda i: [736])      # somebody close to the camera
+    assert ev == [] and host.settings.person_height_px == 150
+    p = host.height_proposal
+    assert p is not None and 700 <= p.value <= 760 and p.old == 150
+    t, ev = _run(host, clock, guard, t, HEIGHT_PROPOSAL_EXPIRE_S - 5, lambda i: [70])   # the dancers only
+    assert host.height_proposal is p                        # not yet
+    t, ev = _run(host, clock, guard, t, 10, lambda i: [70])
+    assert host.height_proposal is None and p.outcome == "expired"
+    assert host.settings.person_height_px == 150
+    t, ev = _run(host, clock, guard, t, 60, lambda i: [70])  # the follow window's old 736 samples raise nothing
+    assert host.height_proposal is None and len(host.proposals) == 1 and ev == []
+
+
+def test_the_facade_dancers_at_150_raise_no_proposal():
+    host, clock, guard = _guard_host(150, accept=False)     # 63-81 px dancers: inside the 45-375 gate
+    _run(host, clock, guard, 0.0, 120, lambda i: [63 + (i % 19), 81 - (i % 7)])
+    assert host.proposals == [] and host.settings.person_height_px == 150
+
+
+def test_use_applies_it_as_the_operators_and_ignore_mutes_that_size():
+    host, clock, guard = _guard_host(150, accept=False)
+    t, _ = _run(host, clock, guard, 0.0, 10, lambda i: [736])
+    p = host.ignore_height_proposal()
+    assert p.outcome == "ignored" and host.height_proposal is None
+    t, _ = _run(host, clock, guard, t, 60, lambda i: [736])         # still there: muted
+    assert host.height_proposal is None and host.settings.person_height_px == 150
+    t, _ = _run(host, clock, guard, t, HEIGHT_PROPOSAL_MUTE_S, lambda i: [736])   # the mute ran out
+    p2 = host.height_proposal
+    assert p2 is not None and p2 is not p
+    assert host.use_height_proposal(300) is None             # another size than the one shown: refused
+    assert host.use_height_proposal(p2.value) is p2 and p2.outcome == "used"
+    assert host.settings.person_height_px == p2.value and host.height_before_guard_px is None
+
+
+def test_a_height_set_another_way_withdraws_the_proposal():
+    host, clock, guard = _guard_host(150, accept=False)
+    t, _ = _run(host, clock, guard, 0.0, 10, lambda i: [736])
+    p = host.height_proposal
+    host.settings.person_height_px = 160                     # the slider / a load
+    host.tick_height_proposal()
+    assert host.height_proposal is None and p.outcome == "withdrawn"

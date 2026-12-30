@@ -35,6 +35,7 @@ sys.stderr.reconfigure(line_buffering=True)
 
 from camera.camera_manager import CameraManager
 from core.config import (
+    IDENTITY_SLOTS_EXACT_N,
     BRIGHTNESS_THRESHOLD,
     CAMERA_FPS,
     CAMERA_HEIGHT,
@@ -61,7 +62,9 @@ from core.config import (
     SHOW_ID,
     SHOW_KEYPOINTS,
     SHOW_SKELETON,
-    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED,
+    FOREGROUND_CLIP_AWARE, FOREGROUND_ENABLED, MARKER_SOURCE, ROPE_SOURCE, TRACKER_REACH_MIN_PX,
+    TRACKER_SWAP_CORRECTORS, MOTION_CROSSVAL_CONFIDENT_MIN_KPTS, MOTION_CROSSVAL_CONFIDENT_MIN_CONF,
+    MOTION_CROSSVAL_FRAMEDIFF_MIN_RATIO,
     PLATE_CAPTURE_FRAMES,
     SHOW_BALL,
     SHOW_TRAILS,
@@ -127,6 +130,8 @@ from runtime.recording_controller import RecordingController
 from runtime.model_controller import ModelController
 from runtime.camera_controller import CameraController
 from runtime.config_manager import ConfigManager
+from runtime.autosave import (FPS_RED_AT, NOT_A_SETTING, SWIPE_WATCH_KEYS, USE_IT_HOLD_S, USE_IT_KEYS,
+                              USE_IT_RUN_WARMUP_S)
 from runtime.calibration_flows import CalibrationFlows
 from runtime.roi_state import RoiState
 from runtime.swipe_controller import LiveSetting, SwipeController, say
@@ -134,6 +139,7 @@ from runtime.seamless_switch import SeamlessSwitch
 from runtime.swipe_background import APPLY_HELD_BACK, WAY_BACK_TODO, BackgroundSwipe
 from ui.adapter import DpgUiAdapter
 from ui.roi_mask_editor import RoiMaskEditor
+from services import app_log
 from services.web_monitor import WebMonitor
 from services.support_line import SupportLine
 from core.sensitivity_macro import macro_to_settings, bridge_macro_to_settings
@@ -306,9 +312,10 @@ class _CalibrationUiAdapter:
     def sync_checkbox(self, name: str, value):
         self._app.bus.publish(api.ControlSync("checkbox", name, value))
 
-    def show_dancer_card(self, line: str, details: str = ""):
-        """X4: the dancer step's card (Keep / Cancel answer with a DancerStepDecision)."""
-        self._app.bus.publish(api.DancerStepCard(line, details))
+    def show_dancer_card(self, line: str, details: str = "", check: str = ""):
+        """X4: the dancer step's card (Keep / Cancel answer with a DancerStepDecision); ``check``: what to check
+        before Keep (orange), "" when nothing."""
+        self._app.bus.publish(api.DancerStepCard(line, details, check))
 
     def show_calib2_dialog(self, rows, proposal: str):
         self._app.bus.publish(api.Calib2PoolChanged(rows, proposal))
@@ -344,6 +351,9 @@ class _ConfigUiAdapter:
 
     def show_load_config_dialog(self, config_dir: str, project: str):
         self._app.bus.publish(api.LoadConfigDialog(config_dir, project))
+
+    def show_autosave_status(self, text: str, state: str):
+        self._app.bus.publish(api.AutosaveStatus(text, state))     # #t-080: beside the project, top bar
 
     def show_save_indicator(self, message: str):
         self._app.bus.publish(api.ConfigSaved(message))
@@ -625,8 +635,16 @@ def _swipe_rebuild_text(models, c) -> str:
         return f"rebuild {c.engine_file} (extra/build_engines)"
 
 
+# #t-080: what « Use it » says once its input runs (it is held out of the autosave until its FPS hold)
+USE_IT_TOAST_TAIL = ("runs now - it saves itself after 10 s of RUN with FPS out of the red "
+                     "(FPS red: relaunch the app without saving)")
+
+
 class WallDanceApp:
     """Main application orchestrator."""
+
+    # #t-080: « Use it » held out of the autosave until its FPS hold ({"ran", "run_t", "ok_t"}), None: no hold
+    _use_it_hold: Optional[dict] = None
 
     def __init__(self, startup_review: Optional[ReviewStartupOptions] = None):
         print("=" * 60)
@@ -763,6 +781,8 @@ class WallDanceApp:
             processor=self.processor,
             gui=lambda: self.ui.gui,
             request_reprocess=self._request_reprocess,
+            on_edit=lambda: self._autosave_touch(),     # #t-080: a ROI drag or a mask paint ended
+            profiles=lambda: (self.configs._profiles, self.configs._active_profile),   # #t-093: their masks follow
         )
 
         # Visualization flags
@@ -788,6 +808,8 @@ class WallDanceApp:
         # Sensitivity macro (UX_PLAN U5): one operator dial; 50 = calibrated seed.
         self.sensitivity: float = 50.0
         self._sensitivity_conf_seed: float = YOLO_CONFIDENCE
+        # A5 (#t-026 ①): the calibration's « Dial B helps here » verdict, held so a Save keeps it
+        self._dial_b_relevant: bool = True
         self._sensitivity_var_anchor: float = self.processor.get_motion_var_threshold()
         # Rig sheet (MRK-0): lens/aperture/focus/illuminator/distances -- what
         # the camera cannot report; saved per project, copied into every .meta.
@@ -836,7 +858,13 @@ class WallDanceApp:
             start_clean=self._cb_project_start_clean,
             camera_not_live=lambda: self.processor.camera_not_live(),   # A2: a failed switch
             set_swipe_auto=self._swipe_new_project,   # P6: a new project starts at the default mode
-            on_saved=lambda: self._swipe_saved(),     # P7 sguard2 (G3): a Save during a slower model's watch
+            # P7 sguard2 (G3): a Save during a slower model's watch; #t-080: an explicit Save keeps every value
+            # held out of the autosave (the guard's height, an unconfirmed « Use it »), as it always did
+            on_saved=lambda: (self._swipe_saved(), self._autosave_forget_holds()),
+            auto_saveable_config=lambda: self._autosave_flat(),        # #t-080
+            autosave_busy=lambda: self._autosave_busy(),
+            on_loaded=lambda: self._autosave_forget_holds(),
+            on_auto_saved=lambda: self.calibration.commit_pending_plate(),   # A6 ②: the plate at every save
         )
         # CALIBRATE / DANCERS orchestration (DECOMPOSITION_PLAN Phase 2
         # (5)): owns the calibration state machines stepped by the main
@@ -863,6 +891,10 @@ class WallDanceApp:
             imgsz_change=self._cb_imgsz_change,
             capture_plate=lambda source: self._cb_capture_plate(PLATE_CAPTURE_FRAMES, source),
         )
+        # #t-080: a successful Calibrate saves the project by itself (as « Save to project »)
+        self.calibration.save_on_success = self.configs.save_calibration
+        # #t-080: every command that changes a setting arms the autosave (GUI, keyboard, remote alike)
+        self.api.on_executed = self._autosave_command
         
         # P5 settings swipe (runtime/swipe_controller.py): a worker thread beside the live loop tries the
         # other model / input settings on the kept frames; readiness reads its verdict, Apply acts on it.
@@ -911,7 +943,8 @@ class WallDanceApp:
 
         # Ops cluster (TODO Phase 7): health alerts + main-loop watchdog
         self._health = HealthMonitor(gpu_stats_fn=get_gpu_stats)
-        self._watchdog = LoopWatchdog()
+        # A3 (#t-024): the hang's thread stacks go to the log file itself (the tee has no descriptor)
+        self._watchdog = LoopWatchdog(dump_fd=app_log.log_fileno)
         # H3 (#t-026 ④): readiness runs by itself at start and after Calibrate, never over a toast on screen
         self.bus.subscribe(self._readiness_note_toast)
 
@@ -1015,6 +1048,8 @@ class WallDanceApp:
             "fg_enabled": self.settings.fg_enabled,
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
+            "marker_source": self.settings.marker_source,
+            "rope_source": self.settings.rope_source,
         }
 
     def _show_qr(self):
@@ -1072,12 +1107,16 @@ class WallDanceApp:
         reg(api.SetSmartHold, lambda c: self._cb_identity_slots(smart_hold=c.enabled))
         reg(api.CapturePlate, lambda c: self._cb_capture_plate(int(c.frames), "command"))
         reg(api.SetForeground, lambda c: self._cb_foreground(c.enabled))
+        reg(api.SetMarkerSource, lambda c: self._cb_marker_source(c.enabled))
+        reg(api.SetRopeSource, lambda c: self._cb_rope_source(c.enabled))
         reg(api.SetStaticGhostGuard,
             lambda c: self._cb_identity_slots(static_ghost_guard=c.enabled))
         reg(api.SetStaticRelease, lambda c: self._cb_identity_slots(static_release_s=c.value))
         reg(api.SetSlotFilterInput, lambda c: self._cb_identity_slots(slot_filter_input=c.value))
         reg(api.ToggleOscState, lambda c: self._cb_identity_slots(osc_send_state=c.enabled))
         reg(api.SetPersonHeight, lambda c: self._cb_person_height_change(c.value))
+        reg(api.UseHeightProposal, lambda c: self._cb_height_proposal(True, c.value))      # #t-082
+        reg(api.IgnoreHeightProposal, lambda c: self._cb_height_proposal(False))
         reg(api.SetImgsz, lambda c: self._cb_imgsz_change(c.value))
         reg(api.SetTrackerMaxAge, lambda c: self._cb_tracker_age_change(c.value))
         reg(api.SetMog2Scale, lambda c: self._cb_mog2_scale_change(c.value))
@@ -1309,6 +1348,7 @@ class WallDanceApp:
         self._sync_input_transform_ui()
         if t == old:
             return
+        getattr(self.processor, "forget_rope_anchors", lambda: None)()   # #t-092: anchors of the old orientation
         if self.recorder.is_playing:
             self.recording._apply_playback_dimensions()
         elif self.camera.state.is_open:
@@ -1459,6 +1499,13 @@ class WallDanceApp:
             # a known-N Apply does not silently drop them (CONT-1 / BUG-4).
             "tracker_intermittent_confirm": self.tracker.intermittent_confirm,
             "tracker_ghost_skeleton_age": self.tracker.ghost_skeleton_age,
+            # A5 (#t-026 ①): the five keys the load applies and the save used to drop (audit 2026-11
+            # config-surface F4) -- written by the known-N / auto-tune Apply, lost at the next Save.
+            "tracker_swap_correctors": self.tracker.swap_correctors,
+            "crossval_skel_min_kpts": self.settings.crossval_skel_min_kpts,
+            "crossval_skel_min_conf": self.settings.crossval_skel_min_conf,
+            "crossval_motion_min_ratio": self.settings.crossval_motion_min_ratio,
+            "dial_b_relevant": self._dial_b_relevant,
             # Dancer ids (identity slots, CONT-6) -- shared keys.
             "identity_slots_enabled": self.settings.identity_slots_enabled,
             "max_dancers": self.settings.max_dancers,
@@ -1472,6 +1519,10 @@ class WallDanceApp:
             "fg_clip_aware": self.settings.fg_clip_aware,
             "use_ir_belt": self.settings.use_ir_belt,
             "osc_send_state": self.settings.osc_send_state,
+            "marker_source": self.settings.marker_source,      # #t-076
+            "rope_source": self.settings.rope_source,          # #t-092
+            "reach_floor_px": self.settings.reach_floor_px,    # t-077 (no GUI: a project key, 0 = off)
+            "exact_n": self.settings.exact_n,                  # #t-086 (no GUI: a project key; Max dancers = N)
             "camera_stall_hold": self.settings.camera_stall_hold,
             "swipe_collect": self.settings.swipe_collect,
             # P6: written whatever the mode (28/11): off chosen stays off at the next load, whatever the default
@@ -1518,6 +1569,115 @@ class WallDanceApp:
             "input_mirror": self.input_transform.mirror,
             "input_rotation": self.input_transform.rotation,
         }
+
+    # ------------------------------------------------------------------
+    # #t-080: the project saves itself (runtime/autosave.py, ConfigManager.autosave)
+    # ------------------------------------------------------------------
+    def _autosave_flat(self) -> Dict:
+        """What an automatic save (an autosave, Calibrate's own) writes: the saveable config with the values not
+        confirmed yet held at what the project has -- the height guard's own height (the last height someone set
+        before it: the operator, a load, a Calibrate's dancer step), an unconfirmed « Use it » and a swipe's slower
+        model while its frames are watched (at the last save's values).  Ctrl+S writes them all, as always."""
+        flat = self._get_saveable_config()
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        base = (getattr(saver, "baseline_flat", None) or {}) if saver is not None else {}
+        proc = getattr(self, "processor", None)
+        owned = getattr(proc, "_height_owned_px", None)
+        before = getattr(proc, "height_before_guard_px", None)
+        try:
+            if owned is not None and before is not None and int(flat.get("person_height_px")) == int(owned):
+                flat["person_height_px"] = int(before)
+        except (TypeError, ValueError):
+            pass
+        if self._use_it_hold is not None:
+            for k in USE_IT_KEYS:
+                if k in base:
+                    flat[k] = base[k]
+        if getattr(getattr(self, "swipe_bg", None), "watch", None) is not None:
+            for k in SWIPE_WATCH_KEYS:
+                if k in base:
+                    flat[k] = base[k]
+        return flat
+
+    def _autosave_forget_holds(self) -> None:
+        """An explicit Save wrote every live value, or a project loaded: nothing is held back any more."""
+        self._use_it_hold = None
+        proc = getattr(self, "processor", None)
+        if proc is not None:
+            proc.height_before_guard_px = None
+
+    def _autosave_busy(self) -> Optional[str]:
+        """Why an autosave waits now (None: it may go): a flow whose values are not the session's yet."""
+        cal = getattr(self, "calibration", None)
+        if cal is not None:
+            if cal._calibrating or cal._calibrating2 or cal._snapshot is not None:
+                return "a Calibrate"
+            if cal.dancer_busy:
+                return "the dancer step"
+        m = self.models
+        if (m._model_loading or m._pending_model_switch is not None or m._pending_trt_build is not None
+                or getattr(m, "_setting_request", None) is not None):
+            return "a model load"
+        if self.configs._pending_project_switch is not None:
+            return "a project switch"
+        if getattr(getattr(self, "recording", None), "source_transitioning", False):
+            return "a source change"
+        if getattr(self, "_swipe_pending_apply", None) is not None:
+            return "a swipe Apply"
+        switch = getattr(self, "swipe_switch", None)
+        if switch is not None and switch.busy():
+            return "a model switch"
+        return None
+
+    def _autosave_command(self, command) -> None:
+        """RuntimeAPI.on_executed: a command that changes a setting arms the autosave."""
+        if type(command).__name__ not in NOT_A_SETTING:
+            self._autosave_touch()
+
+    def _autosave_touch(self, now: Optional[float] = None) -> None:
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        if saver is not None:
+            saver.touch(now)
+
+    def _autosave_tick(self, now: Optional[float] = None) -> None:
+        """Main loop, every tick (``MainLoop._tick``): the « Use it » hold, then the autosave.  Never raises."""
+        saver = getattr(getattr(self, "configs", None), "autosave", None)
+        if saver is None:
+            return
+        try:
+            self._use_it_hold_tick(now)
+            saver.tick(now)
+        except Exception as exc:  # noqa: BLE001 - the show goes on
+            if not getattr(self, "_autosave_tick_failed", False):
+                self._autosave_tick_failed = True
+                print(f"[Autosave] tick failed: {type(exc).__name__}: {exc}")
+
+    def _use_it_hold_tick(self, now: Optional[float] = None) -> None:
+        """#t-080: « Use it » is saved once the top bar's FPS stayed out of the red (> FPS_RED_AT, gui._fps_color)
+        for USE_IT_HOLD_S of RUN with it -- STANDBY runs no detection, its FPS says nothing of the model.  A red
+        second starts the count again; until then « relaunch without saving » undoes it."""
+        hold = self._use_it_hold
+        if hold is None or not hold.get("ran"):
+            return
+        now = time.monotonic() if now is None else now
+        m = self.models
+        if (self.system_state != SystemState.RUN or m._model_loading or not m._model_loaded
+                or m.model is None):
+            hold["run_t"] = hold["ok_t"] = None
+            return
+        if hold["run_t"] is None:
+            hold["run_t"] = now
+        if now - hold["run_t"] < USE_IT_RUN_WARMUP_S:
+            return                            # the FPS figure still counts STANDBY's frames
+        if float(getattr(self, "fps", 0.0) or 0.0) <= FPS_RED_AT:
+            hold["ok_t"] = None
+            return
+        if hold["ok_t"] is None:
+            hold["ok_t"] = now
+        if now - hold["ok_t"] >= USE_IT_HOLD_S:
+            self._use_it_hold = None
+            say(f"[Autosave] Use it: FPS out of the red for {USE_IT_HOLD_S:.0f} s of RUN - the fitted input is saved")
+            self._autosave_touch(now)
 
     def _apply_config_without_model(self, config: Dict):
         """Apply config settings except model/imgsz (those are handled separately during project switch)."""
@@ -1667,17 +1827,22 @@ class WallDanceApp:
             self.tracker.intermittent_confirm = bool(config["tracker_intermittent_confirm"])
         if "tracker_ghost_skeleton_age" in config:   # frozen-gate age (known-N, CONT-1)
             self.tracker.ghost_skeleton_age = int(config["tracker_ghost_skeleton_age"])
-        if "tracker_swap_correctors" in config:
-            self.tracker.swap_correctors = bool(config["tracker_swap_correctors"])
+        # A5 (#t-026 ①): saved since A5, so a full project load without the key takes the code default --
+        # never the previous project's value, which the next Save would now write into this project.
+        if "tracker_swap_correctors" in config or full_config:
+            self.tracker.swap_correctors = bool(config.get("tracker_swap_correctors", TRACKER_SWAP_CORRECTORS))
         # Per-scene crossval gates (θ_s / θ_m — the known-N tier, G4). Applied in
         # replay (replay.py:209-211) but dropped live; wire them so a known-N-tuned
         # project takes effect at show time. Absent = the ProcessingSettings default.
-        if "crossval_skel_min_kpts" in config:
-            self.settings.crossval_skel_min_kpts = int(config["crossval_skel_min_kpts"])
-        if "crossval_skel_min_conf" in config:
-            self.settings.crossval_skel_min_conf = float(config["crossval_skel_min_conf"])
-        if "crossval_motion_min_ratio" in config:
-            self.settings.crossval_motion_min_ratio = float(config["crossval_motion_min_ratio"])
+        if "crossval_skel_min_kpts" in config or full_config:
+            self.settings.crossval_skel_min_kpts = int(config.get("crossval_skel_min_kpts",
+                                                                  MOTION_CROSSVAL_CONFIDENT_MIN_KPTS))
+        if "crossval_skel_min_conf" in config or full_config:
+            self.settings.crossval_skel_min_conf = float(config.get("crossval_skel_min_conf",
+                                                                    MOTION_CROSSVAL_CONFIDENT_MIN_CONF))
+        if "crossval_motion_min_ratio" in config or full_config:
+            self.settings.crossval_motion_min_ratio = float(config.get("crossval_motion_min_ratio",
+                                                                       MOTION_CROSSVAL_FRAMEDIFF_MIN_RATIO))
         if "motion_sensitivity" in config:
             self.processor.set_motion_sensitivity(config["motion_sensitivity"])
             self._sync("slider","motion_sensitivity", config["motion_sensitivity"])
@@ -1707,6 +1872,17 @@ class WallDanceApp:
             self.settings.camera_stall_hold = bool(config.get("camera_stall_hold", CAMERA_STALL_HOLD))
         if "fg_enabled" in config or full_config:
             self._cb_foreground(bool(config.get("fg_enabled", FOREGROUND_ENABLED)))
+        if "marker_source" in config or full_config:         # #t-076 (project key + the 3 Live tick box)
+            self._cb_marker_source(bool(config.get("marker_source", MARKER_SOURCE)))
+        if "rope_source" in config or full_config:           # #t-092 (project key + the 3 Live tick box)
+            self._cb_rope_source(bool(config.get("rope_source", ROPE_SOURCE)))
+        if "exact_n" in config or full_config:               # #t-086 (no GUI: a project key; absent = on)
+            self.settings.exact_n = bool(config.get("exact_n", IDENTITY_SLOTS_EXACT_N))
+        if "reach_floor_px" in config or full_config:        # t-077 (no GUI: a project key; absent = 150, 0 = off)
+            try:
+                self.settings.reach_floor_px = max(0, int(config.get("reach_floor_px", TRACKER_REACH_MIN_PX)))
+            except (TypeError, ValueError):
+                self.settings.reach_floor_px = TRACKER_REACH_MIN_PX
         if "fg_clip_aware" in config or full_config:         # F1 (no GUI: a project key)
             self.settings.fg_clip_aware = bool(config.get("fg_clip_aware", FOREGROUND_CLIP_AWARE))
         if "swipe_collect" in config or full_config:         # P5 (no GUI: a project key)
@@ -1743,7 +1919,10 @@ class WallDanceApp:
         # writes `dial_b_relevant` (drop-rate at the tuned config still leaves
         # gaps gap-bridging could address). Absent = visible (no regression);
         # False hides it on the live surface (raw slider stays in Advanced).
-        self.bus.publish(api.DialBVisible(bool(config.get("dial_b_relevant", True))))
+        # A5 (#t-026 ①): held and saved; a lighting-profile bundle without the key leaves it as it is.
+        if "dial_b_relevant" in config or full_config:
+            self._dial_b_relevant = bool(config.get("dial_b_relevant", True))
+        self.bus.publish(api.DialBVisible(self._dial_b_relevant))
 
         # OSC
         if "osc_enabled" in config:
@@ -2061,7 +2240,16 @@ class WallDanceApp:
 
     def _cb_identity_slots(self, sync: bool = True, **kw):
         """Dancer-id knobs (identity slots, CONT-6; phase 6 Live + remote API).
-        Output-only: applied live, no reprocess of detection needed."""
+        Output-only: applied live, no reprocess of detection needed.
+
+        Stable IDs are always on (Thomas, 11/12, the eve of the first show): with the
+        box unticked for an hour on 11/12 the points sent jumped between 0 and 6.  A
+        project saved with them off, the remote API or any caller asking for OFF is
+        overruled here, the one door every dancer-id change goes through."""
+        if "identity_slots_enabled" in kw:
+            if not kw["identity_slots_enabled"]:
+                print("Dancer ids: Stable IDs are always on - the request to turn them off is ignored")
+            kw["identity_slots_enabled"] = True
         self.processor.configure_identity_slots(**kw)
         s = self.settings
         for key in kw:
@@ -2112,6 +2300,27 @@ class WallDanceApp:
             self.processor._fg_loaded_path = None
             self.processor.set_clean_plate(None)
         self._publish_plate_status()
+
+    def _cb_marker_source(self, enabled: bool) -> None:
+        """#t-076: the costume's tape as a detection source (« Markers », 3 Live; live, no reprocess).
+        Turned on: the readiness counters restart."""
+        was = bool(self.settings.marker_source)
+        self.settings.marker_source = bool(enabled)
+        if enabled and not was:
+            self.processor.reset_marker_stats()
+        self._sync("checkbox", "markers", self.settings.marker_source)
+        print(f"Markers (costume tape): {'ON' if enabled else 'OFF'}")
+
+    def _cb_rope_source(self, enabled: bool) -> None:
+        """#t-092: the ropes as a co-detector of the output (« Ropes », 3 Live; live, no reprocess).  Turned on:
+        a source a failure stopped is tried again."""
+        was = bool(getattr(self.settings, "rope_source", False))
+        self.settings.rope_source = bool(enabled)
+        if enabled and not was:
+            self.processor.reset_rope_stats()
+        self._sync("checkbox", "ropes", self.settings.rope_source)
+        self._sync("input", "ropes_status", "ropes: " + str(getattr(self.processor, "rope_status", "off")))
+        print(f"Ropes (co-detector): {'ON' if enabled else 'OFF'}")
 
     def _cb_foreground(self, enabled: bool) -> None:
         self.settings.fg_enabled = bool(enabled)
@@ -2269,9 +2478,34 @@ class WallDanceApp:
                     5.0, (255, 200, 100)))
 
     def _cb_person_height_change(self, value: int):
+        proc = getattr(self, "processor", None)
+        if proc is not None:              # #t-080: the operator's height -- never held back as the guard's
+            proc.height_before_guard_px = None
         self.settings.person_height_px = int(value)
         self.tracker.set_person_height(int(value))
         self._request_reprocess()
+
+    def _cb_height_proposal(self, use: bool, value: int = 0):
+        """#t-082: the height guard's band -- « Use N px » sets the height as the operator does (saved by the autosave;
+        refused when that proposal went a moment before the press), « Ignore » puts it away and mutes its size."""
+        proc = getattr(self, "processor", None)
+        if proc is None or not hasattr(proc, "use_height_proposal"):
+            return
+        if not use:
+            p = proc.ignore_height_proposal()
+            if p is not None:
+                from core.config import HEIGHT_PROPOSAL_MUTE_S
+                self.bus.publish(api.Toast(f"Person height stays {int(self.settings.person_height_px)} px - "
+                                           f"{p.value} px ignored for {HEIGHT_PROPOSAL_MUTE_S / 60:.0f} min",
+                                           4.0, (160, 200, 255)))
+            return
+        p = proc.use_height_proposal(int(value))
+        if p is None:
+            self.bus.publish(api.Toast("Person height: that proposal is gone - nothing changed", 4.0))
+            return
+        self._cb_person_height_change(p.value)          # the operator's height: tracker, reprocess, never held back
+        self._sync("slider", "person_height", p.value)
+        self.bus.publish(api.Toast(f"Person height {p.old} -> {p.value} px (your choice)", 5.0, (160, 200, 255)))
 
     def _cb_visualization_toggle(self, name: str, enabled: bool):
         if name == "skeleton":
@@ -2612,7 +2846,7 @@ class WallDanceApp:
             requested=self.models.model_manager.shape,
             running=self.settings.yolo_shape, imgsz=self.settings.imgsz,
             fallback_reason=self.models.model_manager.rect_fallback_reason,
-            roi_w=roi_w, roi_h=roi_h))
+            roi_w=roi_w, roi_h=roi_h, offer=self._fit_offer()))     # #t-093: the size « Use it » offers, or none
         results.append(check_osc(
             enabled=self.osc_enabled, ip=self.osc_ip, port=self.osc_port,
             timeout_s=OPS_OSC_PROBE_TIMEOUT_S))
@@ -2634,6 +2868,12 @@ class WallDanceApp:
         results.append(check_empty_wall(status=str(self.processor.plate_status),
                                         detail=self._plate_status_text(),
                                         light_ratio=getattr(self, "_light_ratio", None)))
+        if self.settings.marker_source:                # #t-076: a row only while the key is on
+            from core.ops_monitor import check_markers
+            results.append(check_markers(seen_frames=int(self.processor.marker_seen_frames),
+                                         points_frames=int(self.processor.marker_points_frames),
+                                         failed=(str(getattr(self.processor, "marker_error", "") or "error")
+                                                 if getattr(self.processor, "marker_failed", False) else "")))
         try:
             _roi_w, _roi_h = self.roi.state.stored_roi()[2:4]
         except Exception:
@@ -2659,6 +2899,15 @@ class WallDanceApp:
             warn_free_gb=OPS_DISK_WARN_FREE_GB,
             fail_free_gb=OPS_DISK_FAIL_FREE_GB))
         results.extend(self._readiness_setup_rows())   # H3 (#t-026 ④): enhancement, ROI, plate exposure
+        try:                                           # A5 (#t-026 ③): the project against the validated recipe
+            from core.ops_monitor import check_recipe
+            live = self._get_saveable_config()
+            devs = config_schema.recipe_deviations(live)
+            results.append(check_recipe(deviations=devs, line=config_schema.recipe_line(devs),
+                                        project=str(self.configs._current_project or "")))
+        except Exception as e:  # noqa: BLE001 - one row never breaks the report
+            from core.ops_monitor import CheckResult
+            results.append(CheckResult("recipe", "skip", f"not checked ({type(e).__name__}: {e})"))
         self._reference_readiness(results)             # H4 (#t-063): the plate against the camera; provenance
         from core.ops_monitor import CheckResult, check_wall_light   # X2 (#t-054): the empty wall's light
         try:
@@ -2679,7 +2928,7 @@ class WallDanceApp:
                                       warn_c=int(self._health.gpu_temp_c)))
         return ReadinessReport(results)
 
-    def _run_readiness_check(self):
+    def _run_readiness_check(self, why: str = "entering RUN"):
         """Best-effort Go-Live readiness line (~0.3 s, off the main loop).
 
         Prints a [Readiness] block + one toast. NEVER prevents RUN.
@@ -2821,7 +3070,7 @@ class WallDanceApp:
     # -- #t-070 F2: the network input fitted to the zone (core/fit_input.py) --------------------------------------
     # One proposal, four places: the line under the zone and its « Use it » (F2a), the band's and the readiness
     # row's naming of a better input (F2b), the operator swipe's candidate (F2c).  It proposes; only the
-    # technician's press, in STANDBY, changes the input -- and a stored project keeps what it stores.
+    # technician's press (STANDBY or RUN, #t-083) changes the input -- and a stored project keeps what it stores.
     def _fit_timing(self):
         """This machine's timing table (core/fit_input.machine_timing), read once."""
         table = getattr(self, "_fit_timing_table", None)
@@ -2914,14 +3163,18 @@ class WallDanceApp:
 
     def _cb_use_fitted_input(self) -> None:
         """#t-070 F2a: « Use it » -- the running model reloads at the input fitted to the zone, through the model
-        switch path (``ModelController.request_setting``: processing paused, the input the engine runs set when it
-        loads).  STANDBY only; onto an engine that exists, never a build; not saved (the technician's Save keeps
-        it: yolo_shape)."""
-        from core.fit_input import engine_failed, runs_now, size_label
+        switch path (``ModelController.request_setting``: processing paused, camera closed, the engine loaded and
+        the input it runs set, the camera reopened).  #t-083: STANDBY and RUN alike -- in RUN the operator's press
+        accepts the few seconds without tracking its button says (the seamless switch never changes the input
+        size: SIZE_CHANGE_SEAMLESS).  Onto an engine that exists, never a build; held out of the autosave until
+        its FPS hold (#t-080).  The remote UseFittedInput stays STANDBY only (remote_api HEAVY)."""
+        from core.fit_input import USE_IT_COST, engine_failed, runs_now, size_label
         warn = (255, 200, 100)
-        if self.system_state == SystemState.RUN:
-            self.bus.publish(api.Toast("Use it: STANDBY only - it reloads the model, a few seconds without "
-                                       "tracking: press it after the show, in STANDBY", 6.0, warn))
+        in_run = self.system_state == SystemState.RUN
+        sw = getattr(self, "swipe_switch", None)
+        if sw is not None and sw.busy():          # a seamless switch loads or swaps: one model change at a time
+            self.bus.publish(api.Toast("Use it: a model switch is under way - nothing changed; press Use it again "
+                                       "once it ends", 5.0, warn))
             return
         self._fit_cache = {}                                  # the zone and the engines as they are now
         p = self._fit_proposal()
@@ -2951,8 +3204,13 @@ class WallDanceApp:
                                        "Check readiness (2 Calibrate) says what is missing", 6.0, warn))
             return
         say(f"[Fit] Use it: {p.model} @ {p.label} ({p.engine.kind} engine) - {p.why}")
+        # #t-080: held out of the autosave until FPS stays out of the red for 10 s of RUN with it (_use_it_hold_tick):
+        # « FPS red -> relaunch without saving » still undoes a bad one
+        self._use_it_hold = {"ran": False, "run_t": None, "ok_t": None}
         self.bus.publish(api.Toast(f"Network input {p.label}: the model reloads, a few seconds without tracking - "
                                    "wait for the picture to move again", 4.0, (160, 200, 255)))
+        if in_run:
+            say(f"[Fit] Use it in RUN: the operator accepted {USE_IT_COST} for {p.label}")
 
     def _fit_use_done(self, ok: bool, p) -> None:
         """The reload « Use it » asked for has run (main loop): the input runs, or the old one does.
@@ -2972,11 +3230,18 @@ class WallDanceApp:
             loaded, eff = None, None
         runs = (ok and loaded is not None and bool(getattr(loaded, "path", None))
                 and tuple(eff or ()) == tuple(p.hw) and tuple(self._fit_running_hw()) == tuple(p.hw))
+        hold = self._use_it_hold
         if runs:
+            if hold is not None:
+                hold["ran"] = True
+                say(f"[Autosave] Use it: {p.label} is saved by itself once FPS stays out of the red for "
+                    f"{USE_IT_HOLD_S:.0f} s of RUN (Ctrl+S keeps it now)")
             say(f"[Fit] running {p.model} @ {p.label} on {os.path.basename(loaded.path)}")
-            self.bus.publish(api.Toast(f"Network input {p.label} runs now - Save the project to keep it",
+            # #t-080: not « Save the project to keep it » -- Ctrl+S at once would keep a bad one; it saves itself
+            self.bus.publish(api.Toast(f"Network input {p.label} {USE_IT_TOAST_TAIL}",
                                        6.0, (120, 220, 140)))
             return
+        self._use_it_hold = None          # #t-080: the input that ran before runs: nothing to hold back
         keeps = size_label(self._fit_running_hw())
         say(f"[Fit] Use it: {p.model} @ {p.label} did not run on TensorRT (ok={ok}, loaded="
             f"{getattr(loaded, 'path', None)}, input {eff}) - {keeps} runs")
@@ -3010,6 +3275,16 @@ class WallDanceApp:
                               in_run=self.system_state == SystemState.RUN)
         except Exception:  # noqa: BLE001 - the row's own rule
             return None
+
+    def _fit_offer(self) -> str:
+        """#t-093: the size « Use it » offers under the zone, worded for the readiness « net input » row; "" when
+        there is nothing to press."""
+        try:
+            from core.fit_input import fitted_offer
+            return fitted_offer(self._fit_proposal(), running_hw=self._fit_running_hw(),
+                                in_run=self.system_state == SystemState.RUN)
+        except Exception:  # noqa: BLE001 - the row names no size
+            return ""
 
     def _swipe_fitted_shapes(self):
         """#t-070 F2c: model -> the input fitted to the zone (height, width), for the operator swipe's planner."""
@@ -4003,6 +4278,7 @@ class WallDanceApp:
             return
         if end is None:
             return
+        self._autosave_touch()            # #t-080: the watched model's keys are no longer held back
         try:
             if end["verdict"] == "back":
                 self._swipe_way_back(end)

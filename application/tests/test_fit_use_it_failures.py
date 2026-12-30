@@ -161,7 +161,7 @@ def test_use_it_onto_a_dynamic_engine_that_loads_is_green_only_then(models):
     assert mm.loaded_engine().kind == "dynamic" and mm.effective_shape() == (1920, 992)
     assert settings.yolo_shape == (1920, 992) and shape_str(mm.shape) == "1920x992"
     assert _FakeYOLO.calls[-1] == (dyn_engine_name(L), (1920, 992, 3), (1920, 992))   # its input, no 640 warm-up
-    assert _toasts(a)[-1] == "Network input 1920 x 992 runs now - Save the project to keep it"
+    assert _toasts(a)[-1] == "Network input 1920 x 992 runs now - it saves itself after 10 s of RUN with FPS out of the red (FPS red: relaunch the app without saving)"
     assert _line(a).text.endswith("- it runs now")
 
 
@@ -243,6 +243,7 @@ def test_rebuild_is_refused_in_run(models):
     assert (models / f"{L}_1920x1056.engine").exists() and mc._pending_model_switch is None
     assert seen == ["Rebuild TRT: not during the show - it stops the tracking for minutes; the show runs on as it is"]
     import inspect
+    pytest.importorskip("dearpygui")                       # app -> the GUI
     import app as A
     src = inspect.getsource(A.WallDanceApp._register_command_handlers)
     assert "self.models._cb_trt_rebuild(" in src and "in_run=self.system_state == SystemState.RUN" in src
@@ -314,6 +315,7 @@ def test_a_dynamic_engine_that_fails_in_the_switch_is_recorded_and_named(tmp_pat
 
 def test_the_swipe_apply_names_the_dynamic_engine_to_rebuild(models):
     """The STANDBY Apply's fault (P5) names the dynamic engine when it ran (or failed on) the winner's input."""
+    pytest.importorskip("dearpygui")                       # app -> the GUI
     import app as A
     from core.swipe import Candidate
     mc, settings, proc = _controller(models)

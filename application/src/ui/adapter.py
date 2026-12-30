@@ -31,8 +31,6 @@ from runtime import api
 from ui.calibrate_all_wizard import CalibrateAllWizard
 from ui.key_guard import typed_into_a_field
 
-# Ops alerts that also stay in the alerts strip until their api.AlertCleared (the others are toasts)
-STRIP_ALERTS = ("light_changed", "plate_stale")    # plate_stale: F2, until a new empty-wall snapshot
 
 
 # REQ-1 import status -> toast (duration, color) per ImportProgress.state.
@@ -209,6 +207,8 @@ class DpgUiAdapter:
             "on_static_guard_toggle": lambda v: submit(api.SetStaticGhostGuard(bool(v))),
             "on_smart_hold_toggle": lambda v: submit(api.SetSmartHold(bool(v))),
             "on_foreground_toggle": lambda v: submit(api.SetForeground(bool(v))),
+            "on_markers_toggle": lambda v: submit(api.SetMarkerSource(bool(v))),
+            "on_ropes_toggle": lambda v: submit(api.SetRopeSource(bool(v))),
             "on_capture_plate": lambda: submit(api.CapturePlate()),
             "on_osc_state_toggle": lambda v: submit(api.ToggleOscState(bool(v))),
             "on_check_readiness": lambda: submit(api.CheckReadiness()),
@@ -237,6 +237,7 @@ class DpgUiAdapter:
             "on_person_height_change": lambda v: submit(api.SetPersonHeight(int(v))),
             "on_calibrate": lambda: submit(api.StartCalibration()),
             "on_calibrate_all": lambda: self.wizard and self.wizard.open(),
+            "on_setup": lambda: self.wizard and self.wizard.open_setup(),                  # H1
             "on_calib2": lambda: submit(api.StartDancersRun()),
             "on_dancer_step": lambda: submit(api.StartDancerStep()),                       # X4
             "on_fit_use": lambda: submit(api.UseFittedInput()),                            # #t-070 F2a
@@ -257,6 +258,8 @@ class DpgUiAdapter:
             "on_remote_control": lambda enabled: submit(api.SetRemoteControl(bool(enabled))),
             "on_support_ack": lambda msg_id, clicked_at: submit(           # S1b: the support band's button
                 api.AckSupportMessage(str(msg_id), float(clicked_at))),
+            "on_height_proposal_use": lambda v: submit(api.UseHeightProposal(int(v))),      # #t-082
+            "on_height_proposal_ignore": lambda: submit(api.IgnoreHeightProposal()),
             "on_preview_toggle": lambda v: submit(api.TogglePreview(bool(v))),
             "on_input_fps_cap_toggle": lambda v: submit(api.ToggleInputFpsCap(bool(v))),
             "on_preview_cap_toggle": lambda v: submit(api.TogglePreviewCap(bool(v))),
@@ -399,9 +402,13 @@ class DpgUiAdapter:
                 e.msg_id, e.text, e.sent_at, e.waiting),
             api.SupportMessageQueued: lambda e: self.gui.update_support_waiting(e.waiting),
             api.SupportMessageAcked: lambda e: self.gui.clear_support_message(e.msg_id),
+            api.HeightProposal: lambda e: self.gui.show_height_proposal(e.old, e.value, e.implausible, e.zone_h),
+            api.HeightProposalCleared: lambda e: self.gui.clear_height_proposal(),       # #t-082
             api.Toast: lambda e: self.gui.show_toast(
                 e.message, duration=e.duration, color=tuple(e.color)),
-            api.ReadinessResult: lambda e: self.gui.show_readiness_rows(e.rows),
+            api.ReadinessResult: lambda e: (
+                self.gui.show_readiness_rows(e.rows),
+                (getattr(self.wizard, "on_readiness", None) or (lambda rows: False))(e.rows)),   # H1 card
             api.DryRunResult: lambda e: self.gui.show_dryrun_result(
                 e.summary, e.error),
             api.CalibSweepResult: lambda e: self.gui.show_calib_sweep_result(
@@ -412,11 +419,14 @@ class DpgUiAdapter:
             api.SettingsSwipeProgress: lambda e: self.gui.show_swipe_progress(
                 e.state, e.text, e.progress),
             api.SettingsSwipeResult: lambda e: self.gui.show_swipe_result(e.result, e.error),
-            api.SettingsSwipeHold: lambda e: self.gui.show_swipe_hold(e.held),
+            api.SettingsSwipeHold: lambda e: (
+                self.gui.show_swipe_hold(e.held),
+                # E2: nothing waits for Dismiss any more -- a failed Apply or switch is acknowledged
+                None if e.held else self.gui.clear_alert("swipe_failed")),
             api.Alert: lambda e: (
                 self.gui.show_toast(f"/!\\ {e.message}", duration=8.0, color=(255, 80, 80)),
-                # a condition that lasts until the operator acts stays in the alerts strip
-                self.gui.push_alert(e.kind, e.message) if e.kind in STRIP_ALERTS else None),
+                # E2 (#t-040 ②): every alert kind stays in the alerts strip until its api.AlertCleared
+                self.gui.push_alert(e.kind, e.message)),
             api.AlertCleared: lambda e: self.gui.clear_alert(e.kind),
             api.HealthLine: lambda e: self.gui.show_health_line(e.state, e.text),   # H2: the one health line
             # Calibration events route through the wizard first; when it is
@@ -435,11 +445,19 @@ class DpgUiAdapter:
                 None if self.wizard.on_pool_changed(e.rows, e.proposal)
                 else self.gui.show_calib2_dialog(e.rows, e.proposal)),
             api.Calib2ProposalUpdated: lambda e: self.gui.update_calib2_proposal(e.proposal),
-            api.DancerStepCard: lambda e: self.gui.show_dancer_step_card(e.line, e.details),   # X4
+            api.DancerStepCard: lambda e: (                     # X4; H1: inside the setup window when it is open
+                None if (getattr(self.wizard, "on_dancer_card", None) or (lambda *a: False))(
+                    e.line, e.details, e.check)
+                else self.gui.show_dancer_step_card(e.line, e.details,
+                                                    **({"check": e.check} if e.check else {}))),
             api.DancerBand: lambda e: self.gui.show_dancer_band(e.state, e.text),              # #t-050 ②
             api.FittedInput: lambda e: self.gui.show_fitted_input(e.state, e.text, e.use),     # #t-070 F2a
             api.AimCalibStateChanged: lambda e: self.gui.update_aim_calib_state(e.text),
-            api.ConfigSaved: lambda e: self.gui.show_save_indicator(e.message),
+            api.ConfigSaved: lambda e: (
+                self.gui.show_save_indicator(e.message),
+                (getattr(self.wizard, "on_project_saved", None) or (lambda: None))()   # #t-080
+                if e.message == "Saved!" else None),
+            api.AutosaveStatus: lambda e: self.gui.show_autosave_status(e.text, e.state),   # #t-080
             api.ConfigList: lambda e: self.gui.update_config_list(
                 e.configs, e.current_display),
             api.CurrentConfig: lambda e: self.gui.set_current_config(e.display),

@@ -1,7 +1,9 @@
 """X4 (hub walldance#t-055): the dancer step -- ONE dancer stands on the wall for 10 s and the app sets what
 depends on her.  And the band (#t-050 ②): her height at the network, live, on the Live panel.
 
-The third setup step, after the frame and the empty wall (roadmap 2026-11-25, §3 « A dancer »).  Pure logic: the
+The third setup step, after the frame and the empty wall (roadmap 2026-11-25, §3 « A dancer »).  She stands upright
+and moves slowly side to side (``STEP_ASK``): a still body is what a lamp or a stain on the plate looks like, so her
+foreground alone measures her only when it moves (``fg_ref``, walldance#t-077).  Pure logic: the
 caller (runtime/calibration_flows.py) forces detection on for the step's frames, sets the enhancement the step
 asks for before each frame (``DancerStep.current``) and feeds each processed frame (``observe``).  Three things:
 
@@ -47,6 +49,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 import numpy as np
 
 # --- the step -----------------------------------------------------------------------------------------------
+STEP_ASK = "ONE dancer alone on the wall, upright, moving slowly side to side, for 10 s"   # the toast / tooltip
 STEP_FRAMES = 200            # 10 s at 20 fps
 STEP_MIN_FRAMES = 100        # a step cut short (playback ended) still decides on this many
 STEP_STALL_S = 5.0           # no frame for this long: the step is cut short (the source stopped, or never started)
@@ -59,6 +62,14 @@ PRESENT_MIN_SHARE = 0.25     # her presence: a person seen in at least this shar
 TWO_MIN_SHARE = 0.30         # two people: two persons apart in at least this share of the frames
 PAIR_MIN = 10                # box/group pairs needed to put a group alone in box units (else taken as it is)
 PAIR_RANGE = (0.6, 1.7)      # a box/group ratio outside this is not one body seen twice (a split or a merged group)
+FG_REF_SHARE = 0.5           # the detector misses her (fewer than PAIR_MIN boxes): her foreground alone measures her
+FG_REF_SPREAD = 0.3          # when ONE whole group (not cut by the analysed area's border) is there in at least this
+                             # share of the frames and its height holds within this IQR / median (walldance#t-077:
+                             # 7/12 facade, 0-16 % boxes, one group on her in 100 % of the frames, spread 0.03-0.15)
+FG_REF_MOVE = 0.25           # ... and when that group moves: its centre spans (p10-p90, x or y) at least this x its
+                             # height (7/12: 0.4-4.7; a still difference from the plate, a lamp, stays where it is)
+CHECK_RATIO = 1.5            # a height this far (either way) from the one in use, or from the last one kept, is
+                             # checked before Keep (``result_checks``), as is any height from her foreground alone
 BODY_RANGE = (0.4, 2.0)      # a group alone counts as someone when its height (box units) is within this x the
                              # median box height of the window (the detector's own size gate is 0.3-2.5 x): a
                              # broad difference from the plate (a plate of another exposure, light) is no body
@@ -147,6 +158,7 @@ class Person:
     box: Optional[Box] = None
     group: Optional[Rect] = None
     glare: Optional[float] = None        # share of her body box that is belt glare; None: not measured
+    cut: bool = False                    # a group alone touching the analysed area's border: part of her may be out
 
     @property
     def body(self) -> Rect:
@@ -274,6 +286,39 @@ def glare_share(gray: Optional[np.ndarray], body: Rect) -> Optional[float]:
     return float(np.count_nonzero(glare)) / float(max(1, sub.size))
 
 
+def _cut(fg, r: Rect) -> bool:
+    """A group touching the border of the analysed area (the foreground mask, original px): part of the body may
+    lie outside it (08/10 mur2 4: she hangs at the top edge, a 30 px sliver), so its height is no measure."""
+    m = getattr(fg, "mask", None)
+    if m is None:
+        return False
+    ds = float(getattr(fg, "ds", 4) or 4)
+    x0, y0 = float(fg.x0), float(fg.y0)
+    x1, y1 = x0 + m.shape[1] * ds, y0 + m.shape[0] * ds
+    return r[0] <= x0 + ds or r[1] <= y0 + ds or r[2] >= x1 - ds or r[3] >= y1 - ds
+
+
+def fg_ref(rows: Sequence[Sequence[Person]], k: float = 1.0, share: float = FG_REF_SHARE,
+           spread: float = FG_REF_SPREAD) -> Optional[float]:
+    """Her height (box units) from her foreground alone, for a dancer the detector misses: the frames where she is
+    ONE whole group and nothing else (no box, no other group) are at least ``share`` of the frames and that group's
+    height holds (IQR / median <= ``spread``) and it moves (``FG_REF_MOVE``); then the median x ``k``.  Else None (a
+    sliver at an edge, groups that come and go, two people, a still difference from the plate: no yardstick)."""
+    n = len(rows)
+    gs = [p.group for row in rows if len(row) == 1 for p in row if p.box is None and p.group is not None and not p.cut]
+    if n == 0 or len(gs) < max(PAIR_MIN, share * n):
+        return None
+    q = lambda v, f: sorted(v)[int(f * (len(v) - 1))]
+    hs = [g[3] - g[1] for g in gs]
+    med = q(hs, 0.5)
+    if med <= 0 or (q(hs, 0.75) - q(hs, 0.25)) / med > spread:
+        return None
+    xs, ys = [g[0] + g[2] for g in gs], [g[1] + g[3] for g in gs]                # twice the centre
+    if max(q(xs, 0.9) - q(xs, 0.1), q(ys, 0.9) - q(ys, 0.1)) / 2 < FG_REF_MOVE * med:
+        return None
+    return float(med) * k
+
+
 def observe(boxes: Sequence[Sequence[float]], fg=None, *, conf: float, lb_scale: float = 0.0,
             gray: Optional[np.ndarray] = None, zone_ok=None) -> DancerObs:
     """One processed frame as the step and the band see it.  ``boxes``: (x0, y0, x1, y1, conf) in original px
@@ -312,7 +357,7 @@ def observe(boxes: Sequence[Sequence[float]], fg=None, *, conf: float, lb_scale:
     rest = _merge_groups([tuple(bl.bbox) for i, bl in enumerate(blobs) if i not in used])
     for r in rest:                                   # a group no box covers: someone the detector misses
         if r[3] - r[1] >= 8:
-            persons.append(Person(group=r))
+            persons.append(Person(group=r, cut=_cut(fg, r) if valid else False))
     if gray is not None:                             # her body box: the detector's, else her group's (a blinded
         for p in persons:                            # frame has no box); a broad region is no body (not judged)
             if p.box is not None or p.height <= GLARE_MAX_BODY:
@@ -384,6 +429,7 @@ class DancerResult:
     fg_frames: int = 0                  # frames with a valid foreground
     group_scale: float = 1.0            # box units per group unit (``box_per_group``)
     unseen: bool = False                # nobody measured, but foreground groups moved: the detector misses her
+    by_foreground: bool = False         # measured on her foreground alone (the detector saw her in < PAIR_MIN frames)
     two: float = 0.0                    # share of frames with two people apart
 
     @property
@@ -524,8 +570,15 @@ class DancerStep:
         k, ref = box_per_group(self._pairs), body_ref(self._box_h)
         # a group alone is her only against the boxes' yardstick: with fewer than PAIR_MIN boxes in the 10 s the
         # detector does not see her, and a group alone (a sliver at the frame's edge, a shadow) measures nothing
-        # (08/10 mur2 4: she hangs at the top edge, 4 boxes in 200 frames, 30 px groups read as her height)
-        rows = [[p for p in row if p.box is not None or (ref is not None and body_sized(p.height * k, ref))]
+        # (08/10 mur2 4: she hangs at the top edge, 4 boxes in 200 frames, 30 px groups read as her height) --
+        # unless her foreground alone is a yardstick (``fg_ref``: one whole, steady group in most frames; the 7/12
+        # facade dancer, whom the detector saw in 0-16 % of the frames)
+        by_fg = False
+        if ref is None:
+            ref = fg_ref(self._rows, k)
+            by_fg = ref is not None
+        rows = [[p for p in row if p.box is not None or (ref is not None and not (by_fg and p.cut)
+                                                          and body_sized(p.height * k, ref))]
                 for row in self._rows]
         present = sum(1 for row in rows if row) / n
         two = sum(1 for row in rows if DancerObs(row).apart() >= 2) / n
@@ -544,7 +597,7 @@ class DancerStep:
             else:
                 r.why = "nobody seen on the wall"
             return r
-        r.group_scale = k
+        r.group_scale, r.by_foreground = k, by_fg
         kept = [p for row in rows for p in row]
         r.height_px = med([p.height if p.box is not None else p.height * k for p in kept])
         groups = [p.group_h for p in kept if p.group is not None]
@@ -556,6 +609,35 @@ class DancerStep:
             r.why = "no clean empty-wall check on record: the enhancement is left as it is"
         r.glare = _glare([(p.glare, p.box is not None) for p in kept if p.glare is not None])
         return r
+
+
+def result_checks(r: "DancerResult", current_px: Optional[float] = None,
+                  kept_px: Optional[float] = None) -> List[str]:
+    """What the technician checks on the picture before Keep (walldance#t-077 review): a height measured on her
+    foreground alone (the detector saw her in fewer than PAIR_MIN frames: a shadow attached to her, a second body
+    merged with hers, a light that moves, a dark half of her body change that height and nothing here can tell), and
+    a height more than ``CHECK_RATIO`` x away, either way, from the one in use (``current_px``) or the last one kept
+    (``kept_px``).  [] when there is nothing to check (or nothing was measured)."""
+    h = r.height_px
+    if not h or r.sets_nothing:
+        return []
+    out: List[str] = []
+    if r.by_foreground:
+        out.append(f"measured on her outline alone (the detector saw her in {r.n_box} of {r.frames} frames): "
+                   "her shadow, a second body or a moving light in it changes the height")
+    seen = set()
+    for what, ref in (("the height in use", current_px), ("the last height kept", kept_px)):
+        try:
+            ref = float(ref)
+        except (TypeError, ValueError):
+            continue
+        if ref <= 0 or round(ref) in seen:
+            continue
+        seen.add(round(ref))
+        q = h / ref
+        if q > CHECK_RATIO or q < 1.0 / CHECK_RATIO:
+            out.append(f"{h:.0f} px is {q:.1f} x {what} ({ref:.0f} px)")
+    return out
 
 
 def _glare(rows: Sequence[Tuple[float, bool]]) -> Glare:
@@ -576,18 +658,18 @@ def _glare(rows: Sequence[Tuple[float, bool]]) -> Glare:
 
 
 # --- the band (#t-050 ②) ------------------------------------------------------------------------------------
-LARGER_SQUARES = (1280, 1536)       # the squares the show machines have engines for (beside RECT_PRESETS)
+LARGER_SQUARES = (1280, 1536)       # the squares the show machines have engines for (beside the rectangles)
 
 
 def larger_input(roi_w: int, roi_h: int, imgsz: int, shape=None, net_px: Optional[float] = None) -> str:
-    """The input that shows the dancers largest, when it beats the one running by 5 %: « yolo_shape 1920x1056
-    (~112 px) » / « Image Size 1536 (~92 px) »; "" when none does (or the ROI is unknown)."""
-    from core.input_shape import RECT_PRESETS, letterbox_scale, shape_str
+    """With no zone to fit an input to: the square that shows the dancers largest, when it beats the input running by
+    5 % (« Image Size 1536 gives ~90 px »); "" when none does (or the ROI is unknown).  A rectangle is only ever
+    named by the zone's own proposal, « Use it » (#t-093: one network size in every text)."""
+    from core.input_shape import letterbox_scale
     if roi_w <= 0 or roi_h <= 0:
         return ""
     cur = letterbox_scale(roi_w, roi_h, imgsz, shape)
-    opts = [(letterbox_scale(roi_w, roi_h, 0, r), f"yolo_shape {shape_str(r)}") for r in RECT_PRESETS]
-    opts += [(letterbox_scale(roi_w, roi_h, q), f"Image Size {q}") for q in LARGER_SQUARES]
+    opts = [(letterbox_scale(roi_w, roi_h, q), f"Image Size {q}") for q in LARGER_SQUARES]
     best = max(opts, key=lambda o: o[0])
     if cur <= 0 or best[0] < 1.05 * cur:
         return ""

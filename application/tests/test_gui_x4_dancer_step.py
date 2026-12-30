@@ -74,8 +74,13 @@ def test_the_card_keeps_or_cancels_through_its_buttons():
         _press("dancer_step_keep_btn")
         assert decisions == [True] and not dpg.does_item_exist("dancer_step_modal")
         WallDanceGUI.show_dancer_step_card(me, "Set: ...", "")
+        assert not dpg.does_item_exist("dancer_step_check")          # nothing to check: no orange line
         _press("dancer_step_cancel_btn")
         assert decisions == [True, False] and not dpg.does_item_exist("dancer_step_modal")
+        WallDanceGUI.show_dancer_step_card(me, "Set: ...", "Her height", check="CHECK before Keep: outline alone")
+        assert dpg.get_value("dancer_step_check") == "CHECK before Keep: outline alone"   # t-077: orange, before Keep
+        _press("dancer_step_keep_btn")
+        assert decisions == [True, False, True] and not dpg.does_item_exist("dancer_step_check")
     finally:
         dpg.destroy_context()
 
@@ -86,7 +91,7 @@ def test_the_band_shows_orange_when_too_small():
     _build({})
     try:
         WallDanceGUI.show_dancer_band(None, "warn", "dancer ~75 px at 1280: too small for this input - use the "
-                                                    "larger one (yolo_shape 1920x1056 gives ~112 px)")
+                                                    "larger one (Image Size 1536 gives ~90 px)")
         assert "too small for this input" in dpg.get_value("live_dancer_band")
         col = dpg.get_item_configuration("live_dancer_band")["color"]
         assert [round(c * 255) for c in col[:3]] == list(WARN_ORANGE[:3])
@@ -133,3 +138,6 @@ def test_the_adapter_sends_the_step_and_the_decision_and_paints_its_events():
     handlers[api.DancerStepCard](api.DancerStepCard("Set: ...", ""))
     handlers[api.DancerBand](api.DancerBand("warn", "dancer ~75 px"))
     assert painted == [("card", "Set: ..."), ("band", "warn")]
+    gui.show_dancer_step_card = lambda line, details, check="": painted.append(("check", check))   # t-077
+    handlers[api.DancerStepCard](api.DancerStepCard("Set: ...", "", "CHECK before Keep: x"))
+    assert painted[-1] == ("check", "CHECK before Keep: x")

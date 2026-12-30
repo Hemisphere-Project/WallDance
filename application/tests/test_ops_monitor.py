@@ -414,6 +414,27 @@ def test_gpu_temp_sustain_with_injected_stats():
     assert alerts == []
 
 
+def test_gpu_temp_shipped_value_sits_above_the_laptops_normal_range():
+    """E1 (#t-040 ③): the laptop runs 84-87 C in normal use, its GPU throttling itself at
+    87, so the shipped alert waits for 90: a sustained 88 stays quiet, a sustained 90 rings."""
+    from core.config import OPS_GPU_TEMP_ALERT_C, OPS_GPU_TEMP_SUSTAIN_S
+    assert OPS_GPU_TEMP_ALERT_C == 90
+    temps = {"temp": 88}
+    m = HealthMonitor(gpu_stats_fn=lambda: {"util": 50, "temp": temps["temp"]},
+                      gpu_poll_s=1.0)
+    assert m.gpu_temp_c == OPS_GPU_TEMP_ALERT_C
+    t, alerts = 0.0, []
+    for _ in range(int(OPS_GPU_TEMP_SUSTAIN_S) * 3):
+        t += 1.0
+        alerts += m.tick(t, **_live())
+    assert [a.kind for a in alerts if a.kind == "gpu_temp"] == []
+    temps["temp"] = 90
+    for _ in range(int(OPS_GPU_TEMP_SUSTAIN_S) + 5):
+        t += 1.0
+        alerts += m.tick(t, **_live())
+    assert [a.kind for a in alerts if a.kind == "gpu_temp"] == ["gpu_temp"]
+
+
 # -------------------------------------------------------------- LoopWatchdog
 
 def test_watchdog_evaluate_pure():

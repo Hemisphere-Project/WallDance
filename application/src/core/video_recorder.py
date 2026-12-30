@@ -22,6 +22,7 @@ import numpy as np
 
 from core.config_store import PROJECTS_DIR, sanitize_project_name
 from core.config import RECORDING_CODEC, RECORDING_QUALITY, RECORDING_SLOTS
+from core.frame_times import FrameStamp, FrameTimesWriter, frame_times_path, read_frame_times
 from core.input_transform import IDENTITY, InputTransform
 from core.video_import import SLOT_VIDEO_EXTS   # what the slot listing accepts
 
@@ -83,6 +84,11 @@ class _RecordingJob:
     written (the old loop discarded the queue tail on stop: 30 frames lost on
     a corpus take). The ``.meta`` sidecar is written by the encoder thread
     after the writer is released, i.e. once the file is complete.
+
+    Each frame travels with its ``FrameStamp`` and the encoder writes one
+    ``.frames.csv`` row per frame it puts in the file (B1, ``core.frame_times``):
+    the take keeps its own clock, stalls included.  A row that cannot be written
+    deletes the sidecar: complete or absent.
     """
 
     def __init__(self, path: str, fourcc: str, fps: float,
@@ -94,7 +100,7 @@ class _RecordingJob:
         self.slot = slot
         self.meta_start = meta
         self.meta_stop: dict = {}
-        self.queue: "Queue[Optional[np.ndarray]]" = Queue(maxsize=300)
+        self.queue: "Queue[Optional[Tuple[np.ndarray, FrameStamp]]]" = Queue(maxsize=300)
         self.frames_queued = 0
         self.frames_dropped = 0
         self.frames_written = 0
@@ -102,6 +108,7 @@ class _RecordingJob:
         self.started_at = datetime.now().isoformat(timespec="milliseconds")
         self.stopped_at: Optional[str] = None
         self.error: Optional[str] = None
+        self.frame_times: Optional[str] = None     # the .frames.csv written, None if none
         self.done = threading.Event()
         self._camlog = None
         self._camlog_lock = threading.Lock()
@@ -111,9 +118,9 @@ class _RecordingJob:
     def start(self) -> None:
         self._thread.start()
 
-    def put(self, frame: np.ndarray) -> bool:
+    def put(self, frame: np.ndarray, stamp: FrameStamp) -> bool:
         try:
-            self.queue.put_nowait(frame.copy())
+            self.queue.put_nowait((frame.copy(), stamp))
             self.frames_queued += 1
             return True
         except Full:
@@ -141,6 +148,7 @@ class _RecordingJob:
 
     def _run(self) -> None:
         writer = None
+        times: Optional[FrameTimesWriter] = None
         t0 = time.monotonic()
         try:
             # Create the VideoWriter on THIS thread - required on Windows where some
@@ -156,20 +164,32 @@ class _RecordingJob:
             if self.fourcc == "MJPG":
                 writer.set(cv2.VIDEOWRITER_PROP_QUALITY, RECORDING_QUALITY)
             print(f"[RecorderThread] VideoWriter opened: {self.fourcc} -> {self.path}")
+            times = self._open_frame_times()
             while True:
-                frame = self.queue.get()
-                if frame is None:
+                item = self.queue.get()
+                if item is None:
                     break
+                frame, stamp = item
                 try:
                     writer.write(frame)
                     self.frames_written += 1
                 except Exception as e:
                     self.error = f"write failed: {e}"
                     print(f"[RecorderThread] Error writing frame: {e}")
+                    continue
+                if times is not None:
+                    times = self._write_frame_time(times, self.frames_written - 1, stamp)
         finally:
             elapsed = time.monotonic() - t0
             if writer is not None:
                 writer.release()
+            if times is not None:
+                try:
+                    times.close()
+                    self.frame_times = times.path
+                except Exception as e:
+                    print(f"[Recorder] frame times close failed: {e}")
+                    self._drop_frame_times(times)
             if elapsed > 0 and self.frames_written > 1:
                 self.actual_fps = self.frames_written / elapsed
             else:
@@ -182,6 +202,35 @@ class _RecordingJob:
             print(f"[RecorderThread] wrote {self.frames_written} frames "
                   f"({self.frames_dropped} dropped) at {self.actual_fps:.2f} fps -> {self.path}")
             self.done.set()
+
+    def _open_frame_times(self) -> Optional[FrameTimesWriter]:
+        try:
+            return FrameTimesWriter(frame_times_path(self.path))
+        except Exception as e:
+            print(f"[Recorder] frame times not recorded: {e}")
+            return None
+
+    def _write_frame_time(self, times: FrameTimesWriter, index: int,
+                          stamp: FrameStamp) -> Optional[FrameTimesWriter]:
+        """One sidecar row; on failure the sidecar goes (complete or absent) and None stops it."""
+        try:
+            times.write(index, stamp)
+            return times
+        except Exception as e:
+            print(f"[Recorder] frame times write failed, sidecar dropped: {e}")
+            self._drop_frame_times(times)
+            return None
+
+    @staticmethod
+    def _drop_frame_times(times: FrameTimesWriter) -> None:
+        try:
+            times.close()
+        except Exception:
+            pass
+        try:
+            os.remove(times.path)
+        except OSError:
+            pass
 
     def _write_meta(self) -> None:
         meta = {
@@ -201,6 +250,9 @@ class _RecordingJob:
             "frames_dropped": self.frames_dropped,
             "camlog": os.path.basename(self.path) + ".camlog.jsonl"
                       if os.path.exists(self.path + ".camlog.jsonl") else None,
+            # B1: per-frame times (index, t_s, frame_id, device_ts_ns), the replay clock
+            "frame_times": os.path.basename(self.frame_times)
+                           if self.frame_times and os.path.exists(self.frame_times) else None,
             "error": self.error,
         }
         for key, value in self.meta_start.items():
@@ -242,6 +294,13 @@ class VideoRecorder:
         self._playback_path: Optional[str] = None
         self._playback_fps: float = 30.0
         self._playback_speed: float = 1.0
+        # M3 (#t-030 ④): the take's own clock for the output stage during playback --
+        # the B1 sidecar's times (None: index / fps), the buffered frame's file index, and
+        # the clock read_frame advances (never backwards: a seek back or a loop goes on).
+        self._playback_times: Optional[List[float]] = None
+        self._frame_buffer_index: int = 0
+        self._clock_t: Optional[float] = None
+        self._clock_offset: float = 0.0
         
         # Threaded playback decoder
         self._playback_thread: Optional[threading.Thread] = None
@@ -460,15 +519,21 @@ class VideoRecorder:
         print(f"Started recording to slot {slot}: {filepath}")
         return True
 
-    def write_frame(self, frame: np.ndarray):
-        """Queue a frame for recording (non-blocking)."""
+    def write_frame(self, frame: np.ndarray, stamp: Optional[FrameStamp] = None):
+        """Queue a frame for recording (non-blocking).
+
+        ``stamp`` = when the frame arrived (the IDS acquisition thread passes the
+        camera's frame id and timestamp with it); without one the frame is stamped
+        here, on the caller's thread.  It becomes the frame's ``.frames.csv`` row."""
         job = self._job
         if not self.is_recording or job is None:
             return
+        if stamp is None:
+            stamp = FrameStamp(time.perf_counter())
         h, w = frame.shape[:2]
         if (w, h) != job.size:
             frame = cv2.resize(frame, job.size)
-        if job.put(frame):
+        if job.put(frame, stamp):
             self._status.recording_frames += 1
 
     def append_camlog(self, sample: dict) -> None:
@@ -599,10 +664,15 @@ class VideoRecorder:
             # main loop; read_frame reuses it while the transform matches.
             xf = self._input_transform
             frame_xf = None if xf.is_identity else (xf, xf.apply(frame))
+            try:                      # the frame's position in the file (M3: its take time)
+                index = int(reader.get(cv2.CAP_PROP_POS_FRAMES)) - 1
+            except Exception:
+                index = frame_count
             with self._frame_lock:
                 self._frame_buffer = frame.copy()
                 self._frame_buffer_xf = frame_xf
                 self._frame_new = True
+                self._frame_buffer_index = max(0, index)
                 self._playback_frame_count = frame_count
             
             frame_count += 1
@@ -641,6 +711,9 @@ class VideoRecorder:
             return False
         
         self._playback_path = filepath
+        self._playback_times = read_frame_times(filepath)    # M3: None -> index / fps
+        self._clock_t = None
+        self._clock_offset = 0.0
 
         # Try to read actual FPS from sidecar .meta (written at recording
         # time with the real measured frame rate).  Fall back to the FPS
@@ -719,6 +792,7 @@ class VideoRecorder:
             self._status.playback_frame = target
         else:
             self._playback_frame_count = 0
+        self._frame_buffer_index = self._playback_frame_count
 
         self._playback_thread = threading.Thread(target=self._playback_decoder_thread, daemon=True)
         self._playback_thread.start()
@@ -761,6 +835,7 @@ class VideoRecorder:
             self._status.playback_frame = self._playback_frame_count
             # Mark consumed so we don't re-process the same frame
             self._frame_new = False
+            self._advance_clock(self._frame_buffer_index)
             # Identity = the old .copy(); a transform makes the new array itself
             # -- or copies the decoder thread's pre-transformed frame (the
             # caller may draw on what it gets, so it always owns a fresh array).
@@ -769,6 +844,35 @@ class VideoRecorder:
                 return pre[1].copy()
             return self._input_transform.apply_copy(self._frame_buffer)
     
+    def _take_seconds(self, index: int) -> float:
+        """M3: seconds of file frame ``index`` on the take's own clock -- its ``.frames.csv``
+        (B1) when it has one, ``index / fps`` otherwise (past its last row: on at fps), the
+        clock B1's offline replay runs on."""
+        rate = self._playback_fps if self._playback_fps > 0 else 20.0
+        times = self._playback_times
+        if times:
+            if index < len(times):
+                return times[index]
+            return times[-1] + (index - len(times) + 1) / rate
+        return index / rate
+
+    def _advance_clock(self, index: int) -> None:
+        """read_frame, under the frame lock: the frame handed out sets the clock.  A seek
+        back or a loop does not turn it back: it goes on one frame period later."""
+        t = self._take_seconds(max(0, int(index)))
+        last = self._clock_t
+        if last is not None and t + self._clock_offset < last:
+            rate = self._playback_fps if self._playback_fps > 0 else 20.0
+            self._clock_offset = last + 1.0 / rate - t
+        self._clock_t = t + self._clock_offset
+
+    def playback_clock(self) -> float:
+        """M3 (#t-030 ④): the output stage's clock while a take plays -- the take's seconds at
+        the last frame read_frame handed out (reset by each start).  Two
+        playbacks of one file read the same times, whatever the speed, pauses or load."""
+        t = self._clock_t
+        return 0.0 if t is None else t
+
     def set_playback_speed(self, speed: float):
         """Set playback speed multiplier (e.g. 0.5, 1.0, 2.0)."""
         if speed <= 0:
@@ -822,6 +926,7 @@ class VideoRecorder:
                 self._frame_buffer_xf = None
                 self._frame_new = True
                 self._playback_frame_count = int(self._reader.get(cv2.CAP_PROP_POS_FRAMES)) - 1
+                self._frame_buffer_index = self._playback_frame_count
     
     def prev_frame(self):
         """Step backward one frame (when paused)."""
@@ -841,6 +946,7 @@ class VideoRecorder:
                 self._frame_buffer_xf = None
                 self._frame_new = True
                 self._playback_frame_count = int(self._reader.get(cv2.CAP_PROP_POS_FRAMES)) - 1
+                self._frame_buffer_index = self._playback_frame_count
 
     def seek_frame(self, frame_index: int) -> bool:
         """Jump playback to an absolute frame index.
@@ -864,6 +970,7 @@ class VideoRecorder:
             self._frame_buffer_xf = None
             self._frame_new = True
             self._playback_frame_count = target
+            self._frame_buffer_index = self._playback_frame_count
         self._status.playback_frame = target
         return True
     

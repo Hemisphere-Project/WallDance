@@ -5,7 +5,7 @@
 > sweep (`_cb_run_calib_sweep`), `tracker_intermittent_confirm` (`app.py:1125`), and — 2026-06-24/25
 > — the **known-N tuning build + the θ_s/θ_m/`tracker_max_age` per-scene writer + the imgsz
 > dark-probe** (`tests/known_n.py` K1, `calib2.aggregate` `imgsz_probe` K3, the phase-④ "Tune
-> (known-N)" button). **[ROADMAP.md](ROADMAP.md) §3.2 marks known-N COMPLETE.** Don't plan from
+> (known-N)" button). **[ROADMAP.md](../ROADMAP.md) §3.2 marks known-N COMPLETE.** Don't plan from
 > §5–§7 without checking ROADMAP.
 
 **Date:** 2026-06-16 · **Status:** DRAFT for operator decision. Grounded in the

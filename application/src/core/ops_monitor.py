@@ -10,8 +10,9 @@ input is injected) so the logic is unit-testable without a rig:
   (fps drop, no detection, camera down, GPU temp) with sustain windows and
   per-kind cooldowns. Clock is passed in, so tests advance a float.
 - LoopWatchdog: a daemon thread observing a heartbeat the main loop updates;
-  reports hangs (with a faulthandler stack dump) but takes no recovery
-  actions itself. Long legitimate blocks (model loads, project switches)
+  reports hangs (with a faulthandler stack dump, armed as a C timer so it
+  reaches the log under the tee and through a GIL-holding hang) but takes
+  no recovery actions itself. Long legitimate blocks (model loads, project switches)
   are suppressed via push_busy()/pop_busy().
 """
 import faulthandler
@@ -127,6 +128,16 @@ class ReadinessReport:
         return f"Go-Live check: {line}", STATUS_COLORS.get(state, STATUS_COLORS["fail"])
 
 
+def check_recipe(*, deviations, line: str, project: str = "") -> CheckResult:
+    """A5 (#t-026 ③): the project against the validated recipe (config_schema.recipe_deviations).  A
+    deviation is a warning, never a failure: a project may run another recipe on purpose, the row only makes
+    it visible before the show (audit 2026-11 config-surface F1: nothing compared them)."""
+    if not deviations:
+        return CheckResult("recipe", "ok", line)
+    who = f"{project}: " if project else ""
+    return CheckResult("recipe", "warn", f"{who}{len(deviations)} off the validated recipe - {line}")
+
+
 def check_camera(*, is_open: bool, reconnecting: bool, source: str, fps: float,
                  min_fps: float, ids_frames: int = 0,
                  ids_dropped: int = 0, link: Optional[dict] = None) -> CheckResult:
@@ -211,12 +222,13 @@ def check_tensorrt(*, trt_requested: bool, trt_active: bool,
 
 def check_input_shape(*, requested: Optional[Tuple[int, int]], running: Optional[Tuple[int, int]],
                       imgsz: int, fallback_reason: Optional[str] = None,
-                      roi_w: int = 0, roi_h: int = 0) -> CheckResult:
+                      roi_w: int = 0, roi_h: int = 0, offer: str = "") -> CheckResult:
     """P1: the network's input -- the square ``imgsz`` or the project's rectangle (height x width).
 
     A rectangle the project asks for but cannot run (no engine) is a warning: the square runs instead, with
-    the dancer smaller at the network.  The detail gives the letterbox padding share for the ROI."""
-    from core.input_shape import padding_share, pick_shape, shape_str
+    the dancer smaller at the network.  The detail gives the letterbox padding share for the ROI.  #t-093: on the
+    square, ``offer`` is the size « Use it » offers, worded (``core.fit_input.fitted_offer``); "": none is named."""
+    from core.input_shape import padding_share, shape_str
     pad = ""
     if roi_w > 0 and roi_h > 0:
         pad = f", {100 * padding_share(roi_w, roi_h, imgsz, running):.0f} % padding for the {roi_w}x{roi_h} ROI"
@@ -231,12 +243,7 @@ def check_input_shape(*, requested: Optional[Tuple[int, int]], running: Optional
                            + (f" ({why})" if why else "") + pad + " - nothing to do: the show runs on the square")
     if running:
         return CheckResult("net input", "ok", f"{shape_str(running)} (rectangle){pad}")
-    hint = ""
-    if roi_w > 0 and roi_h > 0:
-        better = pick_shape(roi_w, roi_h)
-        if better:
-            hint = f"; this ROI's shape suits yolo_shape {shape_str(better)}"
-    return CheckResult("net input", "ok", f"square {imgsz}{pad}{hint}")
+    return CheckResult("net input", "ok", f"square {imgsz}{pad}" + (f"; {offer}" if offer else ""))
 
 
 def probe_osc_udp(ip: str, port: int, timeout_s: float) -> Tuple[str, str]:
@@ -346,6 +353,30 @@ def check_empty_wall(*, status: str, detail: str = "", light_ratio: Optional[flo
                        + ("" if ok else " - Calibrate on the empty wall (2 - Calibrate)"))
 
 
+MARKERS_WARN_POINTS_FRAMES = 100     # ~5 s of points out with no tape seen: the costume is not giving it
+
+
+def check_markers(*, seen_frames: int, points_frames: int,
+                  warn_points_frames: int = MARKERS_WARN_POINTS_FRAMES, failed: str = "") -> CheckResult:
+    """#t-076: the marker source (project key ``marker_source``; the row exists only while it is on).
+    ``seen_frames``: frames the costume's tape was seen since the key went on; ``points_frames``: frames
+    points went out meanwhile.  Tape seen: ok.  Nothing seen and nothing out (an empty wall, STANDBY): not
+    checked.  Points out for ``warn_points_frames`` frames and never the tape: warn -- the dancers are
+    followed without it (another costume, the tape hidden or off the lit band).  ``failed``: the error that
+    stopped it (the pipeline's ``marker_error``): fail, whatever it saw before."""
+    if failed:
+        return CheckResult("markers", "fail",
+                           f"stopped after an error ({failed}) - the dancers are followed without it; "
+                           "untick and tick Markers to retry")
+    if seen_frames > 0:
+        return CheckResult("markers", "ok", f"on, costume tape seen ({seen_frames} frames)")
+    if points_frames >= warn_points_frames:
+        return CheckResult("markers", "warn",
+                           f"on, but no costume tape seen while points go out ({points_frames} frames) - "
+                           "the dancers are followed without it")
+    return CheckResult("markers", "skip", "on - not checked yet: no tape seen (empty wall)")
+
+
 def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale: float, imgsz: int,
                       target_px: float = 100.0, sizes: Tuple[int, ...] = (960, 1280, 1536),
                       now: Optional[float] = None, max_age_s: float = 1800.0,
@@ -358,14 +389,13 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
     (Phase 2b: quality knee 83-110 px).  Below that: the ROI long side that would reach it at the current
     size, and the smallest image size that would (1920 is too slow on the show laptop).
 
-    P4 (Plan Cordée rev 2): ``shape`` is the rectangle the network runs (P1), None for the square; with the
-    ROI's size, a square that leaves the dancer small names the rectangle that would bring her up first.
+    P4 (Plan Cordée rev 2): ``shape`` is the rectangle the network runs (P1), None for the square.
 
     #t-070 F2b: ``fitted`` is the input fitted to the zone, worded (``core.fit_input.fitted_tip``): given, it is the
-    one input named (no built rectangle, no larger square) -- "" when it shows her no larger, and the row then names
-    the ROI alone.  None: no proposal (no zone), the rule above."""
+    one input named (no larger square) -- "" when it shows her no larger, and the row then names the ROI alone.
+    None: no proposal (no zone), the rule above; no rectangle is named then either (#t-093)."""
     import time as _time
-    from core.input_shape import letterbox_scale, pick_shape, shape_str
+    from core.input_shape import shape_str
     now = _time.time() if now is None else now
     if not measured or not lb_scale or now - measured[2] > max_age_s:
         return CheckResult("dancer size", "skip", not_measured or     # X4: the app names the dancer step
@@ -382,21 +412,14 @@ def check_dancer_size(*, measured: Optional[Tuple[float, int, float]], lb_scale:
                     + (f" ({roi_w}x{roi_h} now)" if roi_w > 0 and roi_h > 0 else ""))
         return CheckResult("dancer size", "warn", f"{detail}, below the ~{target_px:.0f} px YOLO needs: "
                            + "; ".join(tips))
-    tips = []
-    if not shape and roi_w > 0 and roi_h > 0:
-        rect = pick_shape(roi_w, roi_h)
-        if rect:
-            rect_net = h * letterbox_scale(roi_w, roi_h, imgsz, rect)
-            tips.append(f"the ROI's own shape: yolo_shape {shape_str(rect)} gives ~{rect_net:.0f} px")
     if shape:
-        if roi_w > 0 and roi_h > 0:
-            tips.append(f"narrow the ROI to the dancers' area ({roi_w}x{roi_h} now)")
         return CheckResult("dancer size", "warn", f"{detail}, below the ~{target_px:.0f} px YOLO needs: "
-                           + "; ".join(tips or ["narrow the ROI to the dancers' area"]))
+                           "narrow the ROI to the dancers' area"
+                           + (f" ({roi_w}x{roi_h} now)" if roi_w > 0 and roi_h > 0 else ""))
     roi_long = float(imgsz) / float(lb_scale)            # the letterbox fits the ROI's long side
     roi_ok = h * float(imgsz) / target_px
     bigger = [s for s in sizes if s > imgsz and net * s / float(imgsz) >= target_px]
-    tips.append(f"{'or ' if tips else ''}narrow the ROI to the dancers' area (long side {roi_long:.0f} -> <= {roi_ok:.0f} px)")
+    tips = [f"narrow the ROI to the dancers' area (long side {roi_long:.0f} -> <= {roi_ok:.0f} px)"]
     if bigger:
         tips.append(f"or Image Size {bigger[0]} (Advanced > Model)")
     elif imgsz < max(sizes):
@@ -739,7 +762,7 @@ def no_light_line(level: float, alert: bool = False) -> str:
 
 @dataclass
 class Alert:
-    kind: str  # "fps_drop" | "no_detection" | "camera_down" | "gpu_temp" | "over_cap"
+    kind: str  # "fps_drop" | "no_detection" | "camera_down" | "gpu_temp" | "over_cap" | "height_stale" | ...
     message: str
     data: dict = field(default_factory=dict)
 
@@ -811,6 +834,9 @@ class HealthMonitor:
         self._light_ref: Optional[str] = None
         self._no_light_dn: Optional[float] = None   # H2: « no light » holds, at this level (DN) when it began
         self.cleared: List[str] = []         # alert kinds whose condition ended (strip entries to drop)
+        # E2 (#t-040 ②): every kind stays in the alerts strip until its condition ends -- the kinds fired and
+        # not yet cleared (``_end``).  light_changed and plate_stale keep their own episode flags.
+        self._shown: set = set()
 
     def pop_cleared(self) -> List[str]:
         out, self.cleared = self.cleared, []
@@ -821,7 +847,17 @@ class HealthMonitor:
         if last is not None and now - last < self.cooldown_s:
             return
         self._last_fired[alert.kind] = now
+        self._shown.add(alert.kind)
         out.append(alert)
+
+    def _end(self, kind: str) -> None:
+        """E2 (#t-040 ②): the condition behind ``kind`` ended -- its strip entry goes (``cleared``), and the next
+        episode rings at once (its cooldown counted from this one would hide it from the strip).  No-op when
+        nothing of that kind is on the strip."""
+        if kind in self._shown:
+            self._shown.discard(kind)
+            self._last_fired.pop(kind, None)
+            self.cleared.append(kind)
 
     def _baseline(self) -> Optional[float]:
         if len(self._fps_samples) < self.min_baseline_samples:
@@ -836,9 +872,11 @@ class HealthMonitor:
              height_gate: Optional[Tuple[float, float]] = None,
              light_ratio: Optional[float] = None, light_ref: str = "",
              picture_dn: Optional[float] = None,
-             points: Optional[dict] = None) -> List[Alert]:
+             points: Optional[dict] = None,
+             height_proposal: Optional[int] = None) -> List[Alert]:
         out: List[Alert] = []
         self._points = points          # F4h: what OSC sends (core/points_report.points_summary), None = unknown
+        self._height_proposal = height_proposal   # #t-082: the height guard's proposal on screen (px), None = none
         live = (in_run and camera_open and not camera_reconnecting
                 and not playback_active and model_ready)
 
@@ -867,6 +905,7 @@ class HealthMonitor:
                         {"fps": fps, "baseline": baseline}), out)
             else:
                 self._fps_low_since = None
+                self._end("fps_drop")
                 # Only healthy samples feed the baseline, so a slow decay
                 # cannot drag the reference down with it.
                 self._fps_samples.append((now, fps))
@@ -875,6 +914,7 @@ class HealthMonitor:
                     self._fps_samples.pop(0)
         else:
             self._fps_low_since = None
+            self._end("fps_drop")              # out of the live show, the fps condition is not defined
 
         # --- no detection ---------------------------------------------------
         if live and n_tracked == 0:
@@ -896,6 +936,7 @@ class HealthMonitor:
                     {"seconds": now - self._no_det_since}), out)
         else:
             self._no_det_since = None
+            self._end("no_detection")
 
         # --- reported tracks capped at max_persons (bug 12c) -----------------
         # Unlike fps/no-detection this also matters during playback rehearsal
@@ -913,6 +954,7 @@ class HealthMonitor:
                     {"n_over_cap": n_over_cap}), out)
         else:
             self._over_cap_since = None
+            self._end("over_cap")
 
         # --- person-height staleness (⑤d) -------------------------------------
         # Median of RAW detection heights (pre-size-gate) vs the configured
@@ -931,11 +973,16 @@ class HealthMonitor:
                     f"Person height calibration looks stale - live median "
                     f"detection ~{height_median:.0f}px outside the gate "
                     f"{lo:.0f}-{hi:.0f}px for "
-                    f"{now - self._height_stale_since:.0f}s - no confident full skeleton to "
-                    f"re-measure it yet (Advanced > Person height)",
-                    {"median": height_median, "lo": lo, "hi": hi}), out)
+                    f"{now - self._height_stale_since:.0f}s - "
+                    + (f"the height guard proposes {int(height_proposal)} px: Use it or Ignore on the band over "
+                       f"the picture" if height_proposal else
+                       "no height proposed yet (the height guard needs confident full skeletons; it never sets "
+                       "the height itself) - Advanced > Person height"),
+                    {"median": height_median, "lo": lo, "hi": hi,
+                     **({"proposal": int(height_proposal)} if height_proposal else {})}), out)
         else:
             self._height_stale_since = None
+            self._end("height_stale")
 
         # --- light changed since the empty-wall snapshot -----------------------
         # ``light_ratio``: the caller's 10 s median (that is the sustain), in standby too -- a project
@@ -987,6 +1034,7 @@ class HealthMonitor:
                     {"seconds": now - self._cam_down_since}), out)
         else:
             self._cam_down_since = None
+            self._end("camera_down")
 
         # --- gpu temp -------------------------------------------------------
         if self.gpu_stats_fn is not None and now - self._last_gpu_poll >= self.gpu_poll_s:
@@ -1008,6 +1056,7 @@ class HealthMonitor:
                         {"temp": stats["temp"]}), out)
             else:
                 self._gpu_hot_since = None
+                self._end("gpu_temp")
 
         return out
 
@@ -1015,7 +1064,7 @@ class HealthMonitor:
         """F2 (Plan Cordée rev 2, C5 ②): a stale empty-wall snapshot is a persistent alert.  ``plate_stale``:
         "" while the snapshot holds, else why it does not (the foreground latched « plate stale » at a time,
         or the camera was changed by hand); both hold until a new snapshot.  One alert per episode, kept in
-        the alerts strip (ui.adapter.STRIP_ALERTS); cleared when a new snapshot ends the episode."""
+        the alerts strip (as every kind since E2); cleared when a new snapshot ends the episode."""
         out: List[Alert] = []
         alerted = getattr(self, "_plate_stale_alerted", False)
         if plate_stale and not alerted:
@@ -1035,25 +1084,45 @@ class HealthMonitor:
 # Loop watchdog
 # --------------------------------------------------------------------------
 
+STACK_TIMER_ARM_S = 1.0   # A3: the stack timer is re-armed at most once a second (one arming costs ~0.7 ms)
+
+
 class LoopWatchdog:
     """Daemon thread that reports main-loop hangs; takes no recovery actions.
 
     The main loop calls beat() every iteration. Long legitimate blocks
     (model load, TRT build, project switch) are bracketed with
     push_busy()/pop_busy() - a re-entrant counter - so they never read as
-    hangs. On a real hang the default handler prints an [Alert] line and
-    dumps all thread stacks via faulthandler (the stuck stack is the
-    diagnosis), once per episode, with a "resumed" line on recovery.
+    hangs. On a real hang the default handler prints an [Alert] line, once
+    per episode, with a "resumed" line on recovery.
+
+    A3 (#t-024, audit 2026-11 config-ops#5): the thread stacks - the
+    diagnosis - are written by ``faulthandler.dump_traceback_later``, a C
+    thread that needs neither the GIL nor ``sys.stderr``.  The tee that
+    replaces ``sys.stderr`` has no ``fileno()``, so the old dump into it
+    wrote nothing; and a main loop stuck in a C call that holds the GIL
+    never lets this Python thread run until it is over.  beat() re-arms the
+    timer at most once a second, at ``hang_s``, on ``dump_fd()`` (the app
+    log's descriptor) or else a real stderr; push_busy() and stop() cancel
+    it.  The hang decision counts from the last arming, so the timer has
+    fired when the [Alert] line is printed: the line points at that dump
+    instead of writing a second one.  With no timer (no
+    descriptor, arming failed, not re-armed since a busy block) the handler
+    dumps the stacks itself, to the same descriptor.
     """
 
     def __init__(self, *, hang_s: float = OPS_WATCHDOG_HANG_S,
                  poll_s: float = OPS_WATCHDOG_POLL_S,
                  on_hang: Optional[Callable[[float], None]] = None,
-                 on_resume: Optional[Callable[[float], None]] = None):
+                 on_resume: Optional[Callable[[float], None]] = None,
+                 dump_fd: Optional[Callable[[], Optional[int]]] = None,
+                 arm_s: float = STACK_TIMER_ARM_S):
         self.hang_s = hang_s
         self.poll_s = poll_s
+        self.arm_s = arm_s
         self.on_hang = on_hang or self._default_on_hang
         self.on_resume = on_resume or self._default_on_resume
+        self._dump_fd = dump_fd
         self._last_beat = time.monotonic()
         self._busy_depth = 0
         self._busy_lock = threading.Lock()
@@ -1061,13 +1130,69 @@ class LoopWatchdog:
         self._hang_started: Optional[float] = None
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._armed_at: Optional[float] = None    # when the stack timer was last armed; None = not armed
+        self._timer_failed = False
 
-    @staticmethod
-    def _default_on_hang(age: float) -> None:
+    # -- where the stacks go ------------------------------------------------
+    def _dump_target(self) -> Optional[int]:
+        """A descriptor C can write: ``dump_fd()`` (the app log), else the first stderr that has one."""
+        if self._dump_fd is not None:
+            try:
+                fd = self._dump_fd()
+            except Exception:
+                fd = None
+            if fd is not None:
+                return fd
+        for stream in (sys.stderr, sys.__stderr__):
+            try:
+                return stream.fileno()
+            except Exception:
+                continue
+        return None
+
+    def _arm(self, now: float) -> None:
+        with self._busy_lock:
+            if self._thread is None or self._busy_depth > 0 or self._timer_failed:
+                return
+            fd = self._dump_target()
+            if fd is None:
+                return
+            try:
+                faulthandler.dump_traceback_later(self.hang_s, repeat=False, file=fd, exit=False)
+            except Exception as e:  # noqa: BLE001 - the watchdog must never stop the loop
+                self._timer_failed = True
+                print(f"[Watchdog] stack timer unavailable ({type(e).__name__}: {e}); "
+                      "a hang dumps its stacks from the watchdog thread")
+                return
+            self._armed_at = now
+
+    def _disarm(self) -> None:
+        """Cancel the stack timer. Called with ``_busy_lock`` held."""
+        if self._armed_at is not None:
+            self._armed_at = None
+            try:
+                faulthandler.cancel_dump_traceback_later()
+            except Exception:
+                pass
+
+    def _timer_fired(self, now: float) -> bool:
+        armed_at = self._armed_at
+        return armed_at is not None and now - armed_at >= self.hang_s
+
+    # -- handlers -----------------------------------------------------------
+    def _default_on_hang(self, age: float) -> None:
+        if self._timer_fired(time.monotonic()):
+            print(f"[Alert] Main loop hang: no heartbeat for {age:.1f}s "
+                  "- thread stacks in the « Timeout » dump next to this line")
+            return
         print(f"[Alert] Main loop hang: no heartbeat for {age:.1f}s "
               "- thread stacks follow")
+        fd = self._dump_target()
+        if fd is None:
+            return
         try:
-            faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+            sys.stdout.flush()
+            faulthandler.dump_traceback(file=fd, all_threads=True)
         except Exception:
             pass
 
@@ -1075,18 +1200,24 @@ class LoopWatchdog:
     def _default_on_resume(duration: float) -> None:
         print(f"[Alert] Main loop resumed after {duration:.1f}s")
 
+    # -- the main loop's side -------------------------------------------------
     def beat(self) -> None:
-        self._last_beat = time.monotonic()
+        now = time.monotonic()
+        self._last_beat = now
+        if (self._thread is not None and not self._timer_failed
+                and (self._armed_at is None or now - self._armed_at >= self.arm_s)):
+            self._arm(now)
 
     def push_busy(self, reason: str = "") -> None:
         with self._busy_lock:
             self._busy_depth += 1
+            self._disarm()            # a TRT build or a project switch is not a hang: no dump
 
     def pop_busy(self) -> None:
         with self._busy_lock:
             self._busy_depth = max(0, self._busy_depth - 1)
             if self._busy_depth == 0:
-                self._last_beat = time.monotonic()
+                self._last_beat = time.monotonic()    # the next beat() re-arms the timer
 
     @staticmethod
     def evaluate(last_beat: float, now: float, hang_s: float, busy_depth: int,
@@ -1101,13 +1232,16 @@ class LoopWatchdog:
     def _run(self) -> None:
         while not self._stop.wait(self.poll_s):
             now = time.monotonic()
-            age = self.evaluate(self._last_beat, now, self.hang_s,
-                                self._busy_depth, self._reported)
-            if age is not None:
+            last_beat = self._last_beat
+            armed_at = self._armed_at
+            # Counted from the last arming (at most arm_s before the last beat), so the C timer, armed at hang_s,
+            # has written the stacks by the time the line says so; the line itself reports the heartbeat's age.
+            since = armed_at if armed_at is not None and armed_at <= last_beat else last_beat
+            if self.evaluate(since, now, self.hang_s, self._busy_depth, self._reported) is not None:
                 self._reported = True
-                self._hang_started = self._last_beat
+                self._hang_started = last_beat
                 try:
-                    self.on_hang(age)
+                    self.on_hang(now - last_beat)
                 except Exception:
                     pass
             elif self._reported and now - self._last_beat < self.hang_s:
@@ -1129,10 +1263,14 @@ class LoopWatchdog:
         self._thread.start()
 
     def stop(self) -> None:
+        """Stop the thread and cancel the stack timer: after this, a slow step (a recording finalised at
+        shutdown) writes no « Timeout » dump.  The main loop calls it first thing in its shutdown (A3)."""
         self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-            self._thread = None
+        thread, self._thread = self._thread, None     # beat() arms nothing from here on
+        with self._busy_lock:
+            self._disarm()
+        if thread is not None:
+            thread.join(timeout=2.0)
 
 
 # --------------------------------------------------------------------------
@@ -1502,7 +1640,11 @@ def health_alert_rows(mon: HealthMonitor, now: float) -> List[CheckResult]:
         out.append(CheckResult("over cap", "warn", f"more people than max_persons for {s:.0f} s - "
                                                    + MAX_DANCERS_HOW))
     s = held(mon._height_stale_since, mon.height_stale_s)
-    if s is not None:
+    prop = getattr(mon, "_height_proposal", None)       # #t-082: the guard proposes, the operator decides
+    if s is not None and prop:
+        out.append(CheckResult("height", "warn", f"the dancers' height looks stale - the band proposes {int(prop)} px: "
+                                                 "Use it or Ignore"))
+    elif s is not None:
         out.append(CheckResult("height", "warn", "the dancers' height looks stale - a dancer standing 10 s at "
                                                  "the far wall"))
     return out
@@ -1539,9 +1681,14 @@ def _rank(name: str) -> int:
     return HEALTH_PRIORITY.index(name) if name in HEALTH_PRIORITY else len(HEALTH_PRIORITY)
 
 
+SETUP_ROWS = ("enhancement", "ROI", "plate exposure")    # H3's setup rows (in the line when they fail)
+
+
 def health_line(rows) -> HealthLineState:
     """The worst row wins (``worst_status``); between rows of that state, ``HEALTH_PRIORITY`` picks.  Green
-    only when every row is ok: a row not checked is never green, no rows is not checked."""
+    only when every row is ok: a row not checked is never green, no rows is not checked.  A setup row
+    (``SETUP_ROWS``) names the line only while no row ranked before it warns or fails: that row names it, the
+    line keeps the worst state (7/12: the red enhancement row hid « camera stalls » all evening)."""
     rows = list(rows)
     state = worst_status(r.status for r in rows)
     if not rows:
@@ -1552,6 +1699,10 @@ def health_line(rows) -> HealthLineState:
         return HealthLineState("ok", f"OK - all {len(rows)} checks fine ({shown})", rows=rows)
     worst = [r for r in rows if r.status == state] or [r for r in rows if r.status not in _STATUS_ORDER]
     top = min(worst, key=lambda r: (not isinstance(r, CauseResult), _rank(r.name)))   # H4: a cause first
+    if top.name in SETUP_ROWS:
+        live = [r for r in rows if r.status in ("warn", "fail") and _rank(r.name) < min(map(_rank, SETUP_ROWS))]
+        top = min(live, key=lambda r: (-_STATUS_ORDER[r.status], not isinstance(r, CauseResult), _rank(r.name)),
+                  default=top)
     others = [r.name for r in sorted(rows, key=lambda r: (-_STATUS_ORDER.get(r.status, 3), _rank(r.name)))
               if r is not top and r.status != "ok"]
     more = f"   (+{len(others)}: {', '.join(others[:3])}{', ...' if len(others) > 3 else ''})" if others else ""
@@ -1618,6 +1769,8 @@ def reference_state(reference) -> Tuple[str, str]:
         return "ok", "lines up with the camera" + (f" ({float(shift):.1f} px)" if shift is not None else "")
     if st in ("moved", "other_wall", "refused", "dark_plate", "blind"):
         return "fail", text
+    if st == "scene_changed":          # #t-084: the light or a rope changed, the camera did not move
+        return "warn", text
     return "skip", text or "not checked against the camera"
 
 

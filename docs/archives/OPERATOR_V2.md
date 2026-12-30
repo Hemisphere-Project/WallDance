@@ -53,7 +53,7 @@ only** (§8) unless told otherwise.
 [../projects/CORPUS_NOTES.md](../../projects/CORPUS_NOTES.md) (measured scene physics + the 12-slot
 corpus map), [OPTICS.md](../OPTICS.md) (lens/distance envelopes), [TUNING.md](../TUNING.md) (the
 replay/tune/scoring toolchain Track G drives), [KNOBS.md](KNOBS.md) (historical knob evidence →
-governed forward by Track S/G), [GUI_STACK_AUDIT.md](../GUI_STACK_AUDIT.md) (DPG-vs-PySide decision),
+governed forward by Track S/G), [GUI_STACK_AUDIT.md](GUI_STACK_AUDIT.md) (DPG-vs-PySide decision),
 [DECOMPOSITION_PLAN.md](DECOMPOSITION_PLAN.md) (core/runtime/ui split, Phases 0–4 done). The
 2026-06-15 five-dimension audit + readiness validation that produced this doc were distilled into
 it; their raw outputs are ephemeral (not committed).

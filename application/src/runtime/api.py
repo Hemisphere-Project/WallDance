@@ -209,6 +209,20 @@ class SetForeground(Command):
 
 
 @dataclass(frozen=True)
+class SetMarkerSource(Command):
+    """#t-076: the costume's retroreflective tape as a detection source (« Markers », 3 Live;
+    project key marker_source, default off).  Off = exactly the detection without it."""
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class SetRopeSource(Command):
+    """#t-092: the ropes as a co-detector of the sent points (« Ropes », 3 Live; project key rope_source,
+    default off).  Off = exactly the output without it."""
+    enabled: bool
+
+
+@dataclass(frozen=True)
 class SetStaticGhostGuard(Command):
     """Static-ghost guard: a figure that never moves cannot take or keep a slot
     a moving dancer needs (default ON)."""
@@ -243,7 +257,7 @@ class ToggleIrBelt(Command):
 
 @dataclass(frozen=True)
 class ToggleOscState(Command):
-    """Opt-in OSC /walldance/dancer/state [id, state, age_s]; default OFF."""
+    """OSC /walldance/dancer/state [id, state, age_s]; default ON."""
     enabled: bool
 
 
@@ -333,6 +347,19 @@ class DismissSwipeNotice(Command):
 @dataclass(frozen=True)
 class SetPersonHeight(Command):
     value: int
+
+
+@dataclass(frozen=True)
+class UseHeightProposal(Command):
+    """#t-082: « Use N px » on the height guard's band -- the operator takes its proposal (``value``: the px its button
+    showed).  His change: saved by the autosave.  Nothing happens when no proposal of that size stands any more."""
+    value: int
+
+
+@dataclass(frozen=True)
+class IgnoreHeightProposal(Command):
+    """#t-082: « Ignore » on the height guard's band -- the proposal goes, its size stays quiet a while."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -628,8 +655,9 @@ class StartDancerStep(Command):
 @dataclass(frozen=True)
 class UseFittedInput(Command):
     """#t-070 F2a: « Use it » under the zone -- run the network input fitted to the zone (core/fit_input.py): the
-    project's model reloads at that shape, STANDBY only (refused in RUN), onto an engine that exists (never builds
-    one); not saved, as a manual change (Save the project to keep it)."""
+    project's model reloads at that shape, onto an engine that exists (never builds one).  #t-083: the operator's
+    press in STANDBY and in RUN (a few seconds without tracking); a remote one stays STANDBY only (remote_api HEAVY).
+    Held out of the autosave until its FPS hold (#t-080)."""
     pass
 
 
@@ -1034,6 +1062,7 @@ class DancerStepCard(Event):
     answers with a DancerStepDecision."""
     line: str
     details: str = ""
+    check: str = ""      # t-077: what to check on the picture before Keep (orange on the card); "" = nothing
 
 
 @dataclass(frozen=True)
@@ -1049,8 +1078,9 @@ class DancerBand(Event):
 @dataclass(frozen=True)
 class FittedInput(Event):
     """#t-070 F2a: the line under the zone -- the network input fitted to it (``core.fit_input.zone_line``):
-    ``state`` none (no zone: hidden) | runs | use | use_later (RUN) | no_engine (no engine for it, or its engine could
-    not load), ``use`` whether « Use it » shows (only in ``use``: hidden in RUN and with no engine, #t-070 fitfix)."""
+    ``state`` none (no zone: hidden) | runs | use (STANDBY) | use_run (RUN) | no_engine (no engine for it, or its
+    engine could not load), ``use`` whether « Use it » can be pressed (use, use_run: #t-083, in RUN too, its cost
+    said; no_engine shows it disabled -- never a build, #t-070 fitfix)."""
     state: str
     text: str
     use: bool = False
@@ -1078,6 +1108,13 @@ class AimCalibStateChanged(Event):
 @dataclass(frozen=True)
 class ConfigSaved(Event):
     message: str  # save-indicator text ('Saved!', 'Safe defaults saved!', ...)
+
+
+@dataclass(frozen=True)
+class AutosaveStatus(Event):
+    """#t-080: the top bar's word beside the project -- « saved 21:04:12 », « saving... », « NOT saved »."""
+    text: str
+    state: str = ""   # "saved" | "saving" | "failed" | "" (no project: nothing shown)
 
 
 @dataclass(frozen=True)
@@ -1176,7 +1213,8 @@ class Toast(Event):
 
 @dataclass(frozen=True)
 class Alert(Event):
-    """Ops alert (health monitor); the desktop adapter renders it as a toast."""
+    """Ops alert (health monitor); the desktop adapter renders it as a toast, and keeps it in the alerts strip
+    until its ``AlertCleared`` (E2, #t-040 ②: every kind)."""
     kind: str
     message: str
     data: Dict[str, Any] = field(default_factory=dict)
@@ -1229,6 +1267,26 @@ class SupportMessageQueued(Event):
     text: str
     sent_at: float
     waiting: int
+
+
+@dataclass(frozen=True)
+class HeightProposal(Event):
+    """#t-082: the height guard measured another person height (``value`` px; ``old`` = the one set) and offers it --
+    it never applies it.  ``implausible``: more than config.HEIGHT_PROPOSAL_IMPLAUSIBLE of the zone's height
+    (``zone_h`` px; 0 = unknown): somebody near the camera, likely.  Published again when ``value`` moves."""
+    old: int
+    value: int
+    why: str
+    implausible: bool = False
+    zone_h: int = 0
+
+
+@dataclass(frozen=True)
+class HeightProposalCleared(Event):
+    """#t-082: the proposal went -- ``outcome``: expired (no body of that size for a while), ignored, used,
+    withdrawn (the height was set another way, or the guard turned off), replaced (another size)."""
+    value: int
+    outcome: str
 
 
 @dataclass(frozen=True)
@@ -1314,6 +1372,8 @@ class RuntimeAPI:
         self._queue: deque = deque()
         self._lock = threading.Lock()
         self._handlers: Dict[Type[Command], Callable[[Any], None]] = {}
+        # #t-080: told of each command executed (the autosave's « a setting changed »); never raises into drain
+        self.on_executed: Optional[Callable[[Command], None]] = None
 
     def register(self, command_type: Type[Command],
                  handler: Callable[[Any], None]) -> None:
@@ -1347,4 +1407,10 @@ class RuntimeAPI:
             except Exception:
                 print(f"[RuntimeAPI] handler failed for {type(command).__name__}:")
                 traceback.print_exc()
+            seen = self.on_executed
+            if seen is not None:
+                try:
+                    seen(command)
+                except Exception as exc:  # noqa: BLE001 - observation never stops a command
+                    print(f"[RuntimeAPI] on_executed failed for {type(command).__name__}: {exc}")
         return len(batch)

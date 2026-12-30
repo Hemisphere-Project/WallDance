@@ -1,6 +1,6 @@
 """#t-070 F2b: the live band and the readiness « dancer size » row name the input fitted to the zone (worded by
-``core.fit_input.fitted_tip``) instead of a larger square or the built rectangle; without a proposal (no zone) they
-keep their own rule, word for word.  CPU only."""
+``core.fit_input.fitted_tip``) instead of a larger square; without a proposal (no zone) they name the ROI and a larger
+square, never a rectangle (#t-093).  CPU only."""
 import numpy as np
 
 from core.dancer_step import DancerBand, observe
@@ -23,12 +23,12 @@ def test_the_band_names_the_fitted_input():
     for i in range(60):
         band.feed(i * 0.05, observe([(*r, 0.4)], _fg(r), conf=0.15, lb_scale=1280 / 1771))
     tip = "1920 x 1056 fits your zone (~113 px): 'Use it' under the zone (1 Rig, STANDBY)"
-    st = band.state(where="1280", larger="yolo_shape 1920x1056 gives ~113 px", fitted=tip)
+    st = band.state(where="1280", larger="Image Size 1536 gives ~90 px", fitted=tip)
     assert st.state == "warn" and st.text == f"dancer ~75 px at 1280: too small for this input - {tip}"
     st = band.state(where="1280", fitted="")          # a proposal that is no larger: the ROI alone
     assert st.text.endswith("too small for this input - narrow the ROI to the dancers' area")
-    st = band.state(where="1280", larger="yolo_shape 1920x1056 gives ~113 px")     # no proposal: as before
-    assert "use the larger one (yolo_shape 1920x1056" in st.text
+    st = band.state(where="1280", larger="Image Size 1536 gives ~90 px")     # no proposal: a larger square
+    assert "use the larger one (Image Size 1536" in st.text
     big = DancerBand()
     for i in range(60):
         big.feed(i * 0.05, observe([(*r, 0.4)], _fg(r), conf=0.15, lb_scale=2.2))
@@ -48,5 +48,6 @@ def test_the_readiness_row_names_the_fitted_input():
                         f"{tip}; or narrow the ROI to the dancers' area (965x1771 now)")
     assert "yolo_shape" not in r.detail and "Image Size" not in r.detail
     r = check_dancer_size(measured=(104.0, 200, now), lb_scale=1280 / 1771, imgsz=1280, now=now, roi_w=965,
-                          roi_h=1771)                    # no proposal: the row's own rule, as before
-    assert "the ROI's own shape: yolo_shape 1760x960" in r.detail and "Image Size 1536" in r.detail
+                          roi_h=1771)                    # no proposal: the ROI, a larger square, no rectangle
+    assert r.detail.endswith("narrow the ROI to the dancers' area (long side 1771 -> <= 1331 px); "
+                             "Image Size 1536 gives ~90 px")

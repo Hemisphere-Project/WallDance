@@ -210,6 +210,7 @@ def test_a_cancelled_calibrate_restores_the_previous_plate_with_its_previous_fac
 def test_the_minute_save_of_a_calibrate_plate_carries_its_facts_and_resumes_with_them(tmp_path):
     """The minute-save writes the plate in use beside the project's latest.npz; after Save it is the one a
     relaunch resumes (core/foreground.resumable_live_plate)."""
+    pytest.importorskip("dearpygui")                       # app -> the GUI
     import app as app_mod
     from core.foreground import LIVE_PLATE_FILE, resumable_live_plate
     r = _setup(tmp_path, playing=False)

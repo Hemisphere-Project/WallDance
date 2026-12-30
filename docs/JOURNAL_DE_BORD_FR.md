@@ -25,6 +25,130 @@ La « release 1 » s'appelle « la version 1 » dans le texte visible (pas d'ang
 
 Ce journal dit, séance par séance, ce qu'on a observé, fait et décidé dans WallDance, le logiciel qui repère les danseurs sur le mur et envoie leur position aux visuels. Il s'adresse à la compagnie, à Nico, le régisseur, et à Thomas ; le mode d'emploi est le guide de régie. La séance la plus récente est en haut, le glossaire à la fin.
 
+## Séance des 14 et 15 décembre 2026 — les cordes comme second détecteur <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+
+En bref : chaque danseur est suspendu à sa corde, et le bas de la corde montre où il est. WallDance suit maintenant les cordes à côté du détecteur ; dans les duos, il retrouve plus souvent le danseur qu'il perdait. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+
+### Où on en était
+
+- La représentation du 12/12 s'est bien passée, selon Thomas. <!-- src: hub log 2026-12-14 -->
+- Les cordes avaient été étudiées sur les enregistrements, hors du logiciel : chaque danseur est suspendu à la sienne, visible en infrarouge sans marqueur. <!-- src: hub log 2026-12-14 -->
+- Le 14 décembre, Thomas les veut dans WallDance comme second détecteur : seulement là où elles aident, jamais à la place du détecteur. <!-- src: hub log 2026-12-14 -->
+
+### Ce qu'on a observé
+
+- **Les duos**, sur les prises du 8 octobre comparées au relevé fait à la main : WallDance perd souvent l'un des deux danseurs quand ils se croisent ou se suspendent côte à côte. Il envoie alors les deux points sur l'autre. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 -->
+- **Les cordes seules** voient les deux danseurs 95 % du temps sur le duo qui se balance (« mur2 6 »). <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 -->
+
+### Ce qu'on a fait
+
+- **La case `Ropes`**, dans `3 Live`, sous `Markers`. WallDance apprend seul où les cordes sont accrochées, à leur balancement, pendant les 20 à 70 premières secondes de danse. Aucun geste du régisseur. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- WallDance suit ensuite le bas de chaque corde, environ dix fois par seconde. Sans corde visible, il n'apprend rien et ne change rien.
+- **Jamais à la place du détecteur.** Quand WallDance voit moins de danseurs que `Max dancers`, il envoie un point en double. Si le bas d'une corde montre un danseur que le détecteur ne voit pas, ce point y va : chacun des deux danseurs a son point.
+- **Les numéros suivent les cordes** : deux danseurs suspendus à deux cordes, que WallDance échange, retrouvent chacun le leur.
+- **L'image de fond** : celle du calibrage à vide s'il y en a une ; sinon, les cordes font la leur à partir des images de la caméra.
+- **Cochée par défaut**, à la demande de Thomas le 14 décembre. Le projet garde la case : un projet sauvegardé avec la case décochée la garde décochée. `Mirror` et `Rotate` font réapprendre les cordes. <!-- src: hub log 2026-12-14 ; hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Case décochée** : exactement les points de la version du 12/12. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- Le guide, la fiche et la page des messages décrivent la case et sa ligne `ropes: …`.
+
+### Ce que ça apporte
+
+Rejoué sur la machine d'analyse avec le vrai logiciel, sur les prises du 8 octobre et la prise 6 du 8 décembre : <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+
+- **Les deux danseurs couverts** : 76 % du temps au lieu de 64 sur le duo qui se balance, 79 % au lieu de 76 sur « mur 3 », 81 % au lieu de 80 sur « mur 4 ». Les autres prises : à un point près. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Prise 6 du 8 décembre** : deux positions séparées 67 % du temps, au lieu de 27. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **La part des points posés sur un danseur** : inchangée.
+- **Les changements de nom**, toutes prises : 93 au lieu de 100. Moins sur « mur 3 » (35 au lieu de 54) et sur « mur 4 » (1 au lieu de 6). <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Plus de changements de nom sur trois prises.** Une danseuse seule sur le mur : le point en double se pose sur le bas de sa corde, 40 à 60 px plus loin. La mesure lui compte alors un changement de nom, alors que les deux points restent sur elle. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- Sur le duo qui se balance, la danseuse retrouvée par la corde reçoit un nom. Elle le perd quand WallDance la retrouve lui-même sous l'autre numéro.
+
+### Limites et ce qui reste
+
+- **Il faut des cordes qui se balancent** : deux danseurs suspendus immobiles ne leur apprennent rien (« mur2 5 »). <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Pendant les 20 à 70 premières secondes de danse**, les cordes s'apprennent : elles n'aident pas encore. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- **Une danseuse seule** peut recevoir son second point près du bas de sa corde, et non sur elle.
+- **Le coût**, sur la machine d'analyse (4 cœurs, 2012) : 3 ms de plus par image, 43,5 ms au lieu de 40,5 en médiane. Le temps sous lequel passent 95 % des images augmente de 7 ms. <!-- src: hub log 2026-12-15 ; commit ropes: fewer name changes in the fusion, half the rope finder's steady CPU -->
+- À vérifier sur le portable du spectacle, à côté de TouchDesigner, pendant la séance avec Nico.
+
+## Séance du 11 décembre 2026 — les prises du 8 décembre, la sauvegarde seule, les réglages du 12/12 <!-- src: hub log 2026-12-11 ; hub log 2026-12-08 ; commit walldance: the project saves itself after a change, and after a Calibrate ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+
+En bref : les prises du 8 décembre, rejouées, donnent le bon nombre de points environ 95 % du temps. La version du 12/12 sauvegarde seule chaque réglage et suit par défaut la bande réfléchissante du costume. <!-- src: hub log 2026-12-11 ; commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+
+### Où on en était
+
+- Le 8 décembre, Nico a monté la soirée seul, comme un nouveau lieu, sur la copie de test du portable. Deux danseuses ont été enregistrées. <!-- src: hub log 2026-12-08 -->
+- Un calibrage du soir est resté non sauvegardé jusqu'à une sauvegarde faite à distance. <!-- src: hub log 2026-12-08 -->
+- L'assistance à distance a attendu que Nico coche `Allow remote control during RUN` avant de pouvoir agir en jeu. <!-- src: hub log 2026-12-08 -->
+
+### Ce qu'on a observé
+
+- **Le nombre de points** : juste environ 95 % du temps, sur l'ensemble des prises avec danseuses. <!-- src: hub log 2026-12-11 -->
+- **La caméra** : 20 images par seconde, aucun gel. <!-- src: hub log 2026-12-08 ; hub log 2026-12-11 -->
+- **La bande réfléchissante du costume** porte 50 à 90 % des points. Un projet créé par `New` partait pourtant avec `Markers` décoché. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **Deux danseuses proches**, à environ 25 px l'une de l'autre, se fondent en un seul point, jusqu'à 20 s. <!-- src: hub log 2026-12-11 -->
+- **Un point maintenu** arrivait à TouchDesigner comme un point vu : 60 % des points en trop des prises 6 et 8. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **Le point tremble** encore un peu, surtout quand il passe du corps, vu par le détecteur, à la bande réfléchissante. <!-- src: hub log 2026-12-11 -->
+
+### Ce qu'on a fait
+
+- **La sauvegarde seule** : chaque réglage est sauvegardé 3 s après le dernier changement, au plus 30 s après le premier. En haut, à côté de la disquette : `saved …`, `saving...` ou `NOT saved` en rouge. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Un calibrage à vide réussi se sauvegarde seul** : la carte dit `Saved to project.`, puis `Close`. Le bouton `Keep this session only` disparaît ; le retour en arrière passe par `Config version`. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Attendent une confirmation** : `Use it`, sauvegardé après 10 s de `RUN` avec `FPS:` hors du rouge ; la taille des danseurs que WallDance change seul. `Ctrl+S` sauvegarde tout. <!-- src: commit walldance: the project saves itself after a change, and after a Calibrate -->
+- **Par défaut** : `Markers` coché ; l'état de chaque point envoyé sur une nouvelle adresse OSC, `/walldance/dancer/state` ; `Allow remote control during RUN` coché au lancement. Les messages OSC existants ne changent pas. <!-- src: commit walldance: Markers, the point state over OSC and remote control in RUN are on by default -->
+- **`Stability` à 1.25** dans le projet du spectacle. Mesuré sur les prises du 8 décembre : le tremblement fin divisé par deux, pour environ 15 ms de retard. <!-- src: hub log 2026-12-11 -->
+- La check-list du 12/12, la fiche, le guide et la page des messages décrivent cette version. <!-- src: hub log 2026-12-11 -->
+
+### Ce que ça apporte
+
+- Une relance ne perd plus un calibrage ni un réglage oublié.
+- TouchDesigner peut distinguer un point maintenu d'un point vu, et l'estomper.
+- L'assistance à distance peut agir en jeu sans attendre une case cochée ; Nico peut la décocher.
+
+### Limites et ce qui reste
+
+- Deux danseuses très proches peuvent encore se fondre en un seul point.
+- Au-dessus de 2, `Stability` fait traîner le point derrière les gestes rapides. <!-- src: hub log 2026-12-11 -->
+- Un projet sauvegardé avec `Markers` décoché le garde décoché : la case se vérifie chaque soir.
+
+## Séance des 7 et 8 décembre 2026 — la répétition, les gels de la caméra, la check-list du 12/12 <!-- src: hub log 2026-12-08 ; hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+En bref : la répétition du 7 décembre montre que les gels venaient du lien de la caméra, et que la bande réfléchissante du costume est le signal le plus fort de l'image. Le lendemain, la limite de débit corrige les gels ; les vidéos de la répétition, rejouées, fixent les réglages du 12/12. <!-- src: hub log 2026-12-08 -->
+
+### Où on en était
+
+- Le montage de répétition tournait dans la copie de test du portable. Le 7 décembre, de 18 h 10 à 20 h 35, première répétition avec une danseuse sur la façade. <!-- src: hub log 2026-12-08 -->
+
+### Ce qu'on a observé
+
+- **Les gels** : 994 arrêts de la caméra en 2 h 25, de 1,67 s chacun. Elle tournait à son propre débit, 162 MB/s ; la limite de 124 MB/s mesurée au banc n'était pas appliquée. <!-- src: hub log 2026-12-08 -->
+- **La danseuse mesure 60 à 90 px** à l'image, en costume ample. Le détecteur de corps l'a vue sur 2 à 12 % des images ; le suivi par le mouvement a porté le point. <!-- src: hub log 2026-12-08 -->
+- **La bande réfléchissante du costume** est saturée sous le projecteur IR : c'est le signal le plus fort de l'image. <!-- src: hub log 2026-12-08 -->
+- **Les réglages du soir** : la zone du 8 octobre, aux deux tiers de ciel, d'où l'exposition et le gain au maximum. La taille restée à 150, pour environ 70. <!-- src: hub log 2026-12-08 -->
+- L'amélioration d'image était coupée : sa ligne rouge a tenu le bandeau d'état rouge toute la soirée et caché `camera stalls`. TouchDesigner n'écoutait pas avant 19 h 22 environ. <!-- src: hub log 2026-12-08 ; hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+### Ce qu'on a fait
+
+- **La limite de 124 MB/s** est sauvegardée dans les 18 projets du portable, et devient la valeur par défaut de la copie de test. Tests verts sur le portable et sur le banc. <!-- src: hub log 2026-12-08 -->
+- **Les six vidéos avec danseuse, rejouées**, un seul changement à la fois. Pour chacune : le point sur elle une fois trouvé, puis le plus long trou. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - réglages du 7 décembre : 97,2 %, 143 images (environ 10 s). <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - même zone, plus `Use it` (1920 × 1056) : 99,0 %, 41 images (environ 3 s). <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - amélioration d'image allumée : sans effet sur le point. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - `Max dancers` à 2 avec une seule danseuse : aucun point en trop. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+  - taille à 75 px : jusqu'à 53 s sans point. Zone retracée sur la seule façade : pas mieux. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+- **Les réglages du 12/12** : le projet et la zone du 7 décembre, `Use it`, l'amélioration d'image allumée et sauvegardée dans le projet, pas de calibrage danseur. <!-- src: hub log 2026-12-08 -->
+- **La check-list du 12/12**, sur ce site, dans l'ordre des onglets de l'écran. <!-- src: hub log 2026-12-08 -->
+
+### Ce que ça apporte
+
+- Les gels du 7 décembre ont leur cause et leur réglage, sauvegardé dans chaque projet du portable. <!-- src: hub log 2026-12-08 -->
+- Le bandeau d'état peut de nouveau montrer `camera stalls`, la seule ligne à surveiller en jeu. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+
+### Limites et ce qui reste
+
+- Les vidéos rejouées mesurent le point par rapport à la bande réfléchissante, pas au corps entier.
+- `Use it` coûte 51,5 ms par image, mesurées le 26 novembre à côté de TouchDesigner. Le patch du 12/12 peut peser plus : `FPS:` rouge, et on relance sans sauvegarder. <!-- src: hub note 2026-12-08-t-075-card-and-sweep.md@2e1d307e6 -->
+- En cours : un détecteur de la bande réfléchissante. Il ne sera installé avant le 12/12 que s'il passe ses épreuves et que Thomas le décide. <!-- src: hub log 2026-12-08 -->
+
 ## Séance du 28 au 30 novembre 2026 — le conseil et son bouton, l'image ajustée à la zone, les mesures sur le portable <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->
 
 En bref : l'essai automatique devient un conseil, puis reçoit un bouton pour l'appliquer, gardé pour un soir de représentation. Le détecteur reçoit une image à la forme de la zone. Le 30 novembre, le portable enfin libre, tout est mesuré à côté de TouchDesigner : tout tient le minimum de 15 images par seconde. <!-- src: hub log 2026-11-28 ; hub log 2026-11-29 ; hub log 2026-11-30 -->
@@ -387,6 +511,7 @@ En bref : le portable devient joignable à distance, son contenu est copié, un 
 - **Le détecteur, modèle « x » ou « l »** — le réseau de neurones qui repère une silhouette ; « l » est un cran plus léger que « x ».
 - **Le suivi** — relie les détections d'une image à l'autre et numérote les danseurs.
 - **Le point** — la position d'un danseur envoyée aux visuels ; **maintenu** (`held`) quand il est envoyé sans détection. <!-- src: commit status, health, watch: a held point that is sent is counted and named [F4] -->
+- **Les cordes** (`Ropes`) — chaque danseur est suspendu à une corde ; le bas de la corde est là où il est. **Le point en double** — quand WallDance voit moins de danseurs que `Max dancers`, il envoie un même point deux fois.
 - **L'amélioration d'image** (`Enhancement`) — le renforcement du contraste avant le détecteur.
 - **L'image donnée au détecteur** — sa taille, en largeur × hauteur ; WallDance peut la proposer à la forme de la zone. **Un moteur** — un modèle préparé pour la carte graphique du portable ; un moteur dynamique sert toutes les tailles.
 - **L'essai d'autres réglages** (`Try other settings`) — repasse les dernières images avec d'autres modèles et en conseille un. **L'essai automatique** fait de même en arrière-plan : `Auto: off`, `Auto: suggest`, `Auto: switch`. <!-- src: hub log 2026-11-26 ; commit feat(swipe): the automatic swipe's « suggest » is released for rehearsals [P6] -->

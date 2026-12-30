@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IR-marker eval harness (MRK-1; docs/audit-2026-10/02-ir-markers.md §6-§7).
+"""IR-marker eval harness (MRK-1; docs/archives/audit-2026-10/02-ir-markers.md §6-§7).
 
 It analyses WallDance slot recordings of dancers wearing retroreflective
 wrist/ankle (+ harness) markers and prints the Phase-0a metrics M1-M7 with

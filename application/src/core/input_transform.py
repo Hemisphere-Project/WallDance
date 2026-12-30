@@ -35,6 +35,7 @@ import numpy as np
 
 ROTATIONS = (0, 90, 180, 270)          # clockwise degrees
 CONFIG_KEYS = ("input_mirror", "input_rotation")
+MASK_CELL_KEYS = ("exclusion_cells", "exclusion_manual_add", "exclusion_manual_remove")
 
 # Single-call cv2 ops per (mirror, rotation). (True, 270) needs two.
 _ROTATE_CODE = {
@@ -235,7 +236,103 @@ def remap_exclusion_bundle(bundle: Dict, delta: InputTransform) -> Dict:
         return out
     cols, rows = int(grid[0]), int(grid[1])
     out["exclusion_grid"] = list(delta.map_grid(cols, rows))
-    for key in ("exclusion_cells", "exclusion_manual_add", "exclusion_manual_remove"):
+    for key in MASK_CELL_KEYS:
         if out.get(key) is not None:
             out[key] = delta.map_cells(out[key], cols, rows)
     return out
+
+
+# ---------------------------------------------------------------------------
+# The mask when the zone under its grid is redrawn (#t-093)
+# ---------------------------------------------------------------------------
+Rect = Tuple[float, float, float, float]               # x, y, w, h (source px)
+
+
+def _shared_lengths(n: int, old0: float, old_len: float, new0: float, new_len: float) -> np.ndarray:
+    """(n, n): the px old cell i and new cell j share along one axis of n cells."""
+    old = old0 + old_len * np.arange(n + 1) / n
+    new = new0 + new_len * np.arange(n + 1) / n
+    return np.clip(np.minimum(old[1:, None], new[None, 1:]) - np.maximum(old[:-1, None], new[None, :-1]), 0.0, None)
+
+
+def rezone_cells(cells: Iterable, cols: int, rows: int, old: Rect, new: Rect) -> set:
+    """The cells of the grid laid over ``new`` that cover what ``cells`` covered over ``old``.
+
+    A new cell is masked when more than half of it lay under the mask.  Then no square is lost to rounding: one that
+    is still at least half inside the new zone, and less than half covered by the cells above, also masks the new
+    cells that cover most of it, up to its own size (a lone square between cells goes to the nearest one)."""
+    masked = np.zeros((cols, rows))
+    for c, r in cells:
+        if 0 <= int(c) < cols and 0 <= int(r) < rows:
+            masked[int(c), int(r)] = 1.0
+    if not masked.any() or min(old[2], old[3], new[2], new[3]) <= 0:
+        return set()
+    sx = _shared_lengths(cols, old[0], old[2], new[0], new[2])
+    sy = _shared_lengths(rows, old[1], old[3], new[1], new[3])
+    eps = 1e-9
+    cell = (new[2] / cols) * (new[3] / rows)
+    square = (old[2] / cols) * (old[3] / rows)
+    out = sx.T @ masked @ sy > (0.5 + eps) * cell
+    for c, r in np.argwhere(masked > 0):
+        share = np.outer(sx[c], sy[r])                 # px of this square under each new cell
+        inside, room = share.sum(), square
+        while inside >= (0.5 - eps) * square and share[out].sum() < (0.5 - eps) * inside and room > eps * square:
+            out[np.unravel_index(np.argmax(np.where(out, 0.0, share)), out.shape)] = True
+            room -= cell
+    return {(int(c), int(r)) for c, r in np.argwhere(out)}
+
+
+def rezone_exclusion_bundle(bundle: Dict, old: Rect, new: Rect) -> Dict:
+    """Carry a persisted exclusion mask across a redrawn zone: ``old`` / ``new`` = the rect its grid lies over, in
+    the same picture.  The grid keeps its size.  What is masked is carried as a whole (auto + manual - unmasked);
+    the split follows it, so a re-run of Calibrate still replaces the auto cells alone.  Returns a new dict."""
+    out = dict(bundle or {})
+    grid = out.get("exclusion_grid")
+    if not grid or tuple(old) == tuple(new):
+        return out
+    cols, rows = int(grid[0]), int(grid[1])
+    auto, add, rem = ({(int(c[0]), int(c[1])) for c in (out.get(k) or ())} for k in MASK_CELL_KEYS)
+    if not (auto or add or rem):
+        return out
+
+    def carry(cells) -> set:
+        return rezone_cells(cells, cols, rows, old, new)
+
+    mask, new_auto = carry((auto | add) - rem), carry(auto)
+    new_add = (carry(add) & mask) | (mask - new_auto)
+    new_rem = (carry(rem) - mask) | (new_auto - mask)
+    for key, cells in zip(MASK_CELL_KEYS, (new_auto, new_add, new_rem)):
+        if cells or out.get(key) is not None:
+            out[key] = [list(c) for c in sorted(cells)]
+    return out
+
+
+class WallMask:
+    """One exclusion mask kept on the wall while the operator redraws the zone.
+
+    Every step starts from the mask and the zone as they were before the first redraw, not from the last result: a
+    drag's hundred steps round once, and the squares a narrower zone left outside come back when it is widened
+    again.  A mask changed since (painted, calibrated, loaded, turned) is a new start."""
+
+    def __init__(self) -> None:
+        self._start: Optional[tuple] = None            # (mask, zone rect) the steps are computed from
+        self._last: Optional[tuple] = None             # (mask, zone rect, picture size) as this class left them
+
+    @staticmethod
+    def _key(bundle: Dict) -> tuple:
+        return (tuple(int(v) for v in (bundle.get("exclusion_grid") or ())),
+                *(tuple(sorted((int(c[0]), int(c[1])) for c in (bundle.get(k) or ()))) for k in MASK_CELL_KEYS))
+
+    def follow(self, bundle: Dict, old: Rect, new: Rect, frame: Tuple[int, int]) -> Dict:
+        """``bundle`` with its mask carried from the zone ``old`` to ``new``, both in a ``frame``-size picture."""
+        mask, old, new, frame = self._key(bundle), tuple(old), tuple(new), tuple(frame)
+        if self._last != (mask, old, frame):
+            self._start = (mask, old)
+        start, rect = self._start
+        moved = rezone_exclusion_bundle(dict(zip(("exclusion_grid",) + MASK_CELL_KEYS, start)), rect, new)
+        out = dict(bundle)
+        for key in MASK_CELL_KEYS:
+            if moved[key] or out.get(key) is not None:
+                out[key] = [list(c) for c in moved[key]]
+        self._last = (self._key(out), new, frame)
+        return out

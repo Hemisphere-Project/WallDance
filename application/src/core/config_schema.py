@@ -58,8 +58,9 @@ _RANGES = {
     "ids_gain_db": (0.0, 48.0),
     "ids_exposure_us": (50.0, 1_000_000.0),
     "ids_ratio": (0.5, 2.0),                 # the apply path float()s it: junk is dropped here
-    "ids_throughput_limit_mbps": (0.0, 1000.0),   # shared key, 0 = the camera's own (config.py)
+    "ids_throughput_limit_mbps": (0.0, 1000.0),   # shared key, 0 = the camera's own; absent = 124 (config.py)
     "person_height_px": (10, 1500),
+    "reach_floor_px": (0, 1500),             # t-077: the tracker's reach floor (0 = off; absent = 150, config.py)
     "person_height_min_ratio": (0.05, 1.0),
     "person_height_max_ratio": (1.0, 10.0),
     "tracker_max_age": (1, 300),
@@ -92,6 +93,10 @@ INPUT_ROTATIONS = (0, 90, 180, 270)
 
 # S1b: the support line's project key (services/support_line.py), a shared key: off unless the file says true.
 _BOOL_KEYS += ("support_line",)
+# #t-076: the marker source (core/marker_detector.py), a project key: off unless the file says true.
+_BOOL_KEYS += ("marker_source",)
+# #t-092: the rope source (core/rope_source.py + core/rope_fusion.py), a project key: off unless the file says true.
+_BOOL_KEYS += ("rope_source",)
 
 # Rig sheet (MRK-0): the shooting setup the camera cannot report -- entered once
 # per project in phase 1 Rig, copied into every recording's .meta. A shared key
@@ -313,6 +318,52 @@ def fill_detection_defaults(flat: Dict) -> Tuple[Dict, List[str]]:
                 out[key] = DETECTION_DEFAULTS[key]
                 filled.append(key)
     return out, filled
+
+
+# A5 (#t-026 ③): the recipe keys a project is compared on, against config.DETECTION_DEFAULTS (the validated
+# settings).  The dial pair is left out: the sensitivity dial moves `confidence` by design, so the stored
+# confidence is the dial's output; the recipe's confidence is the dial's anchor, `sensitivity_conf_seed`.
+RECIPE_KEYS = ("model", "yolo_imgsz", "use_tensorrt", "confidence", "tracking_mode",
+               "tracker_intermittent_confirm")
+
+
+def recipe_deviations(flat: Dict) -> List[Tuple[str, object, object]]:
+    """A5 (#t-026 ③, audit 2026-11 config-surface F1): where a flat project config departs from the validated
+    recipe (``config.DETECTION_DEFAULTS``), as ``(key, project value, validated value)`` in ``RECIPE_KEYS``
+    order.  Read-only: nothing is changed, a key the config lacks is not a deviation (the load fills it with
+    the default, D33), and ``confidence`` is read from the dial's anchor (``sensitivity_conf_seed``) when the
+    config has one -- the dial moving confidence is the operator's knob, not the project's recipe.  Exact
+    values: no envelope is agreed yet (audit F1 « Risk »)."""
+    from core.config import DETECTION_DEFAULTS
+
+    out: List[Tuple[str, object, object]] = []
+    for key in RECIPE_KEYS:
+        src = "sensitivity_conf_seed" if key == "confidence" and "sensitivity_conf_seed" in flat else key
+        if src not in flat or flat[src] is None:
+            continue
+        have, want = flat[src], DETECTION_DEFAULTS[key]
+        if key == "model":
+            same = str(have).replace(".pt", "").replace(".engine", "") == str(want)
+        elif isinstance(want, bool):
+            same = _coerce_bool(have) is want
+        elif isinstance(want, (int, float)):
+            try:
+                same = abs(float(have) - float(want)) < 1e-9
+            except (TypeError, ValueError):
+                same = False
+        else:
+            same = str(have) == str(want)
+        if not same:
+            out.append((key, have, want))
+    return out
+
+
+def recipe_line(deviations: List[Tuple[str, object, object]]) -> str:
+    """One plain line for the log and the readiness row: « the validated recipe » or what is off and the
+    validated value in brackets (« yolo_imgsz 800 (validated 1536), confidence 0.25 (validated 0.15) »)."""
+    if not deviations:
+        return "the validated recipe"
+    return ", ".join(f"{k} {v} (validated {w})" for k, v, w in deviations)
 
 
 def validate_flat(flat: Dict) -> Tuple[Dict, List[str]]:

@@ -16,6 +16,7 @@ use_directory_urls: false
 exclude_docs: |
   *
   !/index.md
+  !/CHECKLIST_1212_FR.md
   !/FICHE_TECHNICIEN_FR.md
   !/GUIDE_OPERATEUR_FR.md
   !/MESSAGES_FR.md
@@ -34,6 +35,7 @@ exclude_docs: |
 # until their file exists; a folder entry (exercices/) lists the pages inside it.
 nav:
   - Accueil: index.md
+  - Check-list du 12/12: CHECKLIST_1212_FR.md
   - La fiche: FICHE_TECHNICIEN_FR.md
   - Le guide: GUIDE_OPERATEUR_FR.md
   - Messages: MESSAGES_FR.md

@@ -218,6 +218,8 @@ class MainLoop:
         self._last_preview_stalled_state = False
         self._last_ops_tick = 0.0
         self._last_render_t = 0.0        # perf_counter of the last DPG render
+        # M3 (#t-030 ④): (playing, processor) the output clock was last installed for
+        self._clock_owner: tuple = (False, None)
         # Rolling (t, raw det height px) samples for the staleness alarm (⑤d)
         self._height_samples: deque = deque()
         # Rolling (t, live / empty-wall-snapshot brightness) samples for the light-change alert
@@ -233,6 +235,7 @@ class MainLoop:
         self._failures_since_report = 0
         self._last_failure_report: Optional[float] = None
         self._last_failure: Optional[tuple] = None   # (where, exception text, traceback)
+        self._failure_t: Dict[str, float] = {}       # E2: alert kind -> its last failure (monotonic), until cleared
         self._fatal: Optional[str] = None            # set => clean exit, marker written
         self._previous_crash: Optional[Dict] = None
         self._marker_project: Optional[str] = None
@@ -395,9 +398,9 @@ class MainLoop:
                     version=app_version(),
                     allow_quit=os.environ.get("WD_REMOTE_ALLOW_QUIT") == "1")
                 app._remote.support = getattr(app, "support_line", None)   # S1b: the support line
-                # DEV-slot launches (wdremote slot run --slot dev) are test
-                # sessions: remote control in RUN starts enabled there. The
-                # field (LIVE) app always starts gated by the operator toggle.
+                # Remote control in RUN starts enabled in every launch since 11/12
+                # (#t-081, Thomas); the operator's toggle still turns it off.
+                # WD_REMOTE_CONTROL=1 (DEV-slot launches) is kept for old scripts.
                 if os.environ.get("WD_REMOTE_CONTROL") == "1":
                     app._remote.control_enabled = True
                 if not app._remote.start():
@@ -441,16 +444,23 @@ class MainLoop:
             if app.camera.cap is not None:
                 app.camera.cap.release()
 
+        # A3 (#t-024): the watchdog first -- its stack timer cancelled before any slow step (the live plate
+        # saved with wait=True, a recording finalised), so a long teardown never writes a « Timeout » dump.
+        step("watchdog stop", app._watchdog.stop)
         # Final drain: commands queued during the last frame (notably Quit,
         # which flushes/closes the tracker logger) must still execute --
         # gui.stop() ends the dpg loop before the next tick would drain them.
         step("command drain", app.api.drain)
+        # #t-080: a change still waiting for its few seconds is saved now (a quit right after it keeps it)
+        step("autosave", lambda: getattr(getattr(app, "configs", None), "autosave", None) is not None
+             and app.configs.autosave.flush())
         # Crash path: Quit never ran, so flush/close the tracker JSONL here
         # (idempotent after Quit).
         step("tracker log flush", lambda: app.tracker.logger.close())
         # A2 ②: a quit keeps the live plate of its last seconds, not of the last minute-save
         step("live plate save", lambda: getattr(app, "_save_live_plate", lambda wait: None)(wait=True))
-        step("watchdog stop", app._watchdog.stop)
+        step("rope source close",                                              # #t-092: its thread
+             lambda: getattr(app.processor, "close_rope_source", lambda: None)())
         step("web monitor stop", stop_web_monitor)
         step("remote API stop", stop_remote)
         step("recorder close", app.recorder.close)
@@ -484,6 +494,7 @@ class MainLoop:
         self._last_failure = (where, exc_text, tb)
         self._failures_since_report += 1
         now = time.monotonic()
+        self._failure_t["frame_error" if where == "frame processing" else "tick_error"] = now   # E2
         if (self._last_failure_report is None
                 or now - self._last_failure_report >= OPS_TICK_ERROR_ALERT_INTERVAL_S):
             n = self._failures_since_report
@@ -535,6 +546,7 @@ class MainLoop:
         self._live_plate_minute()
         getattr(app, "_readiness_auto_tick", lambda: None)()   # H3: readiness at start and after Calibrate
         getattr(app, "_fit_input_tick", lambda: None)()        # #t-070: the input fitted to the zone, its line
+        getattr(app, "_autosave_tick", lambda: None)()         # #t-080: the project saves itself after a change
         getattr(app, "_dancer_band_tick", lambda: None)()      # #t-050 ②: the dancer's height at the network, live
         getattr(getattr(app, "calibration", None), "dancer_watch", lambda: None)()   # X4: a step whose frames stop
         if self._tick_pumps():
@@ -670,11 +682,12 @@ class MainLoop:
         preview_source_frame = None
 
         if app.recorder.is_playing:
-            self._stall_not_live()            # a take never triggers the stall bridge (D34)
+            self._sync_output_clock(True)     # M3: a take plays on its own clock
             # Read from video file
             frame = app.recorder.read_frame()
             if frame is not None:
                 preview_source_frame = frame
+                self._stall_take_frame()      # the take's silences, as B1's replay (D34)
             if frame is None:
                 # No new frame yet -- decoder paces at video FPS, so we
                 # wait briefly to avoid spinning and re-processing the
@@ -694,6 +707,7 @@ class MainLoop:
                 app.recording._update_recording_ui()
                 return None
         else:
+            self._sync_output_clock(False)    # M3: the camera on the wall clock
             # Read from camera - with safety checks for sudden disconnection
             # Use UnifiedCamera if available (supports IDS + OpenCV)
             if app._use_unified_camera and app.unified_camera is not None:
@@ -1223,6 +1237,7 @@ class MainLoop:
             return "ids: raw tracker ids (stable ids off)"
         try:
             states = proc.slot_states()
+            states = getattr(proc, "sent_slot_states", lambda s: s)(states)   # #t-092: the ids OSC sends
             belt = proc.belt_status
         except Exception:  # noqa: BLE001 - a readout must never stop the loop
             return ""
@@ -1298,6 +1313,36 @@ class MainLoop:
         if proc is not None and hasattr(proc, "osc_keepalive"):
             proc.osc_keepalive(time.perf_counter())
 
+    def _sync_output_clock(self, playing: bool) -> None:
+        """M3 (#t-030 ④): the output stage (slot coast timers, One-Euro, hold clocks) reads
+        the take's own clock while a take plays -- the recorder's ``playback_clock``, the clock
+        B1's offline replay installs -- and the wall clock live.  Installed once per change of
+        source or processor; the stall clock forgets across the switch."""
+        proc = getattr(self.app, "processor", None)
+        if self._clock_owner[0] == playing and self._clock_owner[1] is proc:
+            return
+        self._clock_owner = (playing, proc)
+        setter = getattr(proc, "set_output_clock", None)
+        if callable(setter):
+            clock = getattr(self.app.recorder, "playback_clock", None)
+            setter(clock if playing and callable(clock) else time.perf_counter)
+        self._stall_not_live()
+
+    def _stall_take_frame(self) -> None:
+        """A new frame of a take: its time through the stall clock, as B1's replay does -- a
+        silence the take holds (its ``.frames.csv``) pauses the hold clocks as the live camera's
+        did; a take without one runs on ``index / fps`` and holds none."""
+        proc = getattr(self.app, "processor", None)
+        if proc is None or not hasattr(proc, "note_camera_frame"):
+            return
+        rec = self.app.recorder
+        fps = float(getattr(rec.status, "playback_fps", 0.0) or 0.0)
+        t = rec.playback_clock()
+        st = getattr(proc, "stall", None)
+        if st is not None and hasattr(st, "waiting"):
+            st.waiting(t)     # the take's silence, seen as the live loop's polls saw the camera's
+        proc.note_camera_frame(t, (1.0 / fps) if fps > 0 else None)
+
     def _stall_not_live(self) -> None:
         proc = getattr(self.app, "processor", None)
         if proc is not None and hasattr(proc, "camera_not_live"):
@@ -1335,19 +1380,14 @@ class MainLoop:
             return
         self._last_ops_tick = now
         self._poll_osc_alert()
+        self._clear_quiet_failures()           # E2: a frame/tick error entry goes after a quiet report interval
         self._note_project_for_crash_marker()
         in_run = bool(app.bus.ui_ready and app.system_state == SystemState.RUN)
         # Person-height staleness input (⑤d): 1 Hz sample of RAW detection
         # heights (pre-size-gate, original-space px) over a rolling window.
         for h in getattr(app.processor, "last_raw_det_heights", ()):
             self._height_samples.append((now, h))
-        guard = getattr(app.processor, "height_guard_event", None)
-        if guard is not None:                     # the height guard re-measured a stale height (D29)
-            app.processor.height_guard_event = None
-            old_h, new_h = guard
-            app._sync("slider", "person_height", new_h)
-            app.bus.publish(api.Toast(f"Person height {old_h} -> {new_h} px (measured on the dancers)",
-                                      5.0, (160, 200, 255)))
+        self._height_proposal_tick()          # #t-082: the height guard proposes (D29), the operator decides
         cutoff = now - OPS_HEIGHT_WINDOW_S
         while self._height_samples and self._height_samples[0][0] < cutoff:
             self._height_samples.popleft()
@@ -1361,6 +1401,7 @@ class MainLoop:
         light_median, light_ref = self._light_median(now)
         picture_dn = self._picture_level(now)     # H2: « no light » (HealthMonitor.tick)
         self._plate_tick()
+        self._ropes_tick()                    # #t-092: the « ropes » status line
         self._reference_tick(in_run)          # H4 (#t-063): the references watched, off the frame path
         try:
             alerts = app._health.tick(
@@ -1379,6 +1420,7 @@ class MainLoop:
                 light_ref=light_ref,
                 picture_dn=picture_dn,
                 points=points_report.points_summary(self._points_sent("health")),   # F4h: what OSC sends
+                height_proposal=getattr(getattr(app.processor, "height_proposal", None), "value", None),   # #t-082
             )
         except Exception as e:  # noqa: BLE001 - monitoring must never kill the loop
             print(f"[Alert] health tick failed: {e}")
@@ -1473,6 +1515,19 @@ class MainLoop:
         return (float(np.median([v for _t, v in samples]))
                 if len(samples) >= LIGHT_CHANGE_MIN_SAMPLES else None)
 
+    def _ropes_tick(self) -> None:
+        """#t-092: the « ropes » status line under the Ropes tick box updates itself (1 Hz, as the empty wall's):
+        off / starting / the finder's own words (« learning 40 % », « 2 ropes ») / what it does to the points /
+        failed."""
+        app = self.app
+        try:
+            text = "ropes: " + str(app.processor.rope_status)
+        except Exception:  # noqa: BLE001 - monitoring must never kill the loop
+            return
+        if app.bus.ui_ready and text != getattr(self, "_ropes_text", None):
+            self._ropes_text = text
+            app._sync("input", "ropes_status", text)
+
     def _plate_tick(self) -> None:
         """F2 (Plan Cordée rev 2, C5 ②): the « empty wall » status line updates itself (1 Hz), so a plate
         found stale shows without an operator action and, latched, stays until a new plate; a stale
@@ -1499,19 +1554,36 @@ class MainLoop:
 
     def _poll_osc_alert(self) -> None:
         """Surface a (rate-limited) OSC send failure as an operator alert.
-        The sender drops the failing datagrams and keeps going (ARCH-6)."""
+        The sender drops the failing datagrams and keeps going (ARCH-6).
+        E2 (#t-040 ②): the strip entry goes once a whole alert interval passes with no send failure."""
         osc = getattr(self.app.processor, "osc", None)
         take = getattr(osc, "take_alert", None)
         if take is None:
             return
         try:
             msg = take()
+            cleared = bool(getattr(osc, "take_cleared", lambda: False)())
         except Exception:  # noqa: BLE001
             return
         if msg:
             self._emit_ops_alert(Alert(
                 "osc_send", msg,
                 {"target": f"{osc.ip}:{osc.port}", "errors": osc.send_errors}))
+        elif cleared:
+            self.app.bus.publish(api.AlertCleared("osc_send"))
+
+    def _clear_quiet_failures(self, now: Optional[float] = None) -> None:
+        """E2 (#t-040 ②): a frame or tick error stays in the alerts strip until a whole report interval
+        (OPS_TICK_ERROR_ALERT_INTERVAL_S, the alert's own rate limit) has gone by without another one of its
+        kind -- then its entry goes.  Never raises."""
+        now = time.monotonic() if now is None else now
+        for kind, t in list(self._failure_t.items()):
+            if now - t >= OPS_TICK_ERROR_ALERT_INTERVAL_S:
+                del self._failure_t[kind]
+                try:
+                    self.app.bus.publish(api.AlertCleared(kind))
+                except Exception:  # noqa: BLE001 - monitoring must never kill the loop
+                    pass
 
     def _live_plate_minute(self) -> None:
         """A2 ②: every LIVE_PLATE_SAVE_S (a minute, the first one a minute after start) the live plate is
@@ -1536,6 +1608,38 @@ class MainLoop:
         if project != self._marker_project:
             self._marker_project = project
             crash_marker.note_project(self._logs_dir, project)
+
+    def _height_proposal_tick(self):
+        """#t-082: the height guard's proposal on screen (``api.HeightProposal``: the band over the picture, the
+        remote API's events) and its end (``api.HeightProposalCleared``: expired, ignored, used, withdrawn,
+        replaced).  The guard never sets the height; « Use » does (app._cb_height_proposal)."""
+        app = self.app
+        proc = getattr(app, "processor", None)
+        tick = getattr(proc, "tick_height_proposal", None)
+        if tick is None:
+            return
+        try:
+            tick()                                # STANDBY runs no detector: the expiry runs here too
+            p = getattr(proc, "height_proposal", None)
+            shown = getattr(self, "_height_proposal_shown", None)
+            if shown is not None and shown[0] is not p:
+                gone = shown[0]
+                app.bus.publish(api.HeightProposalCleared(int(gone.value), str(gone.outcome or "withdrawn")))
+                self._height_proposal_shown = shown = None
+            if p is None:
+                return
+            if shown is not None and shown[1] == int(p.value):
+                return
+            from core.config import HEIGHT_PROPOSAL_IMPLAUSIBLE
+            s = app.settings
+            zone_h = int(s.roi_h) if getattr(s, "roi_enabled", False) and int(s.roi_h or 0) > 0 else 0
+            if zone_h <= 0:
+                zone_h = int(getattr(getattr(getattr(app, "camera", None), "state", None), "height", 0) or 0)
+            implausible = bool(zone_h > 0 and p.value > HEIGHT_PROPOSAL_IMPLAUSIBLE * zone_h)
+            self._height_proposal_shown = (p, int(p.value))
+            app.bus.publish(api.HeightProposal(int(p.old), int(p.value), str(p.why), implausible, zone_h))
+        except Exception as e:  # noqa: BLE001 - an offer on screen must never kill the loop
+            print(f"[HeightGuard] proposal tick failed: {e}")
 
     def _emit_ops_alert(self, alert):
         app = self.app

@@ -67,6 +67,7 @@ POLICY: Dict[str, str] = {
     "CheckReadiness": SAFE, "SetRigSheet": SAFE, "ToggleOverlay": SAFE,
     "CancelSettingsSwipe": SAFE,       # P5: stopping a swipe only gives the GPU back
     "DismissSwipeNotice": SAFE,        # P5: dismisses advice / acknowledges a failed Apply, changes nothing live
+    "IgnoreHeightProposal": SAFE,      # #t-082: puts the height guard's proposal away, changes nothing live
     "SetPreviewScale": SAFE, "TogglePreviewCap": SAFE,
     # control: changes what the show does -- free in STANDBY, gated in RUN
     "SetState": CONTROL, "StartRecordingSlot": CONTROL, "StopRecording": CONTROL,
@@ -76,10 +77,12 @@ POLICY: Dict[str, str] = {
     "SetOutputSmoothing": CONTROL, "ToggleBoxClamp": CONTROL,
     "SetIdentitySlots": CONTROL, "SetMaxDancers": CONTROL, "SetStability": CONTROL,
     "SetCoastSeconds": CONTROL, "ToggleIrBelt": CONTROL, "ToggleOscState": CONTROL,
+    "SetMarkerSource": CONTROL,        # #t-076: the costume tape as a source -- changes what the show sends
+    "SetRopeSource": CONTROL,          # #t-092: the ropes place doubled ids -- changes what the show sends
     "SetStaticGhostGuard": CONTROL, "SetStaticRelease": CONTROL, "SetSlotFilterInput": CONTROL,
     "SetIntermittentConfirm": CONTROL, "SetTrackingMode": CONTROL, "SetSmartHold": CONTROL,
     "CapturePlate": CONTROL, "SetForeground": CONTROL,
-    "SetPersonHeight": CONTROL, "SetTrackerMaxAge": CONTROL, "SetMog2Scale": CONTROL,
+    "SetPersonHeight": CONTROL, "UseHeightProposal": CONTROL, "SetTrackerMaxAge": CONTROL, "SetMog2Scale": CONTROL,
     "ResetTracker": CONTROL, "ToggleEnhance": CONTROL, "ToggleEnhanceLite": CONTROL,
     "ToggleEnhanceForce": CONTROL, "ToggleGreyscale": CONTROL,
     "SetEnhanceParam": CONTROL, "BgCapture": CONTROL, "BgClear": CONTROL,
@@ -220,7 +223,7 @@ class RemoteApi:
         self.snapshot_fn = snapshot_fn
         self.host, self.port = host, int(port)
         self.version = version or {}
-        self.control_enabled = False          # operator-only (GUI), never remote
+        self.control_enabled = True           # operator-only (GUI), never remote; on at start since 11/12 (#t-081)
         self.allow_quit = bool(allow_quit)    # DEV slot only (WD_REMOTE_ALLOW_QUIT=1)
         self._lock = threading.Condition()
         self._events: Deque[Tuple[int, float, Dict]] = deque(maxlen=buffer)

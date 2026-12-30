@@ -134,11 +134,13 @@ IDS_RATIO = 1.0
 # "" = don't load (use defaults), "UserSet1", "UserSet2", etc.
 IDS_USER_SET = "UserSet1"
 # The camera's USB link throughput limit, MB/s (stall verdict 26/11 §8.1): the default of the project key
-# ids_throughput_limit_mbps (no GUI).  0 = keep the camera's own (162 on the show camera, release 1).  When a
-# project sets it (e.g. 124: each picture travels in 38 ms instead of 30, 20 fps kept), the app writes it at
-# every camera open, after the UserSet and the frame rate, and never saves it into the camera.  Not proven to
-# lower the stalls (the rig test of 4/12 decides): off unless the project says so.
-IDS_THROUGHPUT_LIMIT_MBPS = 0.0
+# ids_throughput_limit_mbps (no GUI).  0 = keep the camera's own (162 on the show camera, release 1).  The app
+# writes it at every camera open, after the UserSet and the frame rate, and never saves it into the camera
+# (124: each picture travels in 38 ms instead of 30, 20 fps kept).  124 by default since the 7/12 rehearsal:
+# at the camera's own 162 the façade had 994 stalls of 1.67 s in 2 h 25 (one every ~9 s, the « freezes »);
+# on the desk 27/11 the app at 124 had 0 in 6 min against 46 at 162, then 0 in 15 min.  A project that
+# wants the camera's own keeps "ids_throughput_limit_mbps": 0; a project without the key gets this default.
+IDS_THROUGHPUT_LIMIT_MBPS = 124.0
 # Camera stalls (D34, core/camera_stall.py): the live camera silent for more than
 # CAMERA_STALL_PERIODS frame periods of its target fps (3 x 50 ms at 20 fps), up to
 # CAMERA_STALL_MAX_S, is a stall: the output stage's hold clocks (slot holds, smart hold,
@@ -279,6 +281,10 @@ TRACKER_DUP_TAKEOVER_HITS = 4            # Qualifying frames within the window �
 TRACKER_DUP_TAKEOVER_WINDOW = 8          # … of this many pair-coexistence frames
 TRACKER_DUP_COFED_VETO = 3               # Pair co-fed frames ≥ this ⇒ two real
                                          # dancers — never takeover-merge them
+# The streak merge's veto (antimerge 11/12): a pair whose tracks both had a real
+# YOLO skeleton in the same frame on this many frames (1 s at 20 fps) is two
+# dancers — never streak-merge them, however close they hug.  0 = off (as before).
+TRACKER_DUP_STREAK_COFED_VETO = 20
 
 # Production refinements — identity lock, close-dancing resilience
 # Once a track is established (hits >= TRACKER_ESTABLISHED_FRAMES), it
@@ -334,7 +340,8 @@ BOX_SIZE_OUTPUT_SMOOTHING = 0.5         # EMA alpha at L=1 (~1 frame group delay
 # coast_s, use_ir_belt, osc_send_state (operator knobs, phase 6 Live).
 IDENTITY_SLOTS_ENABLED = True           # default for new configs / absent key
 IDENTITY_SLOTS_MAX_DANCERS = 2          # the show's dancer cap (D4: capped, not constant)
-IDENTITY_SLOTS_STABILITY = 0.5          # 0 = responsive .. 1 = calm (One-Euro presets)
+IDENTITY_SLOTS_EXACT_N = True          # #t-086 (Thomas, 11/12): Max dancers = N points always sent while one is seen
+IDENTITY_SLOTS_STABILITY = 1.25         # 0 = responsive .. 1 = calm (One-Euro presets); 1.25 since 11/12 (#t-081: 8/12 takes)
 IDENTITY_SLOTS_COAST_S = 2.0            # hold a vanished dancer this long: bridges 355/356
                                         # tracker losses on the 2026-10 replays + field takes
 IDENTITY_SLOTS_USE_IR_BELT = True       # use core/belt_detector.py when importable
@@ -368,6 +375,21 @@ FOREGROUND_ENABLED = True
 # threshold gave 3-5 false blobs a frame and « plate stale » on 08/10).
 FOREGROUND_CLIP_AWARE = True
 PLATE_CAPTURE_FRAMES = 40               # 2 s at 20 fps
+# Marker source (#t-076, core/marker_detector.py): the costume's retroreflective tape, saturated under
+# IR, turned into one detection per dancer for the tracker (tagged ``marker``; the frozen-ghost gate spares
+# it, a cold blob on it is dropped).  Project key ``marker_source`` + the « Markers » tick box in 3 Live.
+# On by default since 11/12 (#t-081, Thomas: the tape carried 50-90 % of the points on 8/12; a `New` project started
+# with it off).  With no tape in view nothing changes; a project saved with it off stays off.
+MARKER_SOURCE = True
+# Rope source (#t-092, core/rope_source.py + core/rope_fusion.py): the ropes the dancers hang on, found on their
+# own thread (~10 Hz) in the full frame; a rope's END is where its dancer is.  A co-detector of the OUTPUT only: where
+# the app sends a doubled id (an « Exactly N » copy, two tracks on one body) while a dancer is missed or merged, that
+# id goes to a free, moving, loaded rope end (walldance#t-087: mur2 6 both dancers covered 64 -> 77 %); two ids that
+# traded ropes are swapped back.  The app's own points are never moved; the tracker and the identity slots never see
+# it.  Project key ``rope_source`` + the « Ropes » tick box in 3 Live.  On by default (Thomas 14/12: « Make the Rope
+# checkbox selected by default »): with no rope in view it learns no anchor and moves nothing; it acts only where it
+# is clearly useful, never as the primary detection; a project saved with it off stays off.
+ROPE_SOURCE = True
 # Settings swipe (Plan Cordée P5, core/swipe.py + core/swipe_runner.py): while the foreground is valid the
 # pipeline keeps the frames a swipe runs on -- the newest frames with a dancer on the wall, whatever the live
 # setting did on them, one per SwipeParams.min_gap_s at most (SwipeParams.frames = 150, 1 s apart: two and a half
@@ -512,10 +534,26 @@ HEIGHT_GUARD_FOLLOW_KPT_CONF = 0.3     # head / ankle keypoint confidence of a f
                                        # night take s2c the still dancer at the back wall gives NO head + ankle
                                        # >= 0.5 for 140 s, ~1 s in 4 at 0.4, every second at 0.3 (median
                                        # 127-128 px = its box height); the first adoption keeps 0.5
+# The guard proposes, it never applies (walldance#t-082, Thomas 11/12).  8/12 17:35:54: somebody standing close to
+# the camera during set-up (736 px) made the dense rule above adopt 736 over the deliberate 150 px of the ~63-81 px
+# facade dancers; at 736 the size gate (0.3-2.5 x: 221-1840 px) dropped them, and the project was saved twice so.
+# Now whatever the rules above would adopt (the first rule, the follow) is a PROPOSAL: a band over the picture
+# (« Use N px » / « Ignore ») and a HeightProposal event; person_height_px stays as set.  It goes by itself once no
+# confident full skeleton of its size (within HEIGHT_PROPOSAL_BAND x either way, head + ankle >= the follow's
+# keypoint threshold) was seen for HEIGHT_PROPOSAL_EXPIRE_S -- nothing changed -- or when the height is set another
+# way.  « Ignore » puts it away and mutes that size band for HEIGHT_PROPOSAL_MUTE_S.  « Use » is the operator's
+# change: the autosave saves it, and the follow may then propose again on the dancers.  A size above
+# HEIGHT_PROPOSAL_IMPLAUSIBLE of the zone's height (the ROI, else the frame) is worded « someone near the camera? »:
+# a hint on the band, not a rule.
+HEIGHT_PROPOSAL_EXPIRE_S = 25.0
+HEIGHT_PROPOSAL_MUTE_S = 300.0
+HEIGHT_PROPOSAL_BAND = 1.5
+HEIGHT_PROPOSAL_IMPLAUSIBLE = 0.25
 # Empty-wall YOLO check (core/empty_wall.py, D29): Calibrate ends by stepping the enhancement down
 # (gamma, then CLAHE) until YOLO finds no person on the empty wall.
 EMPTY_WALL_CHECK = True
-OSC_SEND_STATE = False                  # opt-in /walldance/dancer/state [id, state, age_s]
+OSC_SEND_STATE = True                   # /walldance/dancer/state [id, state, age_s]; on by default since 11/12
+                                        # (#t-081: TouchDesigner can tell a held point from a live one)
 
 # =============================================================================
 # TRACKING EVENT LOG (Phase 0 — diagnostics)
@@ -610,6 +648,43 @@ TRACKER_OWN_HEIGHT_TRIGGER = 2.0
 TRACKER_OWN_HEIGHT_GATES = True
 TRACKER_OWN_HEIGHT_WINDOW = 200
 TRACKER_OWN_HEIGHT_MIN_SAMPLES = 20
+# Reach floor (walldance#t-077, 2026-12-08): the tracker's REACH gates (match, displacement, dynamic threshold,
+# close accept, motion bridge: ratios x the person height) and the smallest cold motion blob admitted never scale
+# below this height (original px; the pipeline applies the network's scale).  Project key ``reach_floor_px``
+# (no GUI; absent = this default, 0 = off for that project).  The gates are a REACH -- how far a
+# body may land from its track between two processed frames -- not a size: an aerial dancer swings, and a
+# camera stall (1.7 s, 7/12) teleports her 100-190 px in one frame.  At her measured height (7/12 facade:
+# 70-120 px) the gates shrank to 36-70 px, every stall cut her track, and the identity slots never re-bind a
+# track born from motion blobs alone (no skeleton): the point was lost until the detector saw her again
+# (person height 75: on her 80 % of the marker frames against 90 % at 150, a 777-frame dropout).  The
+# smallest blob (0.3 x the height) follows the floor because a long reach fed with small motion specks walks
+# off with her: 7/12 take 2 s3 at 75 with specks down to her size, her slot followed them 150-800 px off her
+# for 500 frames (on her 86.8 % against 98.4 % at 150).  Cost: a person sitting (TOGO day, 123) loses a few
+# small blobs (corpus outdoor-sitter: drop 6.1 -> 7.1 %, still passes).
+# What keeps the measured height: the largest blob and the blob merge gap, the detector-box size gates, the
+# crossval cells, the frozen-ghost speed; a track with its own confident torso still narrows its gates to its
+# own size (TRACKER_OWN_HEIGHT_*).  And every SEPARATION gate of the tracker -- « two bodies this close are
+# one »: the new-track creation gate beside a track fed this frame (beside an unfed one it forces her back onto
+# her own track: a reach), the duplicate drop, the duplicate and takeover merges, the shadow kill,
+# the resurrection gate, the cold-blob overlap gate around a YOLO body (around a tape, centred on her hem, it
+# stays a reach) (review of t-077, 08/12: floored, a second dancer 0.5-0.9
+# heights away was merged into the first at 45-87 px; two-dancer synthetics, tests/test_tracker_own_height.py).
+# The cold blobs' persistence cells stay a reach (a moving body crosses them; each blob is still its own
+# detection): at her height they and the creation gate lost a lone dancer on 7/12 lundi0712262 s3.
+# At or above this height nothing changes.  0 = off.
+TRACKER_REACH_MIN_PX = 150
+# The smallest cold blob follows the floor (0.3 x the floor) only up to this share of her measured height: the
+# blob filter runs on each contour BEFORE the merge, so at 45-52 px the floor's 45 px would ask for a contour
+# her whole height (none at all under 18 px, the largest blob being 2.5 x).  0.65: the floor's share at every
+# height the 7/12 gate measured (70 px: 0.64; 75: 0.60; 80-118: < 0.6) is untouched; below 70 a contour of 2/3
+# of her height still counts (a tucked or half-lit body).
+TRACKER_REACH_BLOB_MAX_RATIO = 0.65
+# Under the floor a tape detection beside a track this frame fed is that track's dancer -- the creation gate stays
+# a reach -- when the track carried this same tape cluster within this many frames (the tape sits on her hem, a
+# reach from her body's centre; a cold blob or a box without it may feed her the frames between).  Another
+# dancer's tape is another cluster: the gate stays her height (t-077 review: 7/12 lundi0712262 s3, markers on).
+# Likewise a cold blob beside a track her tape alone fed (that track sits on her hem; the blob is her body).
+TRACKER_TAPE_MEMORY_FRAMES = 30
 TRACKER_TORSO_KPT_CONF = 0.5
 TRACKER_TORSO_TO_HEIGHT = 3.4
 TRACKER_CLOSE_ACCEPT_RATIO = 0.20        # Unconditional match acceptance: if
@@ -656,7 +731,9 @@ OSC_SEND_ERROR_ALERT_INTERVAL_S = 10.0  # A failing send (unreachable host, a
 # /walldance/dancer/velocity    [id, vx, vy]          (normalized per frame)
 # /walldance/count              [n, id0, id1, ...]    (count + the active id set)
 # /walldance/meta/latency_ms    [ms]                  (0 at L=1; L/fps*1000 at L>1)
-# /walldance/clear              [1]                   (emitted when no dancers tracked)
+# /walldance/dancer/state       [id, state, age_s]    (one per slot, lost ones included; OSC_SEND_STATE)
+# /walldance/clear              [1]                   (the tracker was reset; not « no dancer »)
+# /walldance/ping               (no argument)         (the readiness check's probe, core/ops_monitor.py)
 
 # =============================================================================
 # VISUALIZATION
@@ -1157,7 +1234,7 @@ TRACK_WARMUP_INTERMITTENT_ENABLED = True   # The intermittent path is a
                                   # value; the corpus manifests pin OFF.
 
 # --- D33 (2026-10-08): detection defaults of a new project ---------------------
-# The validated D27 settings (docs/PLAN_25M_2026-10.md C.13): yolo_first,
+# The validated D27 settings (docs/archives/PLAN_25M_2026-10.md C.13): yolo_first,
 # confidence 0.15 with the sensitivity dial anchored on it (dial 50 = 0.15),
 # intermittent confirm ON, on TensorRT; since 28/11 yolo11l-pose at 1536 (D33 had
 # yolo11x-pose at 1280: see YOLO_MODEL / YOLO_IMGSZ).  The one source for
@@ -1246,7 +1323,10 @@ OPS_HEIGHT_STALE_S = 120.0          # Rolling-median RAW detection height outsid
 OPS_HEIGHT_WINDOW_S = 60.0          # Window for that rolling median
 OPS_HEIGHT_MIN_SAMPLES = 20         # Median needs at least this many height samples
 OPS_CAMERA_DOWN_ALERT_S = 15.0      # Reconnecting longer than this = loud alert
-OPS_GPU_TEMP_ALERT_C = 85           # Matches the GUI badge red threshold
+OPS_GPU_TEMP_ALERT_C = 90           # GUI top-bar red uses this too. Above the laptop's
+                                    # normal range: 84-87 C in the balanced plan, the
+                                    # GPU already throttling itself at 87 (06/10), so
+                                    # 85 rang in normal use (E1, set 22/12)
 OPS_GPU_TEMP_SUSTAIN_S = 30.0
 OPS_GPU_POLL_S = 5.0                # GPU stats poll cadence inside the health tick
 OPS_ALERT_COOLDOWN_S = 120.0        # Per-alert-kind re-fire interval
@@ -1260,3 +1340,23 @@ OPS_WATCHDOG_POLL_S = 1.0
 # -- with exit code 3, so the launcher offers Restart.
 OPS_TICK_ERROR_EXIT_STREAK = 50
 OPS_TICK_ERROR_ALERT_INTERVAL_S = 10.0  # traceback + operator alert at most this often
+
+# =============================================================================
+# THE REFERENCE WATCH: « the camera moved » only when it moved (#t-084, 11/12)
+# =============================================================================
+# On 08/12 the watch said « the camera moved » twice (19:20, 19:28) while the 18:03 and 19:23 pictures line up
+# to the pixel: the flood was re-aimed and a rope hung down the left of the facade.  Its alignment started from
+# the phase correlation's peak and tried « no displacement » only when that start failed: a start pulled by the
+# changed scene settled on a wrong displacement good enough to stop there (the 18:08 plate against the 19:26
+# one: 0.51 after a wrong displacement, 0.98 with none).  Now (core/reference_watch.py) both starts always run,
+# and « moved » needs the fixed structure displaced: every condition below, else the plate lines up (the
+# structure where it was) or the empty wall changed (light, rope: CALIBRATE it when you can, zone and mask kept).
+CAMERA_MOVED_PX = 2.5               # the displacement (full-frame px, the largest over the zone) where « moved »
+                                    # starts: 3 px sideways is the smallest move that hurts the foreground (08/10),
+                                    # the estimate reads it 2.85 px on the 08/12 plates; the camera's own drift
+                                    # read up to 2.2 px.  Unchanged from MOVED_PX of #t-063
+CAMERA_MOVED_GAIN = 0.02            # ... the displaced fit lines the zone up better than no displacement by at least
+                                    # this (correlation): a 3 px move of the 08/12 plate gains 0.04-0.06, 10 px 0.49;
+                                    # a fit pulled by a changed scene loses (08/12 18:08 vs 19:26: -0.47)
+CAMERA_MOVED_AGREE = 0.6            # ... and does so on this share of the zone's tiles with structure (a moved
+                                    # camera moves every tile; a rope or a lit window changes a few)

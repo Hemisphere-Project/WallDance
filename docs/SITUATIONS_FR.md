@@ -452,7 +452,7 @@ Masquer le moins possible : une danseuse sur ces cases n'aura pas de point (n° 
 **À l'écran**
 
 - Le contrôle, ligne `references` : elle finit par `runs yolo11x-pose @ 1280` au lieu de `runs yolo11l-pose @ 1920x1056`. <!-- application/src/core/ops_monitor.py:1684 «runs » ; application/src/core/ops_monitor.py:1692 «references» -->
-- La ligne `net input`, **verte** : `net input: square 1280, 46 % padding for the 965x1771 ROI; this ROI's shape suits yolo_shape 1760x960`. <!-- application/src/core/ops_monitor.py:222 «% padding for the » ; application/src/core/ops_monitor.py:238 «; this ROI's shape suits yolo_shape » ; application/src/core/ops_monitor.py:239 «net input» -->
+- La ligne `net input`, **verte** : `net input: square 1280, 46 % padding for the 965x1771 ROI`. Quand <kbd>`Use it`</kbd> est proposé sous la zone, elle finit par la même taille : `… fits your zone: 'Use it' under the zone (1 Rig)`. <!-- application/src/core/ops_monitor.py:234 «% padding for the » ; application/src/core/fit_input.py:425 « fits your zone: 'Use it' under the zone (1 Rig)» ; application/src/core/ops_monitor.py:246 «net input» -->
 - De temps en temps, rouge : `FAIL - points: a body on the wall has had no point for 4 s (centre) - if it is a dancer: check Max dancers (3 Live)`. <!-- application/src/core/ops_monitor.py:1318 «a body on the wall has» ; application/src/core/ops_monitor.py:1320 «had no point for» ; application/src/core/ops_monitor.py:1167 «check Max dancers (3 Live)» -->
 
 **Cause** — le modèle « x » à 1280 (un réglage changé) au lieu de « l » à 1920 x 1056.

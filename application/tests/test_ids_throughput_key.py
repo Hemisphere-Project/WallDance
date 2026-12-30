@@ -59,14 +59,19 @@ def _controller():
     return cams, uni
 
 
-def test_the_key_is_off_by_default():
-    assert config.IDS_THROUGHPUT_LIMIT_MBPS == 0.0
+def test_the_key_defaults_to_124():
+    # 7/12 rehearsal: 994 stalls at the camera's own 162 -> the app's default is 124 (config.py)
+    assert config.IDS_THROUGHPUT_LIMIT_MBPS == 124.0
+    # the camera layer itself stays neutral: the controller hands it the limit before every open
     assert IDSCameraSettings().throughput_limit_mbps == 0.0
     assert UnifiedCamera().throughput_limit_mbps == 0.0
     cams, uni = _controller()
-    assert cams.ids_throughput_limit_mbps == 0.0
+    assert cams.ids_throughput_limit_mbps == 124.0
     assert cams._attempt_camera_connect("ids") is True
-    assert uni.opened == [("ids", 0.0)]                      # the camera's own: nothing will be written
+    assert uni.opened == [("ids", 124.0)]
+    # a project that asks for the camera's own still gets it
+    assert cams.set_ids_throughput_limit(0) == 0.0
+    assert cams.set_ids_throughput_limit(None) == 124.0
 
 
 def test_the_key_reaches_every_open_first_reconnect_and_source_switch():
@@ -88,7 +93,7 @@ def test_the_key_reaches_every_open_first_reconnect_and_source_switch():
 
 def test_junk_or_a_negative_value_is_the_cameras_own():
     cams, _ = _controller()
-    for value in (None, -5, "fast", float("nan"), float("inf"), True, 0):
+    for value in (-5, "fast", float("nan"), float("inf"), True, 0):
         cams.set_ids_throughput_limit(124)
         assert cams.set_ids_throughput_limit(value) == 0.0, value
     assert cams.set_ids_throughput_limit("124") == 124.0
@@ -142,8 +147,8 @@ def test_the_key_is_saved_and_loaded_with_a_project(tmp_path):
         s.roi.state.stored_roi.return_value = (0, 0, 10, 10, 10, 10)
         s.models.model_manager.shape = None
         return s
-    # save: the app's own saveable config carries the key, off by default
-    assert app_mod.WallDanceApp._get_saveable_config(stub(None))[KEY] == 0.0
+    # save: the app's own saveable config carries the key, 124 by default
+    assert app_mod.WallDanceApp._get_saveable_config(stub(None))[KEY] == 124.0
     saved = app_mod.WallDanceApp._get_saveable_config(stub(124))[KEY]
     assert saved == 124.0
     # ... through the schema and the store, as a project save does
@@ -153,7 +158,7 @@ def test_the_key_is_saved_and_loaded_with_a_project(tmp_path):
     assert json.loads(pathlib.Path(path).read_text())[KEY] == 124.0
     loaded, warnings = config_schema.validate_flat(config_schema.flatten(config_schema.migrate(store.load(path))))
     assert loaded[KEY] == 124.0
-    # load: the app's own apply path sets the key; a project without it is back to the camera's own
+    # load: the app's own apply path sets the key; a project without it gets the default (124)
     app = stub(None)
     app_mod.WallDanceApp._apply_config_without_model(app, loaded)
     assert app.cameras.ids_throughput_limit_mbps == 124.0
@@ -162,7 +167,7 @@ def test_the_key_is_saved_and_loaded_with_a_project(tmp_path):
     other = dict(loaded)
     other.pop(KEY)
     app_mod.WallDanceApp._apply_config_without_model(app, other)
-    assert app.cameras.ids_throughput_limit_mbps == 0.0
+    assert app.cameras.ids_throughput_limit_mbps == 124.0    # a project without the key: the default
     # a lighting-profile switch (a profile bundle) leaves it alone
     app.cameras.set_ids_throughput_limit(124)
     app_mod.WallDanceApp._apply_config_without_model(app, {"gamma": 1.2, "confidence": 0.3})

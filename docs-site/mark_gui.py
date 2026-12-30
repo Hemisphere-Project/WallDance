@@ -25,15 +25,15 @@ LABELS = {
     "Apply", "Apply …", "Apply x @ 1920 x 1056", "Dismiss", "Cancel swipe",
     "LIVE", "LIVE (camera)", "REC", "IMPORT", "ISSUE",
     "Launch", "New", "Create", "Cancel", "Rename", "Delete",
-    "Edit", "Clear all", "Reset", "Capture empty wall", "Rebuild TRT", "Build TensorRT (5-10 min)", "Use PyTorch",
+    "Use it", "Edit", "Clear all", "Reset", "Capture empty wall", "Rebuild TRT", "Build TensorRT (5-10 min)", "Use PyTorch",
     "Enable", "Mirror", "Rotate", "J'ai lu", "Keep local version", "Phone Monitor", "Phone monitor",
     # checkboxes
     "Enable OSC", "Enable ROI", "Use empty wall", "Allow remote control during RUN",
     "Smart hold (earned, none at exits)", "Ignore static figures",
     # fields, sliders, lists, panels the régisseur sets
-    "Max dancers", "Region of Interest", "Exclusion Mask", "Drops <-> Ghosts", "Hold (s)", "Stability",
+    "Max dancers", "Markers", "Ropes", "Region of Interest", "Exclusion Mask", "Drops <-> Ghosts", "Hold (s)", "Stability",
     "Detection", "Gap bridging", "Dancer IDs", "IR belt", "Enhancement", "OSC", "Input", "Model", "Rig sheet",
-    "Target Address", "Project:", "Config version",
+    "Target Address", "Project:", "Config version", "Send /dancer/state",
     "Auto:", "Auto: off", "Auto: suggest", "Auto: switch",
     # keys
     "Ctrl+S", "Ctrl+Shift+E", "Save config (Ctrl+S)",

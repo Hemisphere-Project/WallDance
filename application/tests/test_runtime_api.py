@@ -153,6 +153,9 @@ def test_member_validation(bad):
 # ======================================================================
 
 EVENT_SAMPLES = {
+    api.HeightProposal: dict(old=150, value=736, why="100% outside the size gate", implausible=True,
+                              zone_h=1080),                                   # #t-082
+    api.HeightProposalCleared: dict(value=736, outcome="expired"),
     api.StateChanged: dict(state="run"),
     api.StatsTick: dict(payload={"fps": 19.7, "timing": {"yolo": 31.0}}),
     api.RemoteStatus: dict(active=True, control_enabled=False, client="127.0.0.1"),
@@ -183,6 +186,7 @@ EVENT_SAMPLES = {
     api.Calib2ProposalUpdated: dict(proposal="height 210px (2 runs)"),
     api.AimCalibStateChanged: dict(text="Last calibrated · Aim: 5 min ago (gamma, var)"),
     api.ConfigSaved: dict(message="Saved!"),
+    api.AutosaveStatus: dict(text="saved 21:04:12", state="saved"),    # #t-080
     api.ConfigList: dict(configs=[("today 12:00", "/p/c.json")]),
     api.CurrentConfig: dict(display="today 12:00"),
     api.ProjectList: dict(projects=["a", "b"], current="a"),

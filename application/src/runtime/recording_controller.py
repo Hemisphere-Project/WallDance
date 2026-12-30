@@ -327,10 +327,11 @@ class RecordingController:
     # ------------------------------------------------------------------
     # Record / live / slot transitions
     # ------------------------------------------------------------------
-    def _camera_frame_callback(self, frame: np.ndarray):
-        """Called from camera thread for each captured frame. Used for recording."""
+    def _camera_frame_callback(self, frame: np.ndarray, stamp=None):
+        """Called from camera thread for each captured frame. Used for recording.
+        ``stamp`` (IDS): the frame's ``FrameStamp``, its row in the take's ``.frames.csv``."""
         if self.recorder.is_recording:
-            self.recorder.write_frame(frame)
+            self.recorder.write_frame(frame, stamp)
 
     def _cb_rec_live(self):
         """Switch to live camera mode."""

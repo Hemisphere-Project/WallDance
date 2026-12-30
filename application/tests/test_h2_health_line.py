@@ -138,6 +138,61 @@ def test_fail_beats_warn_beats_not_checked_beats_ok_and_priority_breaks_ties():
     assert health_line([]).state == "skip"               # nothing checked is not green
 
 
+def _stall_warn(now=60.0):
+    s = StallRate()
+    for i in range(int(now) + 1):
+        s.update(float(i), i // 20, True)          # 3 stalls in a minute: orange
+    row = s.state(now)
+    assert row.status == "warn"
+    return row
+
+
+def _setup_fails():
+    plate = SimpleNamespace(camera={"exposure_us": 20000.0, "gain_db": 30.0}, frame_size=(1296, 1776),
+                            created="2026-12-07T20:10:00", camera_mismatch=lambda e, g: "")
+    rows = [check_enhancement(enabled=False, gamma=1.3, clahe=2.5, calibrated="2026-12-07 20:10"),
+            check_roi(enabled=True, drawn=(100, 100, 900, 1700, 1296, 1776), frame_size=(1296, 1200)),
+            check_plate_exposure(plate=plate, exposure_us=20000.0, gain_db=30.0, frame_size=(1296, 1776),
+                                 invalid="the exposure was changed by hand")]
+    assert [r.status for r in rows] == ["fail"] * 3
+    return rows
+
+
+def test_camera_stalls_names_the_line_over_a_failing_setup_row():
+    """7/12: the red enhancement row held the line all evening; « camera stalls », orange, never showed.  A live
+    row ranked before the setup rows that warns or fails names the line; the line stays red; the setup row is
+    in the tail; the format is the line's own."""
+    from ui.line_fit import split_health_line
+    stall = _stall_warn()
+    for setup in _setup_fails():
+        line = health_line(_ok_rows() + [setup, stall, CheckResult(OM.POINTS_ROW, "skip", "not checked")])
+        assert line.state == "fail" and line.color == OM.STATUS_COLORS["fail"]     # the worst state's colour
+        assert line.source == "camera stalls" and line.instruction == OM.STALL_HOW
+        assert line.text.startswith(f"FAIL - camera stalls: {stall.detail}   (+2: {setup.name}, points)")
+        parts = split_health_line(line.text)
+        assert parts.head == "FAIL - camera stalls: " and parts.more == 2 and setup.name in parts.tail
+    line = health_line(_ok_rows() + _setup_fails() + [stall])
+    assert line.source == "camera stalls" and "(+3: enhancement, ROI, plate exposure)" in line.text
+    out = health_output_row(enabled=False, target="10.0.0.5:7000")                 # another live row warns too:
+    line = health_line(_ok_rows()[1:] + [out, _setup_fails()[0], stall])          # HEALTH_PRIORITY between them
+    assert line.source == "output" and "camera stalls" in line.text
+
+
+def test_a_failing_setup_row_still_names_the_line_when_no_live_row_ranked_before_it_warns():
+    enh = _setup_fails()[0]
+    for other in (CheckResult(OM.POINTS_ROW, "skip", "not checked: STANDBY: no frame is processed"),
+                  CheckResult("camera stalls", "skip", "not checked: the camera is not live"),
+                  CheckResult("camera stalls", "ok", "0.5 a minute"),
+                  CheckResult("no dancer", "warn", "no dancer tracked for 40 s - if dancers are on the wall: "
+                                                   "check the IR and the picture"),        # ranked after it
+                  CheckResult("gpu", "warn", "GPU at 88 C for 60 s - raise the laptop's back")):
+        line = health_line(_ok_rows() + [enh, other])
+        assert line.state == "fail" and line.source == "enhancement", other
+        assert line.text.startswith(f"FAIL - enhancement: {enh.detail}")
+    stall_fail = CheckResult("camera stalls", "fail", "7.0 a minute: the picture freezes often - " + OM.STALL_HOW)
+    assert health_line(_ok_rows() + [enh, stall_fail]).source == "camera stalls"     # as before (same state)
+
+
 def test_the_line_is_green_only_when_every_row_is_ok():
     line = health_line(_ok_rows() + [CheckResult(OM.POINTS_ROW, "ok", "2 bodies"),
                                      CheckResult("camera stalls", "ok", "0.0 a minute")])
@@ -516,6 +571,33 @@ def test_the_main_loop_feeds_a_per_frame_and_publishes_the_line(monkeypatch):
     loop._health_line_tick(True)
     assert events[-1].state == "warn" and events[-1].data["source"] == "empty wall"
     assert any(r["name"] == "points" and r["status"] == "skip" for r in events[-1].data["rows"])
+
+
+def test_the_main_loop_line_shows_camera_stalls_over_a_failing_setup_row(monkeypatch):
+    """7/12 on the main loop's own tick: the enhancement row fails (it joins the line), the camera stalls 3 times
+    a minute: the published line is red and reads « camera stalls » with its instruction."""
+    ml = _import_main_loop()
+    clk = _Clock()
+    monkeypatch.setattr(ml, "time", SimpleNamespace(monotonic=clk, time=clk, perf_counter=clk))
+    events = []
+    app = _fake_app(events)
+    enh = check_enhancement(enabled=False, gamma=1.3, clahe=2.5, calibrated="2026-12-07 20:10")
+    app._readiness_setup_rows = lambda: [enh, CheckResult("ROI", "ok", "the zone")]
+    loop = ml.MainLoop(app)
+    for i in range(91):                             # 90 s of live camera, a stall every 20 s
+        app.processor.stall.stalls = i // 20
+        loop._health_line_tick(True)
+        clk.t += 1.0
+    e = events[-1]
+    assert e.state == "fail" and e.data["source"] == "camera stalls"
+    assert e.text.startswith("FAIL - camera stalls: ") and e.data["instruction"] == OM.STALL_HOW
+    assert "enhancement" in e.text.rsplit("(+", 1)[1]                    # in the tail
+    assert {r["name"]: r["status"] for r in e.data["rows"]}["enhancement"] == "fail"
+    app.processor.stall.stalls = 4                  # no stall for 5 min: the setup row names the line again
+    for _ in range(301):
+        loop._health_line_tick(True)
+        clk.t += 1.0
+    assert events[-1].state == "fail" and events[-1].data["source"] == "enhancement"
 
 
 def test_the_main_loop_line_never_breaks_the_loop(capsys):

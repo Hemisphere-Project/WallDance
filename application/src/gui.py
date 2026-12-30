@@ -17,6 +17,7 @@ from gui_builder import build_ui, create_texture, setup_theme, load_icon_font, S
 from gui_builder import rotation_from_label, rotation_label
 from core.config import RECORDING_SLOTS
 from core.config import SUPPORT_ACK_GUARD_S
+from core.config import OPS_GPU_TEMP_ALERT_C
 from core.video_import import IMPORTABLE_EXTS
 from core.swipe_auto import LABELS as SWIPE_AUTO_LABELS
 from gui_constants import (
@@ -27,6 +28,7 @@ from gui_constants import (
     LAYOUT_H_PAD, LAYOUT_V_MARGIN, LAYOUT_V_FALLBACK,
 )
 from core.config import DANCER_COLORS
+from runtime.autosave import FPS_RED_AT
 from core.points_report import dancers_text
 from gui_icons import Icons
 
@@ -810,6 +812,14 @@ class WallDanceGUI:
         if 'on_foreground_toggle' in self.callbacks:
             self.callbacks['on_foreground_toggle'](bool(value))
 
+    def _on_markers_toggle(self, sender, value):
+        if 'on_markers_toggle' in self.callbacks:
+            self.callbacks['on_markers_toggle'](bool(value))
+
+    def _on_ropes_toggle(self, sender, value):
+        if 'on_ropes_toggle' in self.callbacks:
+            self.callbacks['on_ropes_toggle'](bool(value))
+
     def _on_capture_plate(self, sender=None, value=None):
         if 'on_capture_plate' in self.callbacks:
             self.callbacks['on_capture_plate']()
@@ -965,9 +975,9 @@ class WallDanceGUI:
         if 'on_dancer_step' in self.callbacks:
             self.callbacks['on_dancer_step']()
 
-    def show_dancer_step_card(self, line: str, details: str = ""):
+    def show_dancer_step_card(self, line: str, details: str = "", check: str = ""):
         """X4: the dancer step's card -- what it set (applied to this session already), Keep (saved to the
-        project) or Cancel (everything put back)."""
+        project) or Cancel (everything put back); ``check`` (orange): what to look at before Keep (t-077)."""
         tag = "dancer_step_modal"
         if dpg.does_item_exist(tag):
             dpg.delete_item(tag)
@@ -985,6 +995,9 @@ class WallDanceGUI:
                         no_collapse=True):
             dpg.add_spacer(height=scaled(6))
             dpg.add_text(line, wrap=scaled(490), color=TEXT_NORMAL)
+            if check:
+                dpg.add_spacer(height=scaled(6))
+                dpg.add_text(check, wrap=scaled(490), color=WARN_ORANGE, tag="dancer_step_check")
             if details:
                 dpg.add_spacer(height=scaled(6))
                 dpg.add_text(details, wrap=scaled(490), color=TEXT_DIM)
@@ -1006,13 +1019,22 @@ class WallDanceGUI:
 
     def show_fitted_input(self, state: str, text: str, use: bool):
         """#t-070 F2a: the line under the zone (the network input fitted to it) and its « Use it » button; hidden
-        while there is no zone to fit.  Orange when its engine is missing, green when it runs."""
+        while there is no zone to fit.  Orange when its engine is missing, green when it runs.  #t-083: the button
+        shows in STANDBY and in RUN (its RUN label says the cost), and disabled, saying so, with no engine."""
+        from gui_builder import FIT_USE_LABEL, FIT_USE_LABEL_NO_ENGINE, FIT_USE_LABEL_RUN
         if dpg.does_item_exist("roi_fit_text"):
             color = {"runs": OK_GREEN, "no_engine": WARN_ORANGE}.get(state, TEXT_MUTED)
             dpg.set_value("roi_fit_text", text)
             dpg.configure_item("roi_fit_text", color=color, show=bool(text))
         if dpg.does_item_exist("roi_fit_use_btn"):
-            dpg.configure_item("roi_fit_use_btn", show=bool(use and text))
+            label = {"use_run": FIT_USE_LABEL_RUN, "no_engine": FIT_USE_LABEL_NO_ENGINE}.get(state, FIT_USE_LABEL)
+            shown = bool(text) and (bool(use) or state == "no_engine")
+            dpg.configure_item("roi_fit_use_btn", show=shown, label=label, enabled=bool(use and text))
+
+    def _on_setup(self):
+        """H1: « SETUP, 4 STEPS » -> the setup window (GUI-local; opening it has no runtime effect)."""
+        if 'on_setup' in self.callbacks:
+            self.callbacks['on_setup']()
 
     def _on_calibrate_all(self):
         """ALL button → open the guided Calibrate All wizard (GUI-local)."""
@@ -1217,6 +1239,42 @@ class WallDanceGUI:
         if time.monotonic() - self._support_shown_t < SUPPORT_ACK_GUARD_S:
             return
         self.callbacks['on_support_ack'](msg_id, time.time())
+
+    # --- #t-082: the height guard's proposal band (gui_builder.build_height_proposal_band) -----------------------
+    def show_height_proposal(self, old: int, value: int, implausible: bool = False, zone_h: int = 0):
+        from core.config import HEIGHT_PROPOSAL_EXPIRE_S
+        from gui_builder import height_proposal_text, height_proposal_use_label
+        if not dpg.does_item_exist("height_proposal_window"):
+            return
+        if getattr(self, "_height_proposal_value", None) is None:
+            self._height_proposal_shown_t = time.monotonic()    # a new band: the double-click guard starts
+        self._height_proposal_value = int(value)
+        dpg.configure_item("height_proposal_use_btn", label=height_proposal_use_label(value))
+        dpg.set_value("height_proposal_text", height_proposal_text(old, value, implausible, zone_h,
+                                                                   HEIGHT_PROPOSAL_EXPIRE_S))
+        dpg.configure_item("height_proposal_window", show=True)
+
+    def clear_height_proposal(self):
+        self._height_proposal_value = None
+        if dpg.does_item_exist("height_proposal_window"):
+            dpg.configure_item("height_proposal_window", show=False)
+
+    def _height_proposal_clickable(self) -> bool:
+        if getattr(self, "_height_proposal_value", None) is None:
+            return False
+        # a click within SUPPORT_ACK_GUARD_S of the band coming on screen: a double click meant for the preview
+        return time.monotonic() - getattr(self, "_height_proposal_shown_t", 0.0) >= SUPPORT_ACK_GUARD_S
+
+    def _on_height_proposal_use(self, sender=None, app_data=None):
+        if self._height_proposal_clickable() and 'on_height_proposal_use' in self.callbacks:
+            value = int(self._height_proposal_value)
+            self.clear_height_proposal()
+            self.callbacks['on_height_proposal_use'](value)
+
+    def _on_height_proposal_ignore(self, sender=None, app_data=None):
+        if self._height_proposal_clickable() and 'on_height_proposal_ignore' in self.callbacks:
+            self.clear_height_proposal()
+            self.callbacks['on_height_proposal_ignore']()
 
     def _on_rig_field(self, sender, value, user_data=None):
         if 'on_rig_field' in self.callbacks and user_data:
@@ -1974,7 +2032,7 @@ class WallDanceGUI:
         """
         if fps >= 19:
             return OK_GREEN
-        if fps <= 10:
+        if fps <= FPS_RED_AT:             # #t-080: « Use it » is saved once FPS stayed above it (runtime/autosave)
             return ALERT_RED
         t = (fps - 10) / 9.0  # 0..1
         r = int(255 + (120 - 255) * t)
@@ -2164,6 +2222,8 @@ class WallDanceGUI:
             'static_guard': ['static_guard_checkbox'],
             'smart_hold': ['smart_hold_checkbox'],
             'foreground': ['foreground_checkbox'],
+            'markers': ['markers_checkbox'],
+            'ropes': ['ropes_checkbox'],
             'osc_state': ['osc_state_checkbox'],
         }
         # Visualization toggles - update toolbar button themes instead of checkboxes
@@ -2300,7 +2360,7 @@ class WallDanceGUI:
             dpg.set_value("topbar_gpu_util_text", f"{gpu['util']}%/{gpu['temp']}°C/{power_str}")
             if gpu['temp'] < 70:
                 dpg.configure_item("topbar_gpu_util_text", color=BRIGHT_GREEN)
-            elif gpu['temp'] < 85:
+            elif gpu['temp'] < OPS_GPU_TEMP_ALERT_C:   # red = the gpu_temp alert's value
                 dpg.configure_item("topbar_gpu_util_text", color=(255, 200, 0))
             else:
                 dpg.configure_item("topbar_gpu_util_text", color=ALERT_RED)
@@ -2388,6 +2448,7 @@ class WallDanceGUI:
             'osc_ip': 'osc_ip_input',
             'osc_port': 'osc_port_input',
             'fg_status': 'fg_status_text',
+            'ropes_status': 'ropes_status_text',
         }
         if name.startswith('rig.'):
             tag = f"rig_{name[4:]}_input"
@@ -2445,6 +2506,15 @@ class WallDanceGUI:
             dpg.configure_item("save_indicator", show=True, color=BRIGHT_GREEN)
         if message == "Saved!":                    # X3m: the project is saved (Ctrl+S, a remote SaveConfig)
             self.mark_calibration_result_saved()
+
+    def show_autosave_status(self, text: str, state: str = ""):
+        """#t-080: the word beside the project in the top bar -- « saved 21:04:12 » (the project on disk is what
+        runs), « saving... », « NOT saved » (the next change tries again; Ctrl+S saves by hand)."""
+        if not dpg.does_item_exist("autosave_status"):
+            return
+        color = {"saved": (140, 210, 140), "saving": (160, 200, 255), "failed": ALERT_RED}.get(state, TEXT_MUTED)
+        dpg.set_value("autosave_status", text or "")
+        dpg.configure_item("autosave_status", color=color)
 
     def mark_calibration_result_saved(self):
         """X3m (27/11): the project was saved while the Scene Calibration card is open -- by Ctrl+S or a remote
@@ -3120,9 +3190,11 @@ class WallDanceGUI:
     def show_calibration_result_dialog(self, summary: str, on_save):
         """Show the measured Go-Live calibration and offer to save it.
 
-        The values are already applied to the running session; this dialog lets
-        the operator persist them to the project (``on_save``) or keep them only
-        for this session.  Explicit, never silent.
+        The values are already applied to the running session.  #t-080: a successful Calibrate saves the project
+        by itself (and changes autosave): the « Saved! » that follows turns the buttons into « Saved to project. »
+        and Close at once.  « Save to project » stays for when that save could not happen (no project loaded, a
+        failed write); « Keep this session only » is gone -- every change is saved now, and the way back is the
+        Config version list (1 Rig) -- Close closes the card.
         """
         if dpg.does_item_exist("calibration_result_modal"):
             dpg.delete_item("calibration_result_modal")
@@ -3136,7 +3208,7 @@ class WallDanceGUI:
             if callable(on_save):
                 on_save()
 
-        def on_keep_session():
+        def on_close():
             if dpg.does_item_exist("calibration_result_modal"):
                 dpg.delete_item("calibration_result_modal")
 
@@ -3167,9 +3239,9 @@ class WallDanceGUI:
                 )
                 dpg.add_spacer(width=scaled(16))
                 dpg.add_button(
-                    label="Keep this session only",
-                    callback=on_keep_session,
-                    width=scaled(180),
+                    label="Close",
+                    callback=on_close,
+                    width=scaled(120),
                 )
 
     def _on_show_qr(self):

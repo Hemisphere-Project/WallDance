@@ -230,7 +230,13 @@ def _loop_camera(monkeypatch, bufs, times, w=8, h=4):
     cam._frame_lock = threading.Lock()
     cam._frame_ready = False
     recorded = []
-    cam._frame_callback = lambda bgr: recorded.append((cam._latest_timestamp, int(bgr[0, 0, 0])))
+    cam.stamps = []                              # B1: the FrameStamp each recorded frame came with
+
+    def _record(bgr, stamp):
+        recorded.append((cam._latest_timestamp, int(bgr[0, 0, 0])))
+        cam.stamps.append(stamp)
+
+    cam._frame_callback = _record
     cam._acquire_running = True
     cam._acquire_error = None
     clock = iter(times)
@@ -273,6 +279,14 @@ def test_a_torn_frame_is_counted_and_never_published(monkeypatch, capsys):
     assert diag["incomplete"] == 1 and diag["frame_id"] == 12
     assert len(queued) == 4                                   # every buffer queued back, incl. the last
     assert "Incomplete buffer #1 (frame id 11)" in capsys.readouterr().out
+
+
+def test_the_recording_gets_each_frames_arrival_time_and_camera_id(monkeypatch):
+    """B1: every recorded frame comes with its stamp -- the host time the stall clock uses and the camera's
+    frame id (the take's ``.frames.csv`` row); the torn frame between them has none."""
+    cam, _queued, _recorded = _loop_camera(monkeypatch, [(10, False, 1), (11, True, 2), (12, False, 3)],
+                                           [0.0, 0.05, 0.10, 0.15])
+    assert [(s.host_s, s.frame_id) for s in cam.stamps] == [(0.05, 10), (0.15, 12)]
 
 
 def test_a_torn_last_frame_moves_the_watchdog_clock_not_the_picture(monkeypatch):
