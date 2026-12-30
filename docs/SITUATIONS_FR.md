@@ -646,13 +646,14 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 ## 22. Max dancers trop haut : 3 pour 2 danseuses { #max_dancers_high }
 
-*Sans gravité.*
+*Le bandeau d'état reste vert, mais TouchDesigner reçoit un point de trop.*
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/max_dancers_high_avant.jpg" width="100%" alt="Avant : D3 lost."><figcaption style="font-size: 0.9em; color: #444;">Avant : D1 live | D2 live | D3 lost.</figcaption></figure>
 
 **À l'écran**
 
-- Bandeau d'état vert ; seule la ligne `ids:` a un numéro de trop : `ids: D1 live | D2 live | D3 lost   belt: ready` <!-- application/src/core/points_report.py:75 «ids: » ; application/src/core/points_report.py:19 «lost» ; application/src/core/points_report.py:75 «ids:» -->
+- Bandeau d'état vert ; la ligne `ids:` a un numéro de trop : `ids: D1 live | D2 live | D3 lost   belt: ready` <!-- application/src/core/points_report.py:75 «ids: » ; application/src/core/points_report.py:19 «lost» ; application/src/core/points_report.py:75 «ids:» -->
+- Dans TouchDesigner : trois points pour deux danseuses. Le numéro de trop (ici 3) part aussi, posé sur une danseuse déjà vue. <!-- application/src/core/pipeline.py:1915 «follow» ; docs/OSC_CONTRACT.md §D.1 -->
 
 **Cause** — <kbd>`Max dancers`</kbd> dépasse le nombre de danseuses. <!-- application/src/gui_builder.py:1253 «Max dancers» -->
 
@@ -674,16 +675,16 @@ Avec ce modèle, après <kbd>`A DANCER, 10 s`</kbd>, `dancer size` passe à l'or
 
 **À l'écran**
 
-- Après <kbd>`CALIBRATE`</kbd>, la carte `Scene Calibration` a un bouton <kbd>`Save to project`</kbd>. Sans ce clic (ou <kbd>`Ctrl+S`</kbd>), le réglage ne vaut que jusqu'à la fermeture de WallDance. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3144 «Scene Calibration» ; application/src/gui.py:3164 «Save to project» ; application/src/gui_builder.py:396 «Ctrl+S» -->
+- Après <kbd>`CALIBRATE`</kbd>, la carte `Scene Calibration` se sauvegarde seule et dit `Saved to project.`. Un bouton <kbd>`Save to project`</kbd> à la place : rien n'est sauvegardé (aucun projet ouvert, écriture ratée). Sans ce clic (ou <kbd>`Ctrl+S`</kbd>), le réglage ne vaut que jusqu'à la fermeture de WallDance. <!-- application/src/gui_builder.py:942 «CALIBRATE» ; application/src/gui.py:3216 «Scene Calibration» ; application/src/gui.py:2530 «Saved to project.» ; application/src/gui.py:3236 «Save to project» ; application/src/gui_builder.py:397 «Ctrl+S» -->
 - Après une relance : au contrôle, `references` donne l'heure de l'ancienne image de fond. <!-- application/src/core/ops_monitor.py:1692 «references» -->
 
 **Cause** — le nouveau réglage n'a pas été sauvegardé dans le projet.
 
 **Faire** — chaque fois :
 
-1. Sur la carte : <kbd>`Save to project`</kbd> → `Saved to project.` → <kbd>`Close`</kbd>. Jamais <kbd>`Keep this session only`</kbd>. <!-- application/src/gui.py:3164 «Save to project» ; application/src/gui.py:2460 «Saved to project.» ; application/src/gui.py:2462 «Close» ; application/src/gui.py:3170 «Keep this session only» -->
-2. Après tout autre changement : <kbd>`Ctrl+S`</kbd>. <!-- application/src/gui_builder.py:396 «Ctrl+S» -->
-3. Oublié, WallDance relancé : refaire <kbd>`CALIBRATE`</kbd> sur le mur vide (n° 21), puis <kbd>`Save to project`</kbd>. <!-- application/src/gui_builder.py:892 «CALIBRATE» ; application/src/gui.py:3164 «Save to project» -->
+1. Sur la carte : `Saved to project.` → <kbd>`Close`</kbd>. Sinon <kbd>`Save to project`</kbd>, puis <kbd>`Close`</kbd>. <!-- application/src/gui.py:2530 «Saved to project.» ; application/src/gui.py:2532 «Close» ; application/src/gui.py:3236 «Save to project» -->
+2. Après tout autre changement, en haut : `saved …`. `NOT saved` en rouge : <kbd>`Ctrl+S`</kbd>. <!-- application/src/runtime/autosave.py:76 «saved » ; application/src/runtime/autosave.py:301 «NOT saved» ; application/src/gui_builder.py:397 «Ctrl+S» -->
+3. Oublié, WallDance relancé : refaire <kbd>`CALIBRATE`</kbd> sur le mur vide (n° 21), jusqu'à `Saved to project.`. <!-- application/src/gui_builder.py:942 «CALIBRATE» ; application/src/gui.py:2530 «Saved to project.» -->
 4. `Save FAILED: …` : refaire <kbd>`Ctrl+S`</kbd> ; sinon noter (le réglage reste actif jusqu'à la fermeture). <!-- application/src/runtime/config_manager.py:429 «Save FAILED: » ; application/src/gui_builder.py:396 «Ctrl+S» -->
 
 <figure style="break-inside: avoid; page-break-inside: avoid; margin: 0.8em 0;"><img src="img/situations/ctrl_s_forgotten_apres.jpg" width="45%" alt="Après : Saved to project."><figcaption style="font-size: 0.9em; color: #444;">Après : la carte, Saved to project.</figcaption></figure>
